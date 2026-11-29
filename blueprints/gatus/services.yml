@@ -18,45 +18,28 @@ services:
       GATUS_CONFIG_PATH: /catena
       GATUS_WEB_PORT: "8080"
     labels:
+      - "vps.route.host=${DOMAIN_HOST}"
+      - "vps.route.port=8080"
+      - "vps.auth.mode=${AUTH_MODE:-admin-only}"
       - "vps.auto-update=${UPDATE_LEVEL:-major}"
     volumes:
       - gatus-data:/data
       - config:/catena:ro
-    # Host mode with the long syntax: the short form publishes through the
-    # ingress mesh. The server's sync of the endpoints reads
-    # /api/v1/endpoints/statuses here.
-    ports:
-      - target: 8080
-        published: 18080
-        protocol: tcp
-        mode: host
     cap_drop:
       - NET_RAW
     # The image has no wget or curl, so there is no Docker health check: the
     # self-check endpoint of 00-base.yaml is the signal.
     networks:
       default: {}
-      catena-network:
-        aliases:
-          - gatus
-      # Its alerts reach Healthchecks on the first network and its probe reaches
-      # the Beszel hub on the second, each on no other network.
-      catena-healthchecks: {}
-      catena-beszel: {}
+      catena-network: {}
 
-  # Writes 00-base.yaml whole into the config volume: the storage, the title, the
-  # self-check endpoint that Gatus needs to start, and the alert to Healthchecks
-  # when it has the address and the ping key. The sync of the endpoints writes the
-  # 40- and 50- files beside it, and 99- files belong to the person who adds them.
+  # Writes 00-base.yaml whole into the config volume: the storage, the title and the
+  # self-check endpoint that Gatus needs to start. 99- files belong to the person
+  # who adds them.
   base:
     image: busybox:1.38.0@sha256:fd7dc98638c8e305f4dc34e979f1c0fdfdcaeb0fbf8fcff77ae834b6da3d7e6e
     environment:
       UI_TITLE: ${UI_TITLE:-}
-      HC_URL: ${HC_URL:-}
-      HC_PING_KEY: ${HC_PING_KEY:-}
-      STATUS_HOST: ${STATUS_HOST:-}
-      # The address of the Beszel hub; reading it joins the app to its network.
-      HUB_URL: ${HUB_URL:-}
     command:
       - sh
       - -c
@@ -73,17 +56,6 @@ services:
           fi
           printf '  description: "Live status of the Catena server"\n  default-sort-by: group\n'
           printf '  dashboard-subheading: "Click on any service for more details."\n\n'
-          if [ -n "$$HC_URL" ] && [ -n "$$HC_PING_KEY" ]; then
-            printf 'alerting:\n  custom:\n'
-            printf '    url: "%s/ping/%s/gatus-[ALERT_DESCRIPTION][ALERT_TRIGGERED_OR_RESOLVED]?create=1"\n' "$$HC_URL" "$$HC_PING_KEY"
-            printf '    method: "POST"\n    body: |\n'
-            printf '      [ENDPOINT_GROUP] / [ENDPOINT_NAME]\n      Conditions: [CONDITION_RESULTS]\n'
-            if [ -n "$$STATUS_HOST" ]; then
-              printf '      Status page: https://%s\n' "$$STATUS_HOST"
-            fi
-            printf '    placeholders:\n      ALERT_TRIGGERED_OR_RESOLVED:\n        TRIGGERED: "/fail"\n        RESOLVED: ""\n'
-            printf '    default-alert:\n      failure-threshold: 3\n      success-threshold: 2\n      send-on-resolved: true\n\n'
-          fi
           printf 'endpoints:\n  - name: "Gatus self-check"\n    group: "Infrastructure"\n'
           printf '    url: "http://localhost:8080/health"\n    interval: 60s\n    conditions:\n      - "[STATUS] == 200"\n'
         } > "$$tmp"
@@ -118,8 +90,4 @@ volumes:
 
 networks:
   catena-network:
-    external: true
-  catena-healthchecks:
-    external: true
-  catena-beszel:
     external: true

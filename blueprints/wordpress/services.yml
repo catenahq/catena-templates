@@ -1,6 +1,6 @@
 services:
   wp:
-    image: wordpress:7.1.4-fpm-alpine
+    image: wordpress:7.1.5-fpm-alpine
     deploy:
       restart_policy:
         condition: any
@@ -53,7 +53,7 @@ services:
       - default
 
   nginx:
-    image: nginx:1.31.8-alpine
+    image: nginx:1.31.10-alpine
     deploy:
       restart_policy:
         condition: any
