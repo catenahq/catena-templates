@@ -1,33 +1,53 @@
-# Test for the outline template: a user, a collection, a document and an attached file,
-# made through Outline's own Sequelize models and file storage, survive a backup, a
-# restore and the updates. The seed runs node inside the outline container, from the
-# application folder, against the compiled models in build/server (the code the server
-# runs, with the server's own environment and database connection, so no credential is
-# read or printed). It waits until the models read the database (the container's start
-# migrates first, at most 300 s), then gets or creates, each only when absent: the
-# team (the first team of the installation; one named catena-<run> with an oidc
-# authentication provider only when the installation has none), the member
-# catena-<run>@catena.test, the collection catena-<run>, the published document
-# catena-<run> holding fixture-<run> (added to the collection's structure) and the
-# attachment catena-<run>.txt, whose file the storage layer writes under
-# FILE_STORAGE_LOCAL_ROOT_DIR, the outline-data volume. A second seed changes nothing.
-# The database holds the rows and the volume the file, so the assert reads them back
-# through the same models and storage: exactly one such user, one collection, one
-# document holding fixture-<run>, and the attachment's file read through the storage
-# layer holding fixture-<run>.
+# Test for the outline template: a collection, a document and an attached file, made through
+# Outline's HTTP API, survive a backup, a restore and the updates, and the documents and
+# files written through the API while the backup runs come back from the restore.
+#
+# Outline signs people in through Keycloak only, so the API token is the credential. The setup
+# runs node inside the outline container, from the application folder, against the compiled
+# models in build/server (the server's own environment and database connection). It waits until
+# the models read the database (the container's start migrates first, at most 300 s), then gets
+# or creates, each only when absent: the team (the first team of the installation; one named
+# Catena with an oidc authentication provider only when the installation has none), the
+# administrator catena-writer@catena.test and an API key for it whose value is ol_api_ followed by
+# the first 38 hex characters of the sha256 of the password the harness gives as
+# CATENA_TEST_PASSWORD (Outline's key format is the prefix and 38 word characters). The seed, the
+# assert, the writer and its steps compute the same value from the environment and send it as
+# the Bearer token, with X-Forwarded-Proto https so FORCE_HTTPS does not redirect the request.
+#
+# The seed runs node inside the outline container against its own listener on 127.0.0.1:3000
+# and waits until auth.info answers. It gets or creates the collection catena-<run>
+# (collections.list, collections.create), the published document catena-<run> holding
+# fixture-<run> in it (documents.list, documents.create) and the attachment of that document
+# (attachments.list, attachments.create, then the multipart POST of the form fields it answers
+# with and the file, last, to /api/files.create): the file lands in outline-data and its row in
+# the database. A second seed changes nothing. The assert lists them back the same way,
+# exactly one collection, one document holding fixture-<run> and one attachment, and reads the
+# attachment through attachments.redirect and the signed address it answers with, which must
+# hold fixture-<run>.
+#
+# The writer runs python3 in the step helper on catena-network, which outlives the outline
+# container while the backup stops it, and asks Outline at http://{{ service_outline }}:3000.
+# For each n it creates the document writer-<run>-<n> in the collection catena-<run> and
+# uploads an attachment holding writer-<run>-<n> to it, one step every 3 s (attachments and
+# uploads are limited to 25 a minute), and prints `ack <n>` once both are answered with success;
+# a refused connection or a 503 while the server is stopped is no ack and the step is tried
+# again. Its after step creates the document record-{{ writer_id }} once the backup is over. The
+# check runs in the helper after the restore and reads through the API alone: it lists every
+# document of the collection, pages included, and every document acknowledged before the backup
+# is there with an attachment that reads back its text, and the record is not.
 #
 # {{ run_id }} is supplied by the bench at execution time and each
 # {{ container_* }} is resolved from `docker ps` before invoking.
 
 id: outline
 description: >-
-  The document catena-<run> made through Outline's models is found exactly once in the
-  collection catena-<run> of the member catena-<run>@catena.test, and its attachment's
-  file reads back fixture-<run> through the storage layer, before and after the backup,
-  the restore and the updates.
+  The document catena-<run> made through Outline's API is found exactly once in the
+  collection catena-<run> and its attachment's file reads back fixture-<run>, before and
+  after the backup, the restore and the updates. Documents and attachments written while the
+  backup runs come back from the restore as acknowledged.
 
-seed:
-  - name: document_and_attachment
+setup:
+  - name: writer_account
     type: docker_exec
     container: "{{ container_outline }}"
     command:
@@ -37,12 +57,11 @@ seed:
         set -eu
         exec node - <<'JS'
         const root = process.cwd() + "/build/server";
-        const { Team, User, Collection, Document, Attachment } = require(root + "/models");
-        const files = require(root + "/storage/files").default;
+        const { Team, User, ApiKey } = require(root + "/models");
         const { sequelize } = require(root + "/storage/database");
-        const NAME = "catena-{{ run_id }}";
-        const TEXT = "fixture-{{ run_id }}";
-        const EMAIL = (NAME + "@catena.test").toLowerCase();
+        const crypto = require("crypto");
+        const EMAIL = "catena-writer@catena.test";
+        const TOKEN = "ol_api_" + crypto.createHash("sha256").update(process.env.CATENA_TEST_PASSWORD).digest("hex").slice(0, 38);
         const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 
         (async () => {
@@ -54,38 +73,119 @@ seed:
           }
           const team = (await Team.findOne({ order: [["createdAt", "ASC"]] })) ||
             (await Team.create(
-              { name: NAME, authenticationProviders: [{ name: "oidc", providerId: NAME }] },
+              { name: "Catena", authenticationProviders: [{ name: "oidc", providerId: "catena" }] },
               { include: "authenticationProviders" }
             ));
           const user = (await User.findOne({ where: { teamId: team.id, email: EMAIL } })) ||
-            (await User.create({ teamId: team.id, name: NAME, email: EMAIL, role: "member" }));
-          const collection = (await Collection.unscoped().findOne({ where: { teamId: team.id, name: NAME } })) ||
-            (await Collection.create({ teamId: team.id, name: NAME, createdById: user.id, permission: "read_write" }));
-          let document = await Document.unscoped().findOne({ where: { teamId: team.id, collectionId: collection.id, title: NAME } });
-          if (!document) {
-            document = await Document.create({
-              title: NAME, text: TEXT, teamId: team.id, collectionId: collection.id,
-              createdById: user.id, lastModifiedById: user.id, publishedAt: new Date(), editorVersion: "12.0.0",
-              content: { type: "doc", content: [{ type: "paragraph", content: [{ type: "text", text: TEXT }] }] },
-            });
-            const fresh = await Collection.findByPk(collection.id, { includeDocumentStructure: true });
-            await fresh.addDocumentToStructure(document, 0);
+            (await User.create({ teamId: team.id, name: "catena-writer", email: EMAIL, role: "admin" }));
+          if (!(await ApiKey.findByToken(TOKEN))) {
+            await ApiKey.create({ name: "catena-writer", userId: user.id, secret: TOKEN });
           }
-          const key = "uploads/" + team.id + "/" + user.id + "/" + NAME + ".txt";
-          if (!(await Attachment.findOne({ where: { key } }))) {
-            if (!(await files.getFileExists(key))) {
-              await files.store({ body: Buffer.from(TEXT), contentType: "text/plain", key, acl: "private" });
-            }
-            await Attachment.create({
-              key, contentType: "text/plain", size: Buffer.byteLength(TEXT), acl: "private",
-              teamId: team.id, userId: user.id, documentId: document.id,
-            });
-          }
-          console.log("seeded document " + NAME + " as " + document.id);
+          console.log("writer account ready");
           await sequelize.close();
           process.exit(0);
         })().catch((e) => {
           console.error(e.stack || e.message);
+          process.exit(1);
+        });
+        JS
+    expect_stdout_contains: "writer account ready"
+    timeout_s: 420
+
+seed:
+  - name: document_and_attachment_through_the_api
+    type: docker_exec
+    container: "{{ container_outline }}"
+    command:
+      - sh
+      - -c
+      - |
+        set -eu
+        exec node - <<'JS'
+        const crypto = require("crypto");
+        const base = "http://127.0.0.1:3000";
+        const TOKEN = "ol_api_" + crypto.createHash("sha256").update(process.env.CATENA_TEST_PASSWORD).digest("hex").slice(0, 38);
+        const RUN = "{{ run_id }}";
+        const NAME = "catena-" + RUN;
+        const TEXT = "fixture-" + RUN;
+        const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
+        const said = (res) => "HTTP " + res.status + " " + JSON.stringify(res.body);
+        const headers = (extra) => ({ authorization: "Bearer " + TOKEN, "x-forwarded-proto": "https", ...extra });
+
+        async function post(path, body) {
+          const res = await fetch(base + "/api/" + path, {
+            method: "POST", headers: headers({ "content-type": "application/json" }),
+            body: JSON.stringify(body || {}), signal: AbortSignal.timeout(120000),
+          });
+          return { status: res.status, body: await res.json().catch(() => null) };
+        }
+
+        async function ready() {
+          let last = "";
+          for (let i = 0; ; i++) {
+            try {
+              const res = await post("auth.info");
+              if (res.status === 200) return;
+              last = said(res);
+            } catch (e) { last = String(e.message || e); }
+            if (i === 60) throw new Error("Outline did not accept the API key within 300 s: " + last);
+            await sleep(5000);
+          }
+        }
+
+        async function all(path, body) {
+          const found = [];
+          for (let offset = 0; ; offset += 25) {
+            const res = await post(path, { ...body, limit: 25, offset });
+            if (res.status !== 200) throw new Error(path + " answered " + said(res));
+            found.push(...res.body.data);
+            if (offset + 25 >= res.body.pagination.total) return found;
+          }
+        }
+
+        async function readAttachment(id) {
+          const res = await fetch(base + "/api/attachments.redirect?id=" + id, {
+            headers: headers({}), redirect: "manual", signal: AbortSignal.timeout(120000),
+          });
+          if (res.status < 300 || res.status > 399 || !res.headers.get("location")) {
+            throw new Error("attachments.redirect answered HTTP " + res.status);
+          }
+          const url = new URL(res.headers.get("location"), base);
+          const file = await fetch(base + url.pathname + url.search, { headers: headers({}), signal: AbortSignal.timeout(120000) });
+          if (file.status !== 200) throw new Error("the attachment file answered HTTP " + file.status);
+          return Buffer.from(await file.arrayBuffer()).toString();
+        }
+
+        (async () => {
+          await ready();
+          let collection = (await all("collections.list", {})).find((c) => c.name === NAME);
+          if (!collection) {
+            const made = await post("collections.create", { name: NAME, permission: "read_write" });
+            if (made.status !== 200) throw new Error("collections.create answered " + said(made));
+            collection = made.body.data;
+          }
+          let document = (await all("documents.list", { collectionId: collection.id })).find((d) => d.title === NAME);
+          if (!document) {
+            const made = await post("documents.create", { title: NAME, text: TEXT, collectionId: collection.id, publish: true });
+            if (made.status !== 200) throw new Error("documents.create answered " + said(made));
+            document = made.body.data;
+          }
+          if ((await all("attachments.list", { documentId: document.id })).length === 0) {
+            const made = await post("attachments.create", {
+              name: NAME + ".txt", documentId: document.id, size: Buffer.byteLength(TEXT), contentType: "text/plain",
+            });
+            if (made.status !== 200) throw new Error("attachments.create answered " + said(made));
+            const form = new FormData();
+            for (const [k, v] of Object.entries(made.body.data.form)) form.append(k, String(v));
+            form.append("file", new Blob([TEXT], { type: "text/plain" }), NAME + ".txt");
+            const up = await fetch(base + made.body.data.uploadUrl, {
+              method: "POST", headers: headers({}), body: form, signal: AbortSignal.timeout(120000),
+            });
+            if (up.status !== 200) throw new Error("files.create answered HTTP " + up.status + " " + (await up.text()).slice(0, 300));
+          }
+          console.log("seeded document " + NAME + " as " + document.id);
+        })().catch((e) => {
+          console.error(String(e.message || e));
           process.exit(1);
         });
         JS
@@ -102,41 +202,324 @@ assert:
       - |
         set -eu
         exec node - <<'JS'
-        const root = process.cwd() + "/build/server";
-        const { User, Collection, Document, Attachment } = require(root + "/models");
-        const files = require(root + "/storage/files").default;
-        const { sequelize } = require(root + "/storage/database");
-        const NAME = "catena-{{ run_id }}";
-        const TEXT = "fixture-{{ run_id }}";
-        const EMAIL = (NAME + "@catena.test").toLowerCase();
+        const crypto = require("crypto");
+        const base = "http://127.0.0.1:3000";
+        const TOKEN = "ol_api_" + crypto.createHash("sha256").update(process.env.CATENA_TEST_PASSWORD).digest("hex").slice(0, 38);
+        const RUN = "{{ run_id }}";
+        const NAME = "catena-" + RUN;
+        const TEXT = "fixture-" + RUN;
         const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
+        const said = (res) => "HTTP " + res.status + " " + JSON.stringify(res.body);
+        const headers = (extra) => ({ authorization: "Bearer " + TOKEN, "x-forwarded-proto": "https", ...extra });
+
+        async function post(path, body) {
+          const res = await fetch(base + "/api/" + path, {
+            method: "POST", headers: headers({ "content-type": "application/json" }),
+            body: JSON.stringify(body || {}), signal: AbortSignal.timeout(120000),
+          });
+          return { status: res.status, body: await res.json().catch(() => null) };
+        }
+
+        async function ready() {
+          let last = "";
+          for (let i = 0; ; i++) {
+            try {
+              const res = await post("auth.info");
+              if (res.status === 200) return;
+              last = said(res);
+            } catch (e) { last = String(e.message || e); }
+            if (i === 60) throw new Error("Outline did not accept the API key within 300 s: " + last);
+            await sleep(5000);
+          }
+        }
+
+        async function all(path, body) {
+          const found = [];
+          for (let offset = 0; ; offset += 25) {
+            const res = await post(path, { ...body, limit: 25, offset });
+            if (res.status !== 200) throw new Error(path + " answered " + said(res));
+            found.push(...res.body.data);
+            if (offset + 25 >= res.body.pagination.total) return found;
+          }
+        }
+
+        async function readAttachment(id) {
+          const res = await fetch(base + "/api/attachments.redirect?id=" + id, {
+            headers: headers({}), redirect: "manual", signal: AbortSignal.timeout(120000),
+          });
+          if (res.status < 300 || res.status > 399 || !res.headers.get("location")) {
+            throw new Error("attachments.redirect answered HTTP " + res.status);
+          }
+          const url = new URL(res.headers.get("location"), base);
+          const file = await fetch(base + url.pathname + url.search, { headers: headers({}), signal: AbortSignal.timeout(120000) });
+          if (file.status !== 200) throw new Error("the attachment file answered HTTP " + file.status);
+          return Buffer.from(await file.arrayBuffer()).toString();
+        }
 
         (async () => {
-          for (let i = 0; ; i++) {
-            try { await User.count(); break; } catch (e) {
-              if (i === 60) throw new Error("the models could not read the database within 300 s: " + e.message);
-              await sleep(5000);
-            }
-          }
-          const users = await User.findAll({ where: { email: EMAIL } });
-          if (users.length !== 1) throw new Error("Outline lists " + users.length + " users " + EMAIL + ", expected one");
-          const collections = await Collection.unscoped().findAll({ where: { name: NAME } });
+          await ready();
+          const collections = (await all("collections.list", {})).filter((c) => c.name === NAME);
           if (collections.length !== 1) throw new Error("Outline lists " + collections.length + " collections " + NAME + ", expected one");
-          const documents = await Document.unscoped().findAll({ where: { title: NAME, collectionId: collections[0].id } });
-          if (documents.length !== 1 || !JSON.stringify(documents[0].content).includes(TEXT)) {
-            throw new Error("the collection " + NAME + " holds " + documents.length + " documents " + NAME + ", expected one holding " + TEXT);
+          const documents = (await all("documents.list", { collectionId: collections[0].id })).filter((d) => d.title === NAME);
+          if (documents.length !== 1) {
+            throw new Error("the collection " + NAME + " holds " + documents.length + " documents " + NAME + ", expected one");
           }
-          const attachments = await Attachment.findAll({ where: { documentId: documents[0].id } });
+          const info = await post("documents.info", { id: documents[0].id });
+          if (info.status !== 200 || !JSON.stringify(info.body.data).includes(TEXT)) {
+            throw new Error("the document " + NAME + " does not hold " + TEXT + ": " + said(info).slice(0, 300));
+          }
+          const attachments = await all("attachments.list", { documentId: documents[0].id });
           if (attachments.length !== 1) throw new Error("the document holds " + attachments.length + " attachments, expected one");
-          const held = (await files.getFileBuffer(attachments[0].key)).toString();
-          if (held !== TEXT) throw new Error("the attachment " + attachments[0].key + " holds " + JSON.stringify(held) + ", expected " + TEXT);
+          const held = await readAttachment(attachments[0].id);
+          if (held !== TEXT) throw new Error("the attachment holds " + JSON.stringify(held) + ", expected " + TEXT);
           console.log("document ok: " + NAME + " holds " + TEXT + " with its attachment");
-          await sequelize.close();
-          process.exit(0);
         })().catch((e) => {
-          console.error(e.stack || e.message);
+          console.error(String(e.message || e));
           process.exit(1);
         });
         JS
     expect_stdout_contains: "document ok: catena-{{ run_id }} holds fixture-{{ run_id }}"
     timeout_s: 420
+
+writer:
+  container: "{{ helper_outline }}"
+  command:
+    - python3
+    - -c
+    - |
+      import hashlib, json, os, sys, time, urllib.error, urllib.request
+      BASE = "http://{{ service_outline }}:3000"
+      RUN = "{{ run_id }}"
+      NAME = "catena-" + RUN
+      TOKEN = "ol_api_" + hashlib.sha256(os.environ["CATENA_TEST_PASSWORD"].encode()).hexdigest()[:38]
+      def call(path, body=None, data=None, content_type="application/json"):
+          headers = {"Authorization": "Bearer " + TOKEN, "X-Forwarded-Proto": "https", "Content-Type": content_type}
+          if data is None:
+              data = json.dumps(body or {}).encode()
+          req = urllib.request.Request(BASE + path, data=data, headers=headers, method="POST")
+          try:
+              r = urllib.request.urlopen(req, timeout=120)
+          except urllib.error.HTTPError as e:
+              r = e
+          raw = r.read()
+          try:
+              return r.status, json.loads(raw)
+          except ValueError:
+              return r.status, None
+      def multipart(fields, filename, content):
+          boundary = "catenaboundary"
+          out = b""
+          for k, v in fields.items():
+              out += ('--%s\r\nContent-Disposition: form-data; name="%s"\r\n\r\n%s\r\n' % (boundary, k, v)).encode()
+          out += ('--%s\r\nContent-Disposition: form-data; name="file"; filename="%s"\r\nContent-Type: text/plain\r\n\r\n'
+                  % (boundary, filename)).encode() + content + ("\r\n--%s--\r\n" % boundary).encode()
+          return out, "multipart/form-data; boundary=" + boundary
+      def collection_id():
+          status, answer = call("/api/collections.list", {"limit": 100})
+          if status != 200:
+              return None
+          for c in answer["data"]:
+              if c["name"] == NAME:
+                  return c["id"]
+          status, answer = call("/api/collections.create", {"name": NAME, "permission": "read_write"})
+          return answer["data"]["id"] if status == 200 else None
+      def attach(document, text):
+          content = text.encode()
+          status, answer = call("/api/attachments.create", {"name": text + ".txt", "documentId": document, "size": len(content), "contentType": "text/plain"})
+          if status != 200:
+              return False
+          data = answer["data"]
+          body, content_type = multipart(data["form"], text + ".txt", content)
+          status, answer = call(data["uploadUrl"], data=body, content_type=content_type)
+          return status == 200 and (answer or {}).get("success") is True
+      collection = None
+      document = None
+      n = 0
+      while True:
+          try:
+              text = "writer-" + RUN + "-" + str(n)
+              if collection is None:
+                  collection = collection_id()
+              elif document is None:
+                  status, answer = call("/api/documents.create", {"title": text, "text": text, "collectionId": collection, "publish": True})
+                  if status == 200:
+                      document = answer["data"]["id"]
+              elif attach(document, text):
+                  print("ack " + str(n), flush=True)
+                  n += 1
+                  document = None
+          except Exception:
+              pass
+          time.sleep(3)
+  after:
+    - name: record_after_the_backup
+      type: docker_exec
+      container: "{{ container_outline }}"
+      command:
+        - sh
+        - -c
+        - |
+          set -eu
+          exec node - <<'JS'
+          const crypto = require("crypto");
+          const base = "http://127.0.0.1:3000";
+          const TOKEN = "ol_api_" + crypto.createHash("sha256").update(process.env.CATENA_TEST_PASSWORD).digest("hex").slice(0, 38);
+          const RUN = "{{ run_id }}";
+          const NAME = "catena-" + RUN;
+          const TEXT = "fixture-" + RUN;
+          const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
+          const said = (res) => "HTTP " + res.status + " " + JSON.stringify(res.body);
+          const headers = (extra) => ({ authorization: "Bearer " + TOKEN, "x-forwarded-proto": "https", ...extra });
+
+          async function post(path, body) {
+            const res = await fetch(base + "/api/" + path, {
+              method: "POST", headers: headers({ "content-type": "application/json" }),
+              body: JSON.stringify(body || {}), signal: AbortSignal.timeout(120000),
+            });
+            return { status: res.status, body: await res.json().catch(() => null) };
+          }
+
+          async function ready() {
+            let last = "";
+            for (let i = 0; ; i++) {
+              try {
+                const res = await post("auth.info");
+                if (res.status === 200) return;
+                last = said(res);
+              } catch (e) { last = String(e.message || e); }
+              if (i === 60) throw new Error("Outline did not accept the API key within 300 s: " + last);
+              await sleep(5000);
+            }
+          }
+
+          async function all(path, body) {
+            const found = [];
+            for (let offset = 0; ; offset += 25) {
+              const res = await post(path, { ...body, limit: 25, offset });
+              if (res.status !== 200) throw new Error(path + " answered " + said(res));
+              found.push(...res.body.data);
+              if (offset + 25 >= res.body.pagination.total) return found;
+            }
+          }
+
+          async function readAttachment(id) {
+            const res = await fetch(base + "/api/attachments.redirect?id=" + id, {
+              headers: headers({}), redirect: "manual", signal: AbortSignal.timeout(120000),
+            });
+            if (res.status < 300 || res.status > 399 || !res.headers.get("location")) {
+              throw new Error("attachments.redirect answered HTTP " + res.status);
+            }
+            const url = new URL(res.headers.get("location"), base);
+            const file = await fetch(base + url.pathname + url.search, { headers: headers({}), signal: AbortSignal.timeout(120000) });
+            if (file.status !== 200) throw new Error("the attachment file answered HTTP " + file.status);
+            return Buffer.from(await file.arrayBuffer()).toString();
+          }
+
+          (async () => {
+            await ready();
+            const collection = (await all("collections.list", {})).find((c) => c.name === NAME);
+            if (!collection) throw new Error("the collection " + NAME + " is not listed");
+            const made = await post("documents.create", {
+              title: "record-{{ writer_id }}", text: "record-{{ writer_id }}", collectionId: collection.id, publish: true,
+            });
+            if (made.status !== 200) throw new Error("documents.create answered " + said(made));
+            console.log("recorded {{ writer_id }}");
+          })().catch((e) => {
+            console.error(String(e.message || e));
+            process.exit(1);
+          });
+          JS
+      expect_stdout_contains: "recorded {{ writer_id }}"
+      timeout_s: 420
+  check:
+    - python3
+    - -c
+    - |
+      import hashlib, json, os, sys, time, urllib.error, urllib.parse, urllib.request
+      BASE = "http://{{ service_outline }}:3000"
+      RUN = "{{ run_id }}"
+      NAME = "catena-" + RUN
+      TOKEN = "ol_api_" + hashlib.sha256(os.environ["CATENA_TEST_PASSWORD"].encode()).hexdigest()[:38]
+      def request(method, path, body=None):
+          headers = {"Authorization": "Bearer " + TOKEN, "X-Forwarded-Proto": "https"}
+          data = None
+          if body is not None:
+              headers["Content-Type"] = "application/json"
+              data = json.dumps(body).encode()
+          req = urllib.request.Request(BASE + path, data=data, headers=headers, method=method)
+          try:
+              r = urllib.request.urlopen(req, timeout=60)
+          except urllib.error.HTTPError as e:
+              r = e
+          return r
+      def call(path, body=None):
+          r = request("POST", path, body or {})
+          raw = r.read()
+          try:
+              return r.status, json.loads(raw)
+          except ValueError:
+              return r.status, None
+      def fail(message):
+          sys.stderr.write(message + "\n")
+          sys.exit(1)
+      def listing(path, body):
+          found = []
+          offset = 0
+          while True:
+              status, page = call(path, dict(body, limit=25, offset=offset))
+              if status != 200 or not isinstance(page, dict):
+                  fail("%s answered %s %s" % (path, status, page))
+              found.extend(page["data"])
+              offset += 25
+              if offset >= page["pagination"]["total"]:
+                  return found
+      class Stay(urllib.request.HTTPRedirectHandler):
+          def redirect_request(self, *args, **kwargs):
+              return None
+      def read(attachment):
+          req = urllib.request.Request(BASE + "/api/attachments.redirect?id=" + attachment, headers={"Authorization": "Bearer " + TOKEN, "X-Forwarded-Proto": "https"})
+          try:
+              r = urllib.request.build_opener(Stay).open(req, timeout=60)
+          except urllib.error.HTTPError as e:
+              r = e
+          where = r.headers.get("Location")
+          if not where:
+              return None
+          target = urllib.parse.urlsplit(where)
+          req = urllib.request.Request(BASE + target.path + ("?" + target.query if target.query else ""), headers={"Authorization": "Bearer " + TOKEN, "X-Forwarded-Proto": "https"})
+          try:
+              r = urllib.request.urlopen(req, timeout=60)
+          except urllib.error.HTTPError as e:
+              r = e
+          return r.read().decode() if r.status == 200 else None
+      data = json.load(sys.stdin)
+      before, after = data["before"], data["after"]
+      for _ in range(60):
+          status, answer = call("/api/auth.info")
+          if status == 200:
+              break
+          time.sleep(5)
+      else:
+          fail("Outline did not accept the API key within 300 s")
+      collections = [c for c in listing("/api/collections.list", {}) if c["name"] == NAME]
+      if len(collections) != 1:
+          fail("collections.list holds %d collections named %s, expected one" % (len(collections), NAME))
+      documents = listing("/api/documents.list", {"collectionId": collections[0]["id"]})
+      by_title = {}
+      for document in documents:
+          by_title.setdefault(document["title"], []).append(document["id"])
+      problems = []
+      for n in before:
+          text = "writer-" + RUN + "-" + str(n)
+          ok = False
+          for document in by_title.get(text, []):
+              for attachment in listing("/api/attachments.list", {"documentId": document}):
+                  if read(attachment["id"]) == text:
+                      ok = True
+          if not ok:
+              problems.append("document %s with its attachment was acknowledged before the backup and is not in %s" % (text, NAME))
+      if "record-" + after in by_title:
+          problems.append("the record %s, created after the backup, is in %s after the restore" % (after, NAME))
+      if problems:
+          fail("; ".join(problems))
+      print("writer check ok: %d documents with their attachments in %s, record absent" % (len(before), NAME))
