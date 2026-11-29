@@ -226,7 +226,7 @@ assert:
     timeout_s: 420
 
   # The service overwrites Jitsi_Domain and Jitsi_SSL at every start and seeds
-  # Jitsi_Enabled on first creation; the public settings list answers what the server holds.
+  # Jitsi_Enabled on first creation; the administrator reads what the server holds.
   - name: jitsi_settings_through_rocketchat
     type: docker_exec
     container: "{{ container_rocketchat }}"
@@ -265,14 +265,11 @@ assert:
               await sleep(5000);
             }
           }
-          // The Jitsi settings are public, so the public list holds them.
-          const query = encodeURIComponent(JSON.stringify({ _id: { $in: ["Jitsi_Domain", "Jitsi_SSL", "Jitsi_Enabled"] } }));
-          const res = await call("GET", "/settings.public?count=0&query=" + query, auth);
-          if (res.status !== 200) throw new Error("settings.public answered " + said(res));
+          // The administrator reads each setting from the server's own settings store.
           const value = async (id) => {
-            const row = (res.body.settings || []).find((s) => s._id === id);
-            if (!row) throw new Error(id + " is not among the public settings");
-            return row.value;
+            const res = await call("GET", "/settings/" + id, auth);
+            if (res.status !== 200) throw new Error("settings/" + id + " answered " + said(res));
+            return res.body.value;
           };
           const domain = await value("Jitsi_Domain");
           const ssl = await value("Jitsi_SSL");
