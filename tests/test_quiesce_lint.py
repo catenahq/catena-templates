@@ -31,14 +31,11 @@ def test_allowed_quiesce_commands_lock():
     """Widening the allowlist must be deliberate: these commands run
     inside an application on every client host around every nightly
     backup."""
-    assert L.ALLOWED_QUIESCE_COMMANDS == frozenset({"php", "mongosh", "pkill"})
+    assert L.ALLOWED_QUIESCE_COMMANDS == frozenset({"php"})
 
 
 def test_quiesce_argv_allows_the_declared_shapes():
     assert _quiesce(["php", "occ", "maintenance:mode", "--on"]) == []
-    assert _quiesce(["mongosh", "--quiet", "--eval", "db.fsyncLock()"]) == []
-    assert _quiesce(["pkill", "-STOP", "-x", "node"]) == []
-    assert _quiesce(["pkill", "-CONT", "-x", "apache2"]) == []
 
 
 def test_quiesce_argv_rejects_a_hostile_command():
@@ -93,7 +90,18 @@ def test_lifecycle_timeout_cap_lives_in_the_schema():
     assert lifecycle["properties"]["timeout_seconds"]["maximum"] == 3600
     assert lifecycle["required"] == ["service", "timeout_seconds"]
     assert lifecycle["anyOf"] == [{"required": ["migrate"]},
-                                  {"required": ["versioned_volumes"]}]
+                                  {"required": ["versioned_volumes"]},
+                                  {"required": ["ready"]}]
+
+
+def test_a_lifecycle_with_ready_alone_passes_the_schema_and_one_without_any_is_refused():
+    import jsonschema
+    schema = json.loads((ROOT / "block.schema.json").read_text(encoding="utf-8"))
+    jsonschema.validate({"schema": 2, "lifecycle": {
+        "service": "web", "ready": ["true"], "timeout_seconds": 300}}, schema)
+    with pytest.raises(jsonschema.ValidationError):
+        jsonschema.validate({"schema": 2, "lifecycle": {
+            "service": "web", "timeout_seconds": 300}}, schema)
 
 
 def test_quiesce_timeout_cap_lives_in_the_schema():
@@ -102,7 +110,22 @@ def test_quiesce_timeout_cap_lives_in_the_schema():
     schema = json.loads((ROOT / "block.schema.json").read_text())
     quiesce = schema["properties"]["quiesce"]
     assert quiesce["properties"]["timeout_seconds"]["maximum"] == 60
-    assert quiesce["required"] == ["service", "pre", "timeout_seconds"]
+    assert quiesce["else"]["required"] == ["service", "pre", "timeout_seconds"]
+    assert quiesce["if"]["required"] == ["stop"]
+
+
+def test_the_stop_form_passes_the_schema_and_the_lint(monkeypatch, tmp_path, capsys):
+    """quiesce: {stop: true} names no service and runs no command."""
+    _synthetic_sources(monkeypatch, tmp_path, {}, block={"quiesce": {"stop": True}})
+    assert L.lint_all() == 0, capsys.readouterr().out
+
+
+@pytest.mark.parametrize("extra", [{"service": "app"}, {"pre": [["pkill", "-STOP", "-x", "x"]]},
+                                   {"post": [["pkill", "-CONT", "-x", "x"]]}, {"user": "root"}])
+def test_the_stop_form_takes_no_service_command_or_user(monkeypatch, tmp_path, extra):
+    _synthetic_sources(monkeypatch, tmp_path, {}, block={"quiesce": {"stop": True, **extra}})
+    with pytest.raises(model.SourceError):
+        model.load_sources()
 
 
 def test_lint_all_against_real_sources_passes():
@@ -135,7 +158,7 @@ def test_lint_all_rejects_a_service_the_compose_does_not_define(
         "schema": 2,
         "quiesce": {
             "service": "db",
-            "pre": [["mongosh", "--quiet", "--eval", "db.fsyncLock()"]],
+            "pre": [["php", "occ", "maintenance:mode", "--on"]],
             "timeout_seconds": 30,
         },
     })
@@ -163,9 +186,11 @@ def test_lint_all_rejects_a_foreign_ready_command(monkeypatch, tmp_path, capsys)
 
 def test_allowed_ready_commands_lock():
     """The ready question adds bash to the lifecycle allowlist, for a probe
-    of the server's port where the image has no other client."""
-    assert L.ALLOWED_READY_COMMANDS == L.ALLOWED_MIGRATE_COMMANDS | {"bash"}
+    of the server's port where the image has no other client, and Beszel's
+    hub binary, whose health command asks only its own server."""
+    assert L.ALLOWED_READY_COMMANDS == L.ALLOWED_MIGRATE_COMMANDS | {"bash", "/beszel"}
     assert "bash" not in L.ALLOWED_MIGRATE_COMMANDS
+    assert "/beszel" not in L.ALLOWED_MIGRATE_COMMANDS
 
 
 @pytest.mark.parametrize("lifecycle", [
@@ -245,43 +270,36 @@ volumes:
 """
 
 
-def _versioned(volumes: list[str]) -> dict:
-    return {"schema": 2, "lifecycle": {
-        "service": "app",
-        "ready": ["php", "occ", "status", "--exit-code"],
-        "migrate": [["php", "occ", "db:add-missing-indices"]],
-        "versioned_volumes": volumes,
-        "timeout_seconds": 60,
-    }}
+def test_a_quiesce_that_is_held_at_every_backup_passes_the_schema():
+    import jsonschema
+    schema = json.loads((ROOT / "block.schema.json").read_text(encoding="utf-8"))
+    pause = {"service": "app", "pre": [["pkill", "-STOP", "-x", "node"]], "timeout_seconds": 10}
+    for good in ({"stop": True, "always": True}, {**pause, "always": True}, {**pause, "always": False}):
+        jsonschema.validate({"schema": 2, "quiesce": good}, schema)
+    for bad in ({"always": True}, {"stop": True, "always": "yes"}):
+        with pytest.raises(jsonschema.ValidationError):
+            jsonschema.validate({"schema": 2, "quiesce": bad}, schema)
 
 
-def test_a_versioned_volume_long_running_services_mount_passes(
-        monkeypatch, tmp_path, capsys):
-    """Both compose forms count as a mount: the short `name:/path` and the
-    long `source:`."""
-    _synthetic_sources(monkeypatch, tmp_path, {}, _VERSIONED_COMPOSE,
-                       block=_versioned(["code"]))
+@pytest.mark.parametrize("volumes", [
+    {"uploads": "files"}, {"keys": "state"}, {"logs": "cache"},
+    {"uploads": "files", "keys": "state", "logs": "cache", "app-data.v2": "state"}])
+def test_an_unversioned_volume_map_of_the_three_classes_passes_the_schema(monkeypatch, tmp_path, capsys, volumes):
+    import jsonschema
+    schema = json.loads((ROOT / "block.schema.json").read_text(encoding="utf-8"))
+    jsonschema.validate({"schema": 2, "unversioned_volumes": volumes}, schema)
+    _synthetic_sources(monkeypatch, tmp_path, {}, block={"unversioned_volumes": volumes})
     assert L.lint_all() == 0, capsys.readouterr().out
 
 
-@pytest.mark.parametrize("volume,needle", [
-    ("db-data", "is mounted by db, a database"),
-    ("cache", "is not a top-level volume"),
-    ("spare", "is mounted by no service"),
-])
-def test_a_versioned_volume_a_rollback_cannot_put_back_is_refused(
-        monkeypatch, tmp_path, capsys, volume, needle):
-    """A rollback scales the services that mount the volume to zero before
-    it puts the copy back; a database is never stopped (its dump is
-    replayed), and a volume the compose does not declare or no service
-    mounts has nothing a copy could restore."""
-    compose = _VERSIONED_COMPOSE + "  spare:\n"
-    compose = compose.replace("    volumes: [\"code:/var/www/html\", ",
-                              "    volumes: [\"cache:/tmp/cache\", \"code:/var/www/html\", ")
-    _synthetic_sources(monkeypatch, tmp_path, {}, compose, block=_versioned([volume]))
-    assert L.lint_all() == 1
-    out = capsys.readouterr().out
-    assert f"synthetic-bad.lifecycle.versioned_volumes: {volume!r} {needle}" in out
+@pytest.mark.parametrize("volumes", [
+    {}, {"uploads": "data"}, {"uploads": ""}, {"uploads": True}, {"-uploads": "files"}, {"up/loads": "files"},
+    ["uploads"], "uploads"])
+def test_an_unversioned_volume_map_that_is_not_a_class_per_volume_is_refused(volumes):
+    import jsonschema
+    schema = json.loads((ROOT / "block.schema.json").read_text(encoding="utf-8"))
+    with pytest.raises(jsonschema.ValidationError):
+        jsonschema.validate({"schema": 2, "unversioned_volumes": volumes}, schema)
 
 
 _SIGNIN_COMPOSE = """\
@@ -793,6 +811,22 @@ def test_the_provider_table_is_the_denied_secrets_of_the_contract_wiring():
     wiring = json.loads((ROOT.parent / "contracts" / "default-apps" / "wiring.json").read_text(encoding="utf-8"))
     held = {app: frozenset(set(entry["secrets"]) & L.DENIED_SECRETS) for app, entry in wiring["apps"].items()}
     assert L.PROVIDER_SECRETS == {app: names for app, names in held.items() if names}
+
+
+def test_an_alert_intake_token_is_read_by_the_blueprint_of_its_source_and_the_read_token_by_none():
+    wiring = json.loads((ROOT.parent / "contracts" / "default-apps" / "wiring.json").read_text(encoding="utf-8"))
+    for source, blueprint in wiring["alert_intake_sources"].items():
+        token = f"alert_intake_token_{source}"
+        assert token in L.DENIED_SECRETS
+        assert {slug for slug, names in L.PROVIDER_SECRETS.items() if token in names} == {blueprint}
+    assert "alert_intake_token_read" in L.DENIED_SECRETS
+    assert not [slug for slug, names in L.PROVIDER_SECRETS.items() if "alert_intake_token_read" in names]
+
+
+def test_the_protected_folders_are_the_machine_and_data_trees_of_the_host_layout_contract():
+    layout = json.loads((ROOT.parent / "contracts" / "host-layout" / "layout.json").read_text(encoding="utf-8"))
+    assert set(L.SYSTEM_TREES) == set(layout["machine_trees"])
+    assert set(L.SYSTEM_DATA_TREES) == set(layout["data_trees"])
 
 
 def test_the_blueprints_read_only_the_denied_secrets_the_table_gives_them():

@@ -70,46 +70,27 @@ def test_an_alias_named_after_its_app_is_that_apps_alone():
         assert holders == [], (alias, holders)
 
 
-def test_actual_budget_holds_its_server_still_for_the_backup():
-    """Actual Budget's server writes its SQLite files with no export the
-    backup could take, so the backup copies the files. Its node process stops
-    before the backup and continues after it, so the copy holds every file at
-    one instant, which SQLite opens the way it opens files after a crash.
-    `pkill -CONT` on a running process succeeds, so post succeeds when pre
-    never ran. The name matches only while the service runs the image's own
-    `node app.js`."""
-    assert _entry("actualbudget").quiesce == {
-        "service": "actual",
-        "pre": [["pkill", "-STOP", "-x", "node"]],
-        "post": [["pkill", "-CONT", "-x", "node"]],
-        "timeout_seconds": 10,
-    }
-    actual = _service("actualbudget", "actual")
-    assert "entrypoint" not in actual and "command" not in actual
+def test_actual_budget_is_stopped_for_the_backup():
+    """Actual Budget's server writes its SQLite files and the budget files in
+    actual-data with no export the backup could take, so the backup copies the
+    volume. The block declares the stop form: the server is scaled to zero for
+    the backup, so the copy holds every file at one instant. actual-data stays
+    versioned, copied before an update."""
+    block = _entry("actualbudget").block
+    assert block["quiesce"] == {"stop": True}
+    assert block["lifecycle"]["versioned_volumes"] == ["actual-data"]
+    assert "unversioned_volumes" not in block
 
 
-def test_the_webmail_holds_its_server_still_for_the_backup():
-    """Roundcube keeps its users' settings and sessions in SQLite with a
-    write-ahead log, and the nightly backup and the pre-update copy read the
-    files. Its apache processes stop before the copy and continue after it,
-    so the copy holds the database and its log at one instant. The hold is
-    in the webmail's service alone: dms goes on receiving mail. docker-init
-    runs as PID 1, because a namespace's first process ignores a SIGSTOP sent
-    from inside it, and the healthcheck passes a stopped master, because
-    swarm replaces a task that turns unhealthy. The name matches only while
-    the service ends in the image's own entrypoint running apache2-foreground."""
-    assert _entry("mailserver").quiesce == {
-        "service": "roundcube",
-        "pre": [["pkill", "-STOP", "-x", "apache2"]],
-        "post": [["pkill", "-CONT", "-x", "apache2"]],
-        "timeout_seconds": 10,
-    }
+def test_the_mail_server_is_stopped_whole_for_the_backup():
+    """The mail daemons write mail-data, mail-state and mail-logs the whole
+    time, so a held webmail alone leaves the backup's change detector a
+    changed volume. The block declares the stop form: every service but a
+    database server is scaled to zero for the backup, and no command runs."""
+    assert _entry("mailserver").quiesce == {"stop": True}
     roundcube = _service("mailserver", "roundcube")
-    assert roundcube["init"] is True
-    assert "command" not in roundcube
-    assert roundcube["entrypoint"][-1].strip().endswith("exec /docker-entrypoint.sh apache2-foreground")
-    assert roundcube["healthcheck"]["test"][1].startswith(
-        "grep -qs '^State:[[:space:]]*T' /proc/$$(pgrep -o -x apache2)/status || ")
+    assert "init" not in roundcube
+    assert "State:" not in roundcube["healthcheck"]["test"][1]
 
 
 def test_the_webmail_verifies_the_mail_server_by_the_mail_hosts_name():
@@ -136,13 +117,13 @@ def test_espocrm_keeps_what_its_admin_screens_make_in_volumes():
     of those fields in MariaDB. A path left in the container is lost each
     time swarm recreates the task, which every update does. The job runner
     reads the same tree. A minor version's migration rewrites the metadata
-    under custom/ in place, so an update copies it and a rollback puts it
-    back."""
+    under custom/ in place and client/custom/ goes with it, so an update
+    copies both and a rollback puts them back together."""
     mounts = {"server-data:/var/www/html/data", "custom:/var/www/html/custom",
               "client-custom:/var/www/html/client/custom"}
     for service in ("espocrm", "cron"):
         assert mounts <= set(_service("espocrm", service)["volumes"])
-    assert _entry("espocrm").lifecycle["versioned_volumes"] == ["custom"]
+    assert _entry("espocrm").lifecycle["versioned_volumes"] == ["custom", "client-custom"]
 
 
 def test_espocrm_runs_its_jobs_with_the_images_job_runner():
