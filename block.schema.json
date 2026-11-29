@@ -35,9 +35,14 @@
           "required": [
             "versioned_volumes"
           ]
+        },
+        {
+          "required": [
+            "ready"
+          ]
         }
       ],
-      "description": "Commands the host runs inside one service around a schema change, and volumes it copies around an update of that service: the commands around every image update the update lane applies, the migration only when the update moves that service's image, and after a FORWARD restore once the database replay has put the snapshot's contents back. Declare it when the application keeps a schema its new code expects migrated (migrate), or when its new version upgrades state in a volume that the previous version then refuses or misreads (versioned_volumes); an entry declares one or both. A migration the application runs at container start is not enough on a restore: it runs against the pre-replay database and the replay then overwrites it. Every command is an argv array executed through docker exec, never a shell.",
+      "description": "Commands the host runs inside one service around a schema change, and volumes it copies around an update of that service: the commands around every image update the update lane applies, the migration only when the update moves that service's image, and after a FORWARD restore once the database replay has put the snapshot's contents back. Declare it when the application keeps a schema its new code expects migrated (migrate), or when its new version upgrades state in a volume that the previous version then refuses or misreads (versioned_volumes); an entry declares any of them. An entry with ready alone makes the update lane wait for the application before each phase. A migration the application runs at container start is not enough on a restore: it runs against the pre-replay database and the replay then overwrites it. Every command is an argv array executed through docker exec, never a shell.",
       "properties": {
         "service": {
           "type": "string",
@@ -85,13 +90,19 @@
     "quiesce": {
       "type": "object",
       "additionalProperties": false,
-      "required": [
-        "service",
-        "pre",
-        "timeout_seconds"
-      ],
-      "description": "Commands the nightly maintenance runs inside one service around its backup, for an application whose live state a file-level snapshot can tear and the backup's own database dumps do not cover. Every command is an argv array executed through docker exec, never a shell. post must succeed when pre never ran: it runs after every backup attempt, after a resumed run and after a restore.",
+      "if": { "required": ["stop"], "properties": { "stop": { "const": true } } },
+      "then": { "not": { "anyOf": [{ "required": ["service"] }, { "required": ["user"] }, { "required": ["pre"] }, { "required": ["post"] }] } },
+      "else": { "required": ["service", "pre", "timeout_seconds"] },
+      "description": "Commands the nightly maintenance runs inside one service around its backup, for an application whose live state a file-level snapshot can tear and the backup's own database dumps do not cover. Every command is an argv array executed through docker exec, never a shell. post must succeed when pre never ran: it runs after every backup attempt, after a resumed run and after a restore. The stop form, stop: true with no service, user, pre or post, scales every service of the application but its database servers to zero for the backup and back after it.",
       "properties": {
+        "stop": {
+          "type": "boolean",
+          "description": "The stop form of the backup mode: no command runs."
+        },
+        "always": {
+          "type": "boolean",
+          "description": "True holds the application's backup mode at every backup from the first round, instead of from the fourth round when the application keeps changing. Valid with the pause form (service, pre, post) and with the stop form."
+        },
         "service": {
           "type": "string",
           "minLength": 1,
@@ -268,10 +279,28 @@
         "required": ["volume", "upgrade"],
         "properties": {
           "volume": { "type": "string", "minLength": 1 },
-          "upgrade": { "enum": ["dump_restore", "in_place"] }
+          "upgrade": { "enum": ["dump_restore", "in_place"] },
+          "sqlite": {
+            "type": "array",
+            "minItems": 1,
+            "uniqueItems": true,
+            "items": {
+              "type": "string",
+              "pattern": "^(/(?!\\.{1,2}(/|$))[^/$]+)+$",
+              "description": "An absolute, cleaned path inside the service's container, directly on a named volume the service mounts: the file's name is the only part after the volume's mount point."
+            },
+            "description": "The SQLite database files the service keeps. The backup copies each whole, while the service runs."
+          }
         }
       },
-      "description": "Per service, the volume it keeps its data in and how that data upgrades: a dump replayed after the update, or in place."
+      "description": "Per service, the volume it keeps its data in and how that data upgrades: a dump replayed after the update, or in place; and the SQLite files the backup copies."
+    },
+    "unversioned_volumes": {
+      "type": "object",
+      "minProperties": 1,
+      "propertyNames": { "pattern": "^[A-Za-z0-9][A-Za-z0-9_.-]*$" },
+      "additionalProperties": { "enum": ["files", "state", "cache"] },
+      "description": "The class of each named volume of the application that is in neither data nor lifecycle.versioned_volumes: files (what the application's database names: uploads, attachments, media), state (kept files nothing names and no new version rewrites: keys, a mail spool, a queue's pending jobs, configuration a person edits) or cache (what the application rebuilds or can lose: caches, logs, temporary files; the backup does not watch a cache volume for changes). An update copies none of them. A key is a volume of the application, in one of the three places only, and no volume a database server alone mounts."
     },
     "write_hold": {
       "enum": ["lifecycle", "backup_mode", "edge"],
