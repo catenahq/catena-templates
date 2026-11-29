@@ -34,6 +34,9 @@ x-catena:
           esac
   data:
     app: {volume: gatus-data, upgrade: in_place, sqlite: [/data/gatus.db]}
+  # config holds the configuration files: 00-base.yaml, which the base helper writes at
+  # start, and the 99- files a person adds.
+  unversioned_volumes: {config: state}
 
 services:
   app:
