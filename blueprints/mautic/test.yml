@@ -1,5 +1,6 @@
-# Test for the mautic template: a contact made through Mautic's own entities survives a backup,
-# a restore and the updates.
+# Test for the mautic template: a contact made through Mautic's own entities, an uploaded image
+# and an asset with its file survive a backup, a restore and the updates, and the contacts written
+# through the API while the backup runs come back from the restore.
 #
 # The setup runs Mautic's web installer as a person's first visit does, only while /installer
 # still answers the installer: python3 in the harness's helper, which shares the network of the
@@ -15,14 +16,41 @@
 # contact back the same way, exactly one, and sign catena-admin in through the login form with
 # the test password, which lands on the dashboard.
 #
+# The API is off in a new Mautic. The second setup step turns on api_enabled and
+# api_enable_basic_auth the way the configuration page does: php as www-data boots the kernel,
+# merges the two parameters into the Configurator (the service the page uses) only when one is
+# off, writes config/local.php and refreshes the config cache. The file steps then run python3
+# in the helper at 127.0.0.1 under the site's host name, with HTTP Basic as catena-admin and the
+# test password from the environment, and wait until the API answers. The seed uploads a 1x1 PNG
+# carrying fixture-<run> in a text chunk through POST /api/files/images/new, only when no file
+# of media/images holds those bytes (the names are random, so it reads each one back at
+# /media/images/<name>), and uploads the text fixture-<run> through POST /api/files/media/new
+# and makes the asset catena-<run> from that file with POST /api/assets/new, only when
+# GET /api/assets lists no asset of that title. media/files is closed to the web server, so the
+# asset's file is read through its download address, which Mautic serves itself. The assert
+# counts exactly one image holding the PNG bytes and exactly one asset catena-<run> whose
+# download is the text.
+#
+# The writer runs python3 in the step helper on catena-network, which outlives the web
+# container while the backup stops it, and asks Apache at
+# http://{{ service_mautic_web }}:80 under the site's host name with HTTP Basic as catena-admin.
+# It creates one contact after another with POST /api/contacts/new (firstname
+# writer-<run>-<n>, every 2 s) and prints `ack <n>` for each answered 201 with the contact's id; a
+# refused connection or a 503 while the web service is stopped is no ack. Its after step creates
+# the contact record-{{ writer_id }} through the kernel once the backup is over. The check runs
+# in the helper after the restore: it pages GET /api/contacts?search=<run> and every contact
+# acknowledged before the backup is listed and the record is not.
+#
 # {{ run_id }} is supplied by the bench at execution time. {{ route_host_mautic_web }} is the
 # host of the service's route label.
 
 id: mautic
 description: >-
   Mautic lists exactly one contact catena-<run>@example.com named catena-<run> fixture-<run>,
-  and its administrator signs in with the test password, before and after the backup, the
-  restore and the updates.
+  exactly one image holding the PNG of the run and exactly one asset catena-<run> whose download
+  is fixture-<run>, and its administrator signs in with the test password, before and after the
+  backup, the restore and the updates. Contacts created through the API while the backup runs
+  come back from the restore as acknowledged.
 
 setup:
   - name: web_installer
@@ -138,6 +166,34 @@ setup:
     expect_stdout_contains: "mautic installed"
     timeout_s: 1500
 
+  - name: api_on
+    type: docker_exec
+    container: "{{ container_mautic_web }}"
+    command:
+      - sh
+      - -c
+      - |
+        set -eu
+        exec su -s /bin/sh www-data -c php <<'PHP'
+        <?php
+        require '/var/www/html/vendor/autoload.php';
+        $reflection = new ReflectionClass(AppKernel::class);
+        $application = include dirname($reflection->getFileName(), 2) . '/app/console-application.php';
+        $kernel = $application->getKernel();
+        $kernel->boot();
+        $container = $kernel->getContainer();
+        $configurator = $container->get('mautic.configurator');
+        $params = $configurator->getParameters();
+        if (empty($params['api_enabled']) || empty($params['api_enable_basic_auth'])) {
+          $configurator->mergeParameters(['api_enabled' => true, 'api_enable_basic_auth' => true]);
+          $configurator->write();
+          $container->get('mautic.helper.cache')->refreshConfig();
+        }
+        echo "mautic api on\n";
+        PHP
+    expect_stdout_contains: "mautic api on"
+    timeout_s: 300
+
 seed:
   - name: create_the_contact_through_the_kernel
     type: docker_exec
@@ -170,6 +226,100 @@ seed:
         PHP
     expect_stdout_contains: "seeded contact catena-{{ run_id }}@example.com"
     timeout_s: 300
+
+  - name: image_and_asset_through_the_api
+    type: docker_exec
+    container: "{{ helper_mautic_web }}"
+    command:
+      - python3
+      - -c
+      - |
+        import base64, json, os, struct, sys, time, urllib.error, urllib.parse, urllib.request, zlib
+        SITE = "{{ route_host_mautic_web }}"
+        RUN = "{{ run_id }}"
+        TITLE = "catena-" + RUN
+        TEXT = ("fixture-" + RUN + "\n").encode()
+        def chunk(kind, data):
+            body = kind + data
+            return struct.pack(">I", len(data)) + body + struct.pack(">I", zlib.crc32(body))
+        PNG = (b"\x89PNG\r\n\x1a\n" + chunk(b"IHDR", struct.pack(">IIBBBBB", 1, 1, 8, 2, 0, 0, 0))
+               + chunk(b"tEXt", b"Comment\x00fixture-" + RUN.encode()) + chunk(b"IDAT", zlib.compress(b"\x00\xff\xff\xff"))
+               + chunk(b"IEND", b""))
+        AUTH = "Basic " + base64.b64encode(("catena-admin:" + os.environ["CATENA_TEST_PASSWORD"]).encode()).decode()
+        class Stay(urllib.request.HTTPRedirectHandler):
+            def redirect_request(self, *args, **kwargs):
+                return None
+        opener = urllib.request.build_opener(Stay)
+        def fail(message):
+            sys.stderr.write(message + "\n")
+            sys.exit(1)
+        def call(method, path, body=None, content_type=None):
+            headers = {"Host": SITE, "X-Forwarded-Proto": "https", "Authorization": AUTH}
+            if content_type:
+                headers["Content-Type"] = content_type
+            req = urllib.request.Request("http://127.0.0.1" + path, data=body, headers=headers, method=method)
+            try:
+                r = opener.open(req, timeout=120)
+            except urllib.error.HTTPError as e:
+                r = e
+            return r.status, r.read()
+        def api(method, path, payload=None):
+            body = json.dumps(payload).encode() if payload is not None else None
+            status, raw = call(method, path, body, "application/json" if body else None)
+            try:
+                return status, json.loads(raw)
+            except ValueError:
+                return status, None
+        def wait_for_the_api():
+            deadline = time.time() + 300
+            while True:
+                try:
+                    status, answer = api("GET", "/api/files/images")
+                    if status == 200 and isinstance(answer, dict):
+                        return
+                    last = "HTTP %s" % status
+                except OSError as e:
+                    last = str(e)
+                if time.time() > deadline:
+                    fail("the Mautic API did not answer within 300 s: " + last)
+                time.sleep(5)
+        def values(found):
+            return list(found.values()) if isinstance(found, dict) else list(found or [])
+        def images_holding_the_png():
+            status, answer = api("GET", "/api/files/images")
+            if status != 200 or not isinstance(answer, dict):
+                fail("GET /api/files/images answered %s %s" % (status, answer))
+            return [n for n in values(answer.get("files")) if call("GET", "/media/images/" + urllib.parse.quote(n))[1] == PNG]
+        def assets_titled():
+            status, answer = api("GET", "/api/assets?limit=100&search=" + urllib.parse.quote(TITLE))
+            if status != 200 or not isinstance(answer, dict):
+                fail("GET /api/assets answered %s %s" % (status, answer))
+            return [a for a in values(answer.get("assets")) if a.get("title") == TITLE]
+        def upload(directory, name, data, mime):
+            boundary = "catena" + RUN.replace("-", "")
+            head = ('--%s\r\nContent-Disposition: form-data; name="file"; filename="%s"\r\nContent-Type: %s\r\n\r\n'
+                    % (boundary, name, mime)).encode()
+            body = head + data + ("\r\n--%s--\r\n" % boundary).encode()
+            status, raw = call("POST", "/api/files/%s/new" % directory, body, "multipart/form-data; boundary=" + boundary)
+            if status not in (200, 201):
+                fail("POST /api/files/%s/new answered %s %s" % (directory, status, raw[:300]))
+            return json.loads(raw)["file"]["name"]
+        def download_of(asset):
+            status, answer = api("GET", "/api/assets/%s" % asset["id"])
+            if status != 200 or not isinstance(answer, dict):
+                fail("GET /api/assets/%s answered %s %s" % (asset["id"], status, answer))
+            return call("GET", urllib.parse.urlsplit(answer["asset"]["downloadUrl"]).path)
+        wait_for_the_api()
+        if not images_holding_the_png():
+            upload("images", TITLE + ".png", PNG, "image/png")
+        if not assets_titled():
+            name = upload("media", TITLE + ".txt", TEXT, "text/plain")
+            status, answer = api("POST", "/api/assets/new", {"title": TITLE, "storageLocation": "local", "file": name})
+            if status not in (200, 201):
+                fail("POST /api/assets/new answered %s %s" % (status, answer))
+        print("seeded image and asset " + TITLE)
+    expect_stdout_contains: "seeded image and asset catena-{{ run_id }}"
+    timeout_s: 420
 
 assert:
   - name: kernel_lists_exactly_one_contact_of_the_run
@@ -262,3 +412,216 @@ assert:
         print("catena-admin signs in to the dashboard")
     expect_stdout_contains: "catena-admin signs in to the dashboard"
     timeout_s: 180
+
+  - name: image_and_asset_through_the_api
+    type: docker_exec
+    container: "{{ helper_mautic_web }}"
+    command:
+      - python3
+      - -c
+      - |
+        import base64, json, os, struct, sys, time, urllib.error, urllib.parse, urllib.request, zlib
+        SITE = "{{ route_host_mautic_web }}"
+        RUN = "{{ run_id }}"
+        TITLE = "catena-" + RUN
+        TEXT = ("fixture-" + RUN + "\n").encode()
+        def chunk(kind, data):
+            body = kind + data
+            return struct.pack(">I", len(data)) + body + struct.pack(">I", zlib.crc32(body))
+        PNG = (b"\x89PNG\r\n\x1a\n" + chunk(b"IHDR", struct.pack(">IIBBBBB", 1, 1, 8, 2, 0, 0, 0))
+               + chunk(b"tEXt", b"Comment\x00fixture-" + RUN.encode()) + chunk(b"IDAT", zlib.compress(b"\x00\xff\xff\xff"))
+               + chunk(b"IEND", b""))
+        AUTH = "Basic " + base64.b64encode(("catena-admin:" + os.environ["CATENA_TEST_PASSWORD"]).encode()).decode()
+        class Stay(urllib.request.HTTPRedirectHandler):
+            def redirect_request(self, *args, **kwargs):
+                return None
+        opener = urllib.request.build_opener(Stay)
+        def fail(message):
+            sys.stderr.write(message + "\n")
+            sys.exit(1)
+        def call(method, path, body=None, content_type=None):
+            headers = {"Host": SITE, "X-Forwarded-Proto": "https", "Authorization": AUTH}
+            if content_type:
+                headers["Content-Type"] = content_type
+            req = urllib.request.Request("http://127.0.0.1" + path, data=body, headers=headers, method=method)
+            try:
+                r = opener.open(req, timeout=120)
+            except urllib.error.HTTPError as e:
+                r = e
+            return r.status, r.read()
+        def api(method, path, payload=None):
+            body = json.dumps(payload).encode() if payload is not None else None
+            status, raw = call(method, path, body, "application/json" if body else None)
+            try:
+                return status, json.loads(raw)
+            except ValueError:
+                return status, None
+        def wait_for_the_api():
+            deadline = time.time() + 300
+            while True:
+                try:
+                    status, answer = api("GET", "/api/files/images")
+                    if status == 200 and isinstance(answer, dict):
+                        return
+                    last = "HTTP %s" % status
+                except OSError as e:
+                    last = str(e)
+                if time.time() > deadline:
+                    fail("the Mautic API did not answer within 300 s: " + last)
+                time.sleep(5)
+        def values(found):
+            return list(found.values()) if isinstance(found, dict) else list(found or [])
+        def images_holding_the_png():
+            status, answer = api("GET", "/api/files/images")
+            if status != 200 or not isinstance(answer, dict):
+                fail("GET /api/files/images answered %s %s" % (status, answer))
+            return [n for n in values(answer.get("files")) if call("GET", "/media/images/" + urllib.parse.quote(n))[1] == PNG]
+        def assets_titled():
+            status, answer = api("GET", "/api/assets?limit=100&search=" + urllib.parse.quote(TITLE))
+            if status != 200 or not isinstance(answer, dict):
+                fail("GET /api/assets answered %s %s" % (status, answer))
+            return [a for a in values(answer.get("assets")) if a.get("title") == TITLE]
+        def upload(directory, name, data, mime):
+            boundary = "catena" + RUN.replace("-", "")
+            head = ('--%s\r\nContent-Disposition: form-data; name="file"; filename="%s"\r\nContent-Type: %s\r\n\r\n'
+                    % (boundary, name, mime)).encode()
+            body = head + data + ("\r\n--%s--\r\n" % boundary).encode()
+            status, raw = call("POST", "/api/files/%s/new" % directory, body, "multipart/form-data; boundary=" + boundary)
+            if status not in (200, 201):
+                fail("POST /api/files/%s/new answered %s %s" % (directory, status, raw[:300]))
+            return json.loads(raw)["file"]["name"]
+        def download_of(asset):
+            status, answer = api("GET", "/api/assets/%s" % asset["id"])
+            if status != 200 or not isinstance(answer, dict):
+                fail("GET /api/assets/%s answered %s %s" % (asset["id"], status, answer))
+            return call("GET", urllib.parse.urlsplit(answer["asset"]["downloadUrl"]).path)
+        wait_for_the_api()
+        images = images_holding_the_png()
+        if len(images) != 1:
+            fail("Mautic holds %d images with the bytes of %s, expected one" % (len(images), TITLE))
+        assets = assets_titled()
+        if len(assets) != 1:
+            fail("Mautic lists %d assets titled %s, expected one" % (len(assets), TITLE))
+        status, body = download_of(assets[0])
+        if status != 200 or body != TEXT:
+            fail("the download of the asset %s answered %s with %d bytes, expected the %d bytes of its text" % (TITLE, status, len(body), len(TEXT)))
+        print("files ok: " + TITLE + " holds one image and one asset download")
+    expect_stdout_contains: "files ok: catena-{{ run_id }} holds one image and one asset download"
+    timeout_s: 420
+
+writer:
+  container: "{{ helper_mautic_web }}"
+  command:
+    - python3
+    - -c
+    - |
+      import base64, json, os, sys, time, urllib.error, urllib.request
+      BASE = "http://{{ service_mautic_web }}:80"
+      SITE = "{{ route_host_mautic_web }}"
+      RUN = "{{ run_id }}"
+      AUTH = "Basic " + base64.b64encode(("catena-admin:" + os.environ["CATENA_TEST_PASSWORD"]).encode()).decode()
+      def call(method, path, body=None):
+          headers = {"Host": SITE, "X-Forwarded-Proto": "https", "Authorization": AUTH}
+          data = None
+          if body is not None:
+              headers["Content-Type"] = "application/json"
+              data = json.dumps(body).encode()
+          req = urllib.request.Request(BASE + path, data=data, headers=headers, method=method)
+          try:
+              r = urllib.request.urlopen(req, timeout=120)
+          except urllib.error.HTTPError as e:
+              r = e
+          raw = r.read()
+          try:
+              return r.status, json.loads(raw)
+          except ValueError:
+              return r.status, None
+      n = 0
+      while True:
+          try:
+              status, answer = call("POST", "/api/contacts/new", {"firstname": "writer-" + RUN + "-" + str(n), "lastname": "writer"})
+              made = ((answer or {}).get("contact") or {})
+              if status == 201 and made.get("id"):
+                  print("ack " + str(n), flush=True)
+                  n += 1
+          except Exception:
+              pass
+          time.sleep(2)
+  after:
+    - name: record_after_the_backup
+      type: docker_exec
+      container: "{{ container_mautic_web }}"
+      command:
+        - sh
+        - -c
+        - |
+          set -eu
+          exec su -s /bin/sh www-data -c php <<'PHP'
+          <?php
+          require '/var/www/html/vendor/autoload.php';
+          $reflection = new ReflectionClass(AppKernel::class);
+          $application = include dirname($reflection->getFileName(), 2) . '/app/console-application.php';
+          $kernel = $application->getKernel();
+          $kernel->boot();
+          $em = $kernel->getContainer()->get('doctrine')->getManager();
+          $lead = new Mautic\LeadBundle\Entity\Lead();
+          $lead->setFirstname('record-{{ writer_id }}');
+          $lead->setLastname('writer');
+          $lead->setDateAdded(new DateTime());
+          $em->persist($lead);
+          $em->flush();
+          echo "recorded {{ writer_id }}\n";
+          PHP
+      expect_stdout_contains: "recorded {{ writer_id }}"
+      timeout_s: 300
+  check:
+    - python3
+    - -c
+    - |
+      import base64, json, os, sys, time, urllib.error, urllib.parse, urllib.request
+      BASE = "http://{{ service_mautic_web }}:80"
+      SITE = "{{ route_host_mautic_web }}"
+      RUN = "{{ run_id }}"
+      AUTH = "Basic " + base64.b64encode(("catena-admin:" + os.environ["CATENA_TEST_PASSWORD"]).encode()).decode()
+      def call(path):
+          req = urllib.request.Request(BASE + path, headers={"Host": SITE, "X-Forwarded-Proto": "https", "Authorization": AUTH})
+          try:
+              r = urllib.request.urlopen(req, timeout=60)
+          except urllib.error.HTTPError as e:
+              r = e
+          raw = r.read()
+          try:
+              return r.status, json.loads(raw)
+          except ValueError:
+              return r.status, None
+      def fail(message):
+          sys.stderr.write(message + "\n")
+          sys.exit(1)
+      data = json.load(sys.stdin)
+      before, after = data["before"], data["after"]
+      names = set()
+      start = 0
+      deadline = time.time() + 300
+      while True:
+          status, page = call("/api/contacts?limit=100&start=%d&search=%s" % (start, urllib.parse.quote(RUN)))
+          if status != 200 or not isinstance(page, dict):
+              if time.time() > deadline:
+                  fail("GET /api/contacts answered %s %s" % (status, page))
+              time.sleep(5)
+              continue
+          found = page.get("contacts") or {}
+          found = list(found.values()) if isinstance(found, dict) else list(found)
+          for contact in found:
+              names.add(((contact.get("fields") or {}).get("all") or {}).get("firstname"))
+          start += len(found)
+          if not found or start >= int(page.get("total") or 0):
+              break
+      problems = []
+      for n in before:
+          if "writer-" + RUN + "-" + str(n) not in names:
+              problems.append("contact %s was acknowledged before the backup and is not listed after the restore" % n)
+      if "record-" + after in names:
+          problems.append("the record %s, created after the backup, is listed after the restore" % after)
+      if problems:
+          fail("; ".join(problems))
+      print("writer check ok: %d acknowledged contacts listed, record absent" % len(before))
