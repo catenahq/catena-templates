@@ -121,17 +121,21 @@ wire_signaling() {
   occ config:app:set catena signaling_wired --value "$(signaling_record)"
 }
 
-# Client Push: setup runs its own checks against the push service, which
-# starts once the app is on disk, so it is tried for up to a minute.
+# Client Push: setup checks the push service through the address it is given,
+# and the service starts once the app is on disk, so it is tried for up to a
+# minute. The check goes through Apache in this container, which proxies /push/
+# to the push service; the public address is then stored as the endpoint
+# clients use.
 wire_push() {
   url="https://$NEXTCLOUD_HOSTNAME/push"
   [ "$(occ config:app:get notify_push base_endpoint 2>/dev/null || true)" != "$url" ] || return 0
   n=0
-  until occ notify_push:setup "$url" >/dev/null 2>&1; do
+  until occ notify_push:setup http://localhost/push >/dev/null 2>&1; do
     n=$((n + 1))
-    [ "$n" -lt 12 ] || { occ notify_push:setup "$url" >&2; return 1; }
+    [ "$n" -lt 12 ] || { occ notify_push:setup http://localhost/push >&2; return 1; }
     sleep 5
   done
+  occ config:app:set notify_push base_endpoint --value "$url"
 }
 
 # The app each office editor runs under in Nextcloud, and the app-config
