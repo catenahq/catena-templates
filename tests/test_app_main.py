@@ -506,8 +506,8 @@ def test_app_ci_groups_runs_by_the_checked_commit_and_checks_it_out():
     assert all(s["with"]["base"] == "${{ steps.base.outputs.sha }}" for s in nfo)
     for s in nfo:
         assert "make" not in s["with"]["run"] and "git diff" not in s["with"]["run"]
-        assert "lint_swarm.py" in s["with"]["run"] and "catena-applint" in s["with"]["run"]
-    assert "uv run build/lint_swarm.py" in nfo[0]["with"]["run"]
+        assert "catena-applint" in s["with"]["run"] and "docker stack config" in s["with"]["run"]
+        assert "lint_swarm" not in s["with"]["run"]
 
 
 def test_app_dispatch_leaves_main_to_app_main_and_takes_the_commits():

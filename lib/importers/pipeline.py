@@ -57,7 +57,7 @@ from typing import Any, Callable
 
 import yaml
 
-from .. import model, pack, postgres_pins, render, swarm_lint
+from .. import model, pack, postgres_pins, render
 
 GITHUB_API = "https://api.github.com"
 RAW_GITHUB = "https://raw.githubusercontent.com"
@@ -639,7 +639,7 @@ def make_stack(doc: dict[str, Any], route: tuple[str, int] | None = None) -> Sta
         policy = deploy.get("restart_policy") or {}
         # Swarm's restart conditions for what compose's restart says, when the
         # service keeps running. One that finishes keeps its restart key: the
-        # checker turns it into its condition, and the swarm lint refuses it.
+        # checker turns it into its condition, and the app checker refuses it.
         if not policy.get("condition") and str(service.get("restart", "always")) in (
                 "always", "unless-stopped"):
             policy["condition"] = "any"
@@ -996,7 +996,6 @@ class Importer:
                 else minted(name) if secret_like(name) else value)
                for name, value in settings_for(c, stack.doc, host)]
         app_name = f"catena-{slug}"
-        compose_file = f"{model.BLUEPRINTS.name}/{slug}/{model.COMPOSE_NAME}"
 
         with tempfile.TemporaryDirectory() as tmp:
             path = Path(tmp) / model.COMPOSE_NAME
@@ -1007,7 +1006,6 @@ class Importer:
         findings = [_finding(f) for f in checked or []]
         if checked is None:
             findings.append(f"{CHECKER_NOT_RUN}name catena-applint with --applint or {APPLINT_ENV}")
-        findings += [f"catalog lint: {e}" for e in swarm_lint.lint_compose(compose, label=compose_file)]
         _, pins = postgres_pins.pin_errors(slug, compose)
         findings += [f"catalog lint: {e}" for e in pins]
 

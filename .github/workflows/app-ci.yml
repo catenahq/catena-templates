@@ -26,7 +26,7 @@ name: app-ci
 # Another repository with the same layout calls this workflow with
 # `catalog: false`. Its tools then come from a checkout of catena-templates at
 # `tools-ref` into .tools, TEMPLATES_ROOT names the caller's tree, `repo` holds
-# the swarm lint and the app checker in folder mode (no --catalog), and
+# the app checker in folder mode (no --catalog), and
 # `own-images` lists the image repositories the caller builds, which the
 # provenance step passes. The catalog itself builds an image for each folder of
 # `images/`, published as ghcr.io/<owner>/<folder>; the provenance step adds
@@ -47,7 +47,7 @@ name: app-ci
 # An app held as neat files (`services.yml` in its folder) is judged by the
 # `docker-compose.yml` the render packs from them. The render check re-renders
 # and fails when that file, or any other generated one, is out of step with its
-# inputs; it also runs the unit tests and the lints besides the swarm lint.
+# inputs; it also runs the unit tests and the lints.
 #
 # For a pull request or another repository's call, the first job, same-tree,
 # looks for an earlier run of this workflow that judged the same tree against the
@@ -148,7 +148,7 @@ jobs:
         env:
           BASE_SHA: ${{ inputs.base }}
         run: echo "sha=${BASE_SHA:-$(git rev-parse HEAD^1)}" >> "$GITHUB_OUTPUT"
-      - name: Swarm lint and catena-applint over the catalog
+      - name: catena-applint and docker stack config over the catalog
         # The checker ships in the public catena-admin image, so a fork's run
         # needs no credential to get it. Two nodes, as every catalog check runs.
         if: env.TEMPLATES_ROOT == ''
@@ -158,11 +158,13 @@ jobs:
           repo-path: ${{ github.workspace }}
           base: ${{ steps.base.outputs.sha }}
           run: |
-            uv run build/lint_swarm.py
             docker run --rm -v "$PWD:/work:ro" \
               --entrypoint /usr/local/share/catena-ee/bin/catena-applint \
               ghcr.io/catenahq/catena-admin:latest --catalog --nodes 2 /work/blueprints
-      - name: Swarm lint and catena-applint over the blueprints
+            for f in blueprints/*/docker-compose.yml; do
+              docker stack config --skip-interpolation -c "$f" > /dev/null || exit 1
+            done
+      - name: catena-applint and docker stack config over the blueprints
         # Folder mode: the tree is one repository's blueprints, not the catalog.
         if: env.TEMPLATES_ROOT != ''
         uses: catenahq/contracts/.github/actions/new-failures-only@main
@@ -171,10 +173,12 @@ jobs:
           repo-path: ${{ github.workspace }}
           base: ${{ steps.base.outputs.sha }}
           run: |
-            uv run "$TOOLS/build/lint_swarm.py"
             docker run --rm -v "$PWD:/work:ro" \
               --entrypoint /usr/local/share/catena-ee/bin/catena-applint \
               ghcr.io/catenahq/catena-admin:latest --nodes 2 /work/blueprints
+            for f in blueprints/*/docker-compose.yml; do
+              docker stack config --skip-interpolation -c "$f" > /dev/null || exit 1
+            done
 
   scope:
     # A pull request or a commit of main changes one app, so one change is one tag.

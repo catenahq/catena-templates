@@ -20,11 +20,10 @@ render:
 validate:
 	uv run build/validate.py
 
-## lint: unattended-hook security lint + Postgres pins + swarm compatibility
+## lint: unattended-hook security lint + Postgres pins
 lint:
 	uv run build/lint_quiesce.py
 	uv run build/lint_postgres_pins.py
-	uv run build/lint_swarm.py
 
 ## test: unit tests over the build library and the image builders
 test:

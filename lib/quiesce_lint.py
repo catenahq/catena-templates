@@ -77,7 +77,6 @@ import re
 import yaml
 
 from .importers.pipeline import CHECKER_ERROR, CHECKER_NOT_RUN
-from . import swarm_lint
 from .model import SourceError, load_sources
 
 # Each family runs inside one application container and gets that
@@ -403,7 +402,6 @@ def lint_hooks(entry) -> list[str]:
         for idx, argv in enumerate(hooks.get(name) or []):
             label = f"{entry.slug}.hooks.{name}[{idx}]"
             errors.extend(lint_migrate_argv(argv, label=label, allowed=ALLOWED_HOOK_COMMANDS))
-            errors.extend(swarm_lint.lint_entrypoint(argv, label=label))
     return errors
 
 
