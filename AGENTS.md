@@ -70,10 +70,10 @@ the repository, and the checks.
   in `app.json`, which the catalog and the panel show. Comments inside
   `services.yml` and `x-catena.yml` explain a construct that does not
   read as written, beside that construct.
-- The workflows `app-ci.yml`, `app-dispatch.yml` and
-  `app-tag.yml` also serve other repositories through `workflow_call`; their
+- The workflows `app-ci.yml`, `app-dispatch.yml`, `app-tag.yml` and
+  `app-main.yml` also serve other repositories through `workflow_call`; their
   steps run unchanged for this repository (`catalog` true), and a change to
-  them keeps both paths working; `app-main.yml` serves this repository alone.
+  them keeps both paths working.
   A caller of `app-ci.yml` grants `actions: read`. The other checks of this
   repository run through `ci.yml`, the shared PR workflow of contracts, and
   are listed in `.github/checks.yml` and run by `bash ci/run <name>`.
