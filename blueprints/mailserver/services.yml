@@ -310,7 +310,7 @@ services:
       antivirus: {}
 
   roundcube:
-    image: roundcube/roundcubemail:1.7.6-apache
+    image: roundcube/roundcubemail:1.7.7-apache
     # The mail server is reached as dms but its certificate names the mail
     # host, so peer verification stays on and checks that name. The image
     # includes every php file of the config volume; these are rewritten at
