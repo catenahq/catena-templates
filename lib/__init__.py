@@ -10,7 +10,6 @@ Modules:
   render        -- write blueprints/; build the catalog document and the preview page
   quiesce_lint  -- security lint over the backup quiesce hooks
   postgres_pins -- Postgres pins the update engine can order
-  swarm_lint    -- swarm stack file compatibility gate
   changes       -- changed paths -> the app ids they touch
   provenance    -- an image's project: age and releases
   app_checks    -- the per-app app-ci checks' commands
