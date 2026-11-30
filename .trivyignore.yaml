@@ -9,8 +9,8 @@ secrets:
   # Neither is a credential.
   - id: private-key
     paths:
-      - /var/www/html/var/tmp/twig/39/3980f0ee548b3f3b66afdf16b6e8874f.php
-      - /var/www/html/var/tmp/twig/f8/f83a7b592602d081cc1bb24945f124af.php
+      - /var/www/html/var/tmp/twig/98/9860f446e944f0d6fdb98cc07f496aa8.php
+      - /var/www/html/var/tmp/twig/9f/9ffd686cd52aeec6cf7c0183aeb5427f.php
     statement: mautic test fixtures compiled into the image's twig cache
     expired_at: 2027-04-19
   # zammad/zammad 7.2.x ships the openid_connect gem's own spec fixtures, among
