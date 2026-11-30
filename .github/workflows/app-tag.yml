@@ -19,13 +19,14 @@ name: app-tag
 #               verification alone or not at all, or the newest tag is on a later
 #               commit, or the default branch holds other files of the app than
 #               the commit (`skip -` when the app has no tag)
-# A `create` or `mark` line stands only when
+# In the catalog itself (`catalog` true), or for a caller that sets `main-gate`
+# (one whose `main` runs app-main), a `create` or `mark` line stands only when
 # the commit that last changed the app's files on the first-parent line up to the
 # passed commit (`build/versions.py last-change`) holds an `app-ci` commit status
 # of success, posted by github-actions[bot] with the address of a run of this
-# repository (app-main posts it, for another repository through its
-# `workflow_call` too; `build/app_check.py ci-passed` reads it). Any other app is
-# dropped with a warning: no tag without the app checks at the app's last change.
+# repository (app-main posts it; `build/app_check.py ci-passed` reads it). Any
+# other app is dropped with a warning: no tag without the app checks at the app's
+# last change.
 # A tag stands when app-ci passed at the app's last change on main and app-tests
 # passed on a commit whose runtime and tests are the tagged commit's: the commit
 # itself or, for a change of presentation alone, the run that tested the same
@@ -61,6 +62,10 @@ on:
         description: comma-separated image repositories (no tag) the caller builds itself
         type: string
         default: ''
+      main-gate:
+        description: true when the caller's main runs app-main, so a tag needs the app-ci status of the app's last change
+        type: boolean
+        default: false
       runner:
         description: runs-on label of every job
         type: string
@@ -138,6 +143,7 @@ jobs:
           permission-workflows: write
           permission-statuses: read
       - name: Hold back an app whose last change on main has not passed app-ci
+        if: format('{0}', inputs.catalog) != 'false' || format('{0}', inputs.main-gate) == 'true'
         env:
           GH_TOKEN: ${{ steps.app-token.outputs.token }}
         run: |
