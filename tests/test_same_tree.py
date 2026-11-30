@@ -54,7 +54,7 @@ def test_gate_job_is_named_and_reads_runs(workflow):
     assert gate["permissions"] == {"contents": "read", "actions": "read"}
     assert gate["outputs"] == {"run": "${{ steps.tree.outputs.run }}"}
     (step,) = gate["steps"]
-    assert step["uses"] == "catenahq/contracts/.github/actions/same-tree@main"
+    assert step["uses"] == "catenahq/contracts/.github/actions/same-tree@3ef7aef91837bf5e8d8919621b1fe6209cd91f9d"
 
 
 def test_gate_names_are_unique_among_the_workflows():
