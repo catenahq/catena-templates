@@ -579,9 +579,14 @@ the image scan still judges the change against its base. A pass posts the
 A named app that `main` lacks, or whose last change touches more than one app,
 is refused.
 
-`app-ci.yml`, `app-dispatch.yml` and `app-tag.yml` are
+`app-ci.yml`, `app-dispatch.yml`, `app-tag.yml` and `app-main.yml` are
 also reusable workflows (`workflow_call`) for another repository with this
-layout; `app-main.yml` serves this repository alone. Their inputs are `catalog`
+layout. A repository whose `main` takes direct pushes calls `app-main.yml` from
+its push trigger (granting `contents: read`, `actions: read` and `statuses: write`,
+and passing the two App secrets): each commit gets the `app-ci` status, only
+the commits that passed go to the app tests, and `app-tag.yml` writes no tag
+for an app whose last change lacks that status. `app-main.yml` calls the
+other two at `main` of this repository. Their inputs are `catalog`
 (default true), `tools-ref` (default `main`) and `own-images` (default empty);
 `app-ci.yml` also takes `sha` and `base` and `app-dispatch.yml` takes `commits`
 (the commits of a push to send, default every commit of the push), all
