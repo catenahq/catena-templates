@@ -16,7 +16,8 @@
 # When that fails it signs the account up (or signs it in when the account exists without a
 # workspace), makes the workspace Catena with signUpInNewWorkspace and signs in to it, then
 # activates the workspace, which builds its schema (activateWorkspace answers the existing
-# workspace on a second run). Its last wait is the REST list of people answering. The calls
+# workspace on a second run). Its last wait is the REST list of people answering to a token
+# from a new sign-in, as the token issued before the activation is refused there. The calls
 # are GraphQL mutations on /metadata, where Twenty serves its account and workspace
 # resolvers; the data calls are REST on /rest.
 #
@@ -136,8 +137,10 @@ setup:
           }
           for (let i = 0; ; i++) {
             try {
+              const d = await gql(LOGIN, { e: EMAIL, p: env.CATENA_TEST_PASSWORD, o: base });
+              const fresh = await access(d.getLoginTokenFromCredentials.loginToken.token);
               const res = await fetch(base + "/rest/people?limit=1", {
-                headers: { authorization: "Bearer " + token }, signal: AbortSignal.timeout(30000),
+                headers: { authorization: "Bearer " + fresh }, signal: AbortSignal.timeout(30000),
               });
               if (res.status === 200) break;
               last = "HTTP " + res.status + " " + (await res.text()).slice(0, 500);
