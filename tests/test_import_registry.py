@@ -11,7 +11,6 @@ from __future__ import annotations
 import base64
 import json
 import sys
-from datetime import date
 from pathlib import Path
 
 import pytest
@@ -717,7 +716,6 @@ def test_github_tells_a_missing_repository_from_one_without_a_licence_file(forge
 
 ALL = {"portainer": portainer.read, "dokploy": dokploy.read, "arcane": arcane.read,
        "awesome-selfhosted": awesome_selfhosted.read}
-TODAY = date(2026, 10, 22)
 
 LISSY_COMMIT, ARCANE_COMMIT, DOKPLOY_COMMIT, AWESOME_COMMIT = "b" * 40, "c" * 40, "d" * 40, "e" * 40
 LISSY = f"https://raw.githubusercontent.com/Lissy93/portainer-templates/{LISSY_COMMIT}/templates.json"
@@ -811,7 +809,7 @@ def feed(catalog, monkeypatch):
 
 
 def _main(*args: str, runner=None) -> int:
-    return pipeline.main(list(args), ALL, runner=runner, render_fn=lambda: 0, today=TODAY)
+    return pipeline.main(list(args), ALL, runner=runner, render_fn=lambda: 0)
 
 
 def test_the_portainer_adapter_reads_lissy93s_list_at_its_commit(feed):
@@ -1008,34 +1006,30 @@ def test_imported_entries_not_in_the_order_follow_the_listed_ones_by_id(catalog)
     assert [e.slug for e in model.load_sources()] == ["notes", "web-stack"]
 
 
-def test_a_wave_allowance_waits_for_updates_and_keeps_to_both_limits():
-    def prs(*heads, day="2026-10-22"):
-        return [{"headRefName": h, "createdAt": f"{day}T10:00:00Z"} for h in heads]
+def test_a_wave_allowance_waits_for_updates_and_for_an_open_import():
+    def prs(*heads):
+        return [{"headRefName": h} for h in heads]
 
-    wait = publish.allowance(5, 5, 10, prs("renovate/x", "import/a"), [], TODAY)
+    wait = publish.allowance(5, prs("renovate/x", "import/a"))
     assert wait.size == 0 and "1 update or fix pull requests are open" in wait.reason
-    assert publish.allowance(5, 5, 10, prs("scanctl/y"), [], TODAY).size == 0
-    assert publish.allowance(5, 5, 10, prs("engine-bump/z"), [], TODAY).size == 0
-    assert publish.allowance(3, 5, 10, [], [], TODAY).size == 3
-    assert publish.allowance(9, 5, 10, [], [], TODAY).size == 5
-    recent = prs("import/a", "import/b", "feature/c") + prs("import/old", day="2026-10-21")
-    got = publish.allowance(5, 5, 10, [], recent, TODAY)
-    assert got.size == 3 and "2 opened today of 5" in got.reason
-    assert publish.allowance(5, 5, 10, prs(*[f"import/{i}" for i in range(9)]), [], TODAY).size == 1
-    assert publish.allowance(5, 5, 2, prs("import/a", "import/b"), [], TODAY).size == 0
+    assert publish.allowance(5, prs("scanctl/y")).size == 0
+    assert publish.allowance(5, prs("engine-bump/z")).size == 0
+    assert publish.allowance(3, prs("feature/c")).size == 3
+    got = publish.allowance(5, prs("import/a"))
+    assert got.size == 0 and "one import is in flight" in got.reason
 
 
 class FakeGit:
     """Answers the git and gh commands of a wave and keeps them."""
 
-    def __init__(self, open_prs=(), recent=(), dirty=False):
+    def __init__(self, open_prs=(), dirty=False):
         self.calls: list[list[str]] = []
-        self.open, self.recent, self.dirty = list(open_prs), list(recent), dirty
+        self.open, self.dirty = list(open_prs), dirty
 
     def __call__(self, argv):
         self.calls.append(argv)
         if argv[:3] == ["gh", "pr", "list"]:
-            return json.dumps(self.open if argv[argv.index("--state") + 1] == "open" else self.recent)
+            return json.dumps(self.open)
         if argv[:2] == ["git", "status"]:
             return " M x" if self.dirty else ""
         if argv[:3] == ["git", "rev-parse", "--abbrev-ref"]:
@@ -1077,20 +1071,16 @@ def test_a_wave_needs_a_clean_checkout(feed, capsys):
 
 
 def test_a_wave_holds_while_an_update_is_open_and_reads_nothing(feed, capsys):
-    git = FakeGit(open_prs=[{"headRefName": "renovate/nextcloud", "createdAt": "2026-10-22T01:00:00Z"}])
+    git = FakeGit(open_prs=[{"headRefName": "renovate/nextcloud"}])
     _, calls = feed
     assert _main(REGISTRY, "--wave", "3", runner=git) == 0
     assert "wave: 0 of 3 (1 update or fix pull requests are open" in capsys.readouterr().out
     assert calls == [] and git.writes() == []
 
 
-def test_a_wave_keeps_to_the_daily_and_open_limits(feed, capsys):
-    recent = [{"headRefName": f"import/a{i}", "createdAt": "2026-10-22T01:00:00Z"} for i in range(4)]
-    git = FakeGit(recent=recent)
-    assert _main(REGISTRY, "--wave", "5", "--dry-run", runner=git) == 0
-    assert "wave: 1 of 5" in capsys.readouterr().out
-    git = FakeGit(open_prs=[{"headRefName": "import/a", "createdAt": "2026-10-20T01:00:00Z"}])
-    assert _main(REGISTRY, "--wave", "5", "--open-limit", "1", runner=git) == 0
+def test_a_wave_waits_while_an_import_is_open(feed, capsys):
+    git = FakeGit(open_prs=[{"headRefName": "import/a"}])
+    assert _main(REGISTRY, "--wave", "5", runner=git) == 0
     assert "wave: 0 of 5" in capsys.readouterr().out
 
 

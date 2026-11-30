@@ -1,5 +1,5 @@
 #!/usr/bin/env -S uv run --quiet
-"""Render blueprints/*/app.json and the composes into READMEs, logos, catalog.json and index.html.
+"""Render blueprints/*/app.json and the composes into each app's packed docker-compose.yml and placeholder logo.
 
 Thin entrypoint; the work lives in lib/render.py. Run it after every
 app.json or compose edit and commit the generated diff -- CI re-runs it and fails
