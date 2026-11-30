@@ -1,5 +1,5 @@
 #!/usr/bin/env -S uv run --quiet
-"""Print the static catalog preview (index.html) to stdout.
+"""Print the static catalog preview to stdout.
 
 Thin entrypoint; the work lives in lib/render.py. It reads blueprints/*/app.json and
 the composes and writes nothing.
