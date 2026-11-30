@@ -596,10 +596,11 @@ is refused.
 also reusable workflows (`workflow_call`) for another repository with this
 layout. A repository whose `main` takes direct pushes calls `app-main.yml` from
 its push trigger (granting `contents: read`, `actions: read` and `statuses: write`,
-and passing the two App secrets): each commit gets the `app-ci` status, only
-the commits that passed go to the app tests, and `app-tag.yml` writes no tag
-for an app whose last change lacks that status. `app-main.yml` calls the
-other two at `main` of this repository. Their inputs are `catalog`
+and passing the two App secrets): each commit gets the `app-ci` status and only
+the commits that passed go to the app tests. Its `app-tag.yml` call sets
+`main-gate: true`, so no tag is written for an app whose last change lacks that
+status (the catalog always holds it back). `app-main.yml` calls `app-ci.yml` and
+`app-dispatch.yml` at `main` of this repository. Their inputs are `catalog`
 (default true), `tools-ref` (default `main`) and `own-images` (default empty);
 `app-ci.yml` also takes `sha` and `base` and `app-dispatch.yml` takes `commits`
 (the commits of a push to send, default every commit of the push), all

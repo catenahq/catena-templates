@@ -84,7 +84,7 @@ def test_every_caller_of_a_gated_workflow_grants_actions_read():
         doc = yaml.safe_load(path.read_text())
         for name, job in doc["jobs"].items():
             uses = str(job.get("uses", ""))
-            if not any(uses.endswith(callee) for callee in CALLEES):
+            if not any(uses.split("@")[0].endswith(callee) for callee in CALLEES):
                 continue
             found += 1
             granted = job.get("permissions", doc.get("permissions", {}))

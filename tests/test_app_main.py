@@ -443,20 +443,28 @@ def _app_main():
     return _doc("app-main.yml")
 
 
-def test_checks_is_a_matrix_of_local_calls_that_do_not_cancel_each_other():
+FORWARDED = {
+    "catalog": "${{ format('{0}', inputs.catalog) != 'false' }}",
+    "tools-ref": "${{ inputs.tools-ref || 'main' }}",
+    "own-images": "${{ inputs.own-images }}",
+    "runner": "${{ inputs.runner || 'ubuntu-26.04' }}",
+}
+
+
+def test_checks_is_a_matrix_of_calls_that_do_not_cancel_each_other():
     checks = _app_main()["jobs"]["checks"]
     assert checks["strategy"]["fail-fast"] is False
-    assert checks["uses"] == "./.github/workflows/app-ci.yml"
-    assert checks["with"] == {"sha": "${{ matrix.commit.check }}", "base": "${{ matrix.commit.parent }}",
-                              "apps": "${{ matrix.commit.apps }}"}
+    assert checks["uses"] == "catenahq/catena-templates/.github/workflows/app-ci.yml@main"
+    assert checks["with"] == {**FORWARDED, "sha": "${{ matrix.commit.check }}",
+                              "base": "${{ matrix.commit.parent }}", "apps": "${{ matrix.commit.apps }}"}
     assert checks["permissions"] == {"actions": "read", "contents": "read", "statuses": "read"}
     assert checks["name"] == "app-ci ${{ matrix.commit.sha }}"
 
 
 def test_dispatch_passes_the_passed_commits_and_explicit_secrets():
     dispatch = _app_main()["jobs"]["dispatch"]
-    assert dispatch["uses"] == "./.github/workflows/app-dispatch.yml"
-    assert dispatch["with"] == {"commits": "${{ needs.verdict.outputs.passed }}"}
+    assert dispatch["uses"] == "catenahq/catena-templates/.github/workflows/app-dispatch.yml@main"
+    assert dispatch["with"] == {**FORWARDED, "commits": "${{ needs.verdict.outputs.passed }}"}
     assert set(dispatch["secrets"]) == {"RENOVATE_APP_CLIENT_ID", "RENOVATE_APP_PRIVATE_KEY"}
     assert dispatch["secrets"] != "inherit"
     assert dispatch["permissions"] == {"contents": "read"}
@@ -464,9 +472,13 @@ def test_dispatch_passes_the_passed_commits_and_explicit_secrets():
 
 def test_app_main_runs_on_a_push_to_main_with_least_permissions_and_no_concurrency_group():
     doc = _app_main()
-    assert doc[True] == {"push": {"branches": ["main"]}, "workflow_dispatch": {"inputs": {"apps": {
+    assert doc[True]["push"] == {"branches": ["main"]}
+    assert doc[True]["workflow_dispatch"] == {"inputs": {"apps": {
         "description": "comma-separated app ids whose last change on main is judged again",
-        "type": "string", "required": True}}}}
+        "type": "string", "required": True}}}
+    call = doc[True]["workflow_call"]
+    assert set(call["inputs"]) == {"catalog", "tools-ref", "own-images", "runner"}
+    assert set(call["secrets"]) == {"RENOVATE_APP_CLIENT_ID", "RENOVATE_APP_PRIVATE_KEY"}
     assert doc["permissions"] == {"contents": "read"}
     assert "concurrency" not in doc
     assert doc["jobs"]["verdict"]["permissions"] == {"actions": "read", "statuses": "write"}
@@ -849,7 +861,8 @@ def test_a_skip_line_passes_through_and_only_the_held_line_is_dropped(scratch):
 
 
 def test_the_gate_is_skipped_for_another_repository_and_reads_statuses_with_the_mint():
-    assert GATE["if"] == "format('{0}', inputs.catalog) != 'false'"
+    assert GATE["if"] == ("format('{0}', inputs.catalog) != 'false' || "
+                          "format('{0}', inputs.main-gate) == 'true'")
     mint = _step("app-tag.yml", "tag", "Mint a GitHub App token")
     assert mint["with"]["permission-statuses"] == "read"
     names = [s.get("name", "") for s in _doc("app-tag.yml")["jobs"]["tag"]["steps"]]
