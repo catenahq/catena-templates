@@ -135,15 +135,14 @@ setup:
             }
           }
           for (let i = 0; ; i++) {
-            let status = 0;
             try {
               const res = await fetch(base + "/rest/people?limit=1", {
                 headers: { authorization: "Bearer " + token }, signal: AbortSignal.timeout(30000),
               });
-              status = res.status;
-              if (status === 200) break;
-            } catch {}
-            if (i === 60) throw new Error("GET /rest/people did not answer within 300 s, last HTTP " + status);
+              if (res.status === 200) break;
+              last = "HTTP " + res.status + " " + (await res.text()).slice(0, 500);
+            } catch (e) { last = String(e.message || e); }
+            if (i === 60) throw new Error("GET /rest/people did not answer within 300 s, last " + last);
             await sleep(5000);
           }
           console.log("twenty writer account ready");
