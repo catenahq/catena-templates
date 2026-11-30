@@ -153,8 +153,7 @@ the repository, and the checks.
   project: an entry the importer records as an alias (`origin.aliases`,
   `catalog-aliases.json`) is not imported again. Imports reach `main` one
   app per pull request on `import/<id>` (`--wave`), never ahead of an open
-  update or vulnerability fix; keep the daily and open limits
-  conservative. Finishing an imported entry
+  update or vulnerability fix, and one in flight at a time. Finishing an imported entry
   means filling every stub, settling `pending`, then deleting `pending`
   and `status`; `origin` stays.
 - No secrets, ever. This repo is public and one file serves every client, so

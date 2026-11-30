@@ -173,7 +173,7 @@ jobs:
       - name: Earlier app-ci results for the commits
         id: tree
         if: github.event_name == 'push' && steps.commits.outputs.pairs != ''
-        uses: catenahq/contracts/.github/actions/same-tree@main
+        uses: catenahq/contracts/.github/actions/same-tree@3ef7aef91837bf5e8d8919621b1fe6209cd91f9d
         with:
           name: app-ci
           workflow: .github/workflows/app-ci.yml

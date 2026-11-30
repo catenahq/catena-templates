@@ -429,7 +429,7 @@ def test_verdict_runs_for_reused_commits_alone_and_the_lookup_job_reads_runs():
 
 def test_the_lookup_judges_the_change_as_app_ci_records_it():
     lookup = _step("app-main.yml", "list", "Earlier app-ci results")
-    assert lookup["uses"] == "catenahq/contracts/.github/actions/same-tree@main"
+    assert lookup["uses"] == "catenahq/contracts/.github/actions/same-tree@3ef7aef91837bf5e8d8919621b1fe6209cd91f9d"
     assert lookup["with"] == {
         "name": "app-ci", "workflow": ".github/workflows/app-ci.yml",
         "commits": "${{ steps.commits.outputs.pairs }}", "judge-change": True,
