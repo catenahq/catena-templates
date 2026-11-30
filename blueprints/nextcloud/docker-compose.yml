@@ -1,6 +1,6 @@
 x-catena:
   schema: 2
-  requires_catena: 0.12.2
+  requires_catena: 0.14.0
   env:
     DOMAIN_HOST:
       managed: {expr: "nextcloud.{{ cloudflare_zone }}"}
@@ -43,6 +43,8 @@ x-catena:
         alphabet: alnum
         applied_on_deploy: true
         note: "Used inside the signaling server alone, which takes the new value when the file is saved."
+    TALK_LOG_LEVEL:
+      setting: {default: "warn", label: {en: "Talk signaling server log level: warn, info or debug (debug shows the Janus offers and ICE candidates; set it back to warn afterwards)", fr: "Niveau de journal du serveur de signalisation Talk : warn, info ou debug (debug montre les offres Janus et les candidats ICE ; remettez warn ensuite)"}}
     TURN_HOSTNAME:
       managed: {expr: "{{ provided.turn.host }}"}
     TURN_PORT:
@@ -261,6 +263,23 @@ x-catena:
             occ config:app:set catena signaling_wired --value "$$(signaling_record)"
           }
 
+          # Client Push: setup checks the push service through the address it is given,
+          # and the service starts once the app is on disk, so it is tried for up to a
+          # minute. The check goes through Apache in this container, which proxies /push/
+          # to the push service; the public address is then stored as the endpoint
+          # clients use.
+          wire_push() {
+            url="https://$$NEXTCLOUD_HOSTNAME/push"
+            [ "$$(occ config:app:get notify_push base_endpoint 2>/dev/null || true)" != "$$url" ] || return 0
+            n=0
+            until occ notify_push:setup http://localhost/push >/dev/null 2>&1; do
+              n=$$((n + 1))
+              [ "$$n" -lt 12 ] || { occ notify_push:setup http://localhost/push >&2; return 1; }
+              sleep 5
+            done
+            occ config:app:set notify_push base_endpoint --value "$$url"
+          }
+
           # The app each office editor runs under in Nextcloud, and the app-config
           # keys its removal can leave behind.
           office_app() { if [ "$$1" = collabora ]; then echo richdocuments; else echo onlyoffice; fi; }
@@ -433,6 +452,10 @@ x-catena:
             fi
           fi
 
+          if [ -n "$${NEXTCLOUD_HOSTNAME:-}" ] && ensure_app notify_push; then
+            step "the Client Push setup" wire_push
+          fi
+
           if [ -n "$${OFFICE_EDITOR:-}" ] && [ -n "$${OFFICE_URL:-}" ]; then
             if [ "$$OFFICE_EDITOR" = collabora ]; then other=onlyoffice; else other=collabora; fi
             waited=0
@@ -498,6 +521,9 @@ x-catena:
   # apps.nextcloud.com answers most requests itself and redirects the rest to
   # its mirrors garm1 to garm7.nextcloud.com.
   egress: [apps.nextcloud.com, garm1.nextcloud.com, garm2.nextcloud.com, garm3.nextcloud.com, garm4.nextcloud.com, garm5.nextcloud.com, garm6.nextcloud.com, garm7.nextcloud.com, github.com, release-assets.githubusercontent.com]
+  # nc-data holds the users' files, named by the database: watched by the backup,
+  # copied by no update.
+  unversioned_volumes: {nc-data: files}
 
 services:
   app:
@@ -616,6 +642,18 @@ services:
           fi
           sleep 2
         done
+        # Client Push: /push/ on the app's address reaches the push service,
+        # /push/ws as a WebSocket. Apache starts with the proxy modules and
+        # this file on every container start, as the image ships neither.
+        # ProxyPass resolves `push` when a request arrives, so the app starts
+        # whether or not the push service is up.
+        cat > /etc/apache2/conf-available/catena-push.conf <<'CONF'
+        ProxyPass /push/ws ws://push:7867/ws
+        ProxyPass /push/ http://push:7867/
+        ProxyPassReverse /push/ http://push:7867/
+        CONF
+        a2enmod -q proxy proxy_http proxy_wstunnel
+        a2enconf -q catena-push
         exec /entrypoint.sh "$$@"
       - --
     command: ["apache2-foreground"]
@@ -845,6 +883,47 @@ services:
     labels:
       - "vps.auto-update=${UPDATE_LEVEL:-major}"
 
+  # Client Push (the notify_push app's server): sync clients are told of a
+  # change over a WebSocket instead of polling for it. The server is a binary
+  # the notify_push app ships in custom_apps, which the configure hook installs,
+  # so this service waits for the file and runs it from the same image and
+  # volumes as `app`. It reads the database and Redis from the values below and
+  # asks `app` over the stack network to check each client's sign-in; `app`
+  # answers for any host because OVERWRITEHOST is set. Apache in `app` proxies
+  # /push/ to it.
+  push:
+    image: nextcloud:35.0.3-apache
+    user: "33:33"
+    deploy:
+      restart_policy:
+        condition: any
+      placement:
+        constraints:
+          # Reads nc-config and nc-apps, which live on the data node.
+          - node.labels.catena.role==data
+    entrypoint:
+      - /bin/sh
+      - -ec
+      - |
+        bin=/var/www/html/custom_apps/notify_push/bin/$$(uname -m)/notify_push
+        until [ -x "$$bin" ]; do sleep 5; done
+        exec "$$bin" /var/www/html/config/config.php
+    environment:
+      PORT: "7867"
+      NEXTCLOUD_URL: http://app
+      DATABASE_URL: postgres://nextcloud:${DB_PASSWORD}@db/nextcloud
+      REDIS_URL: redis://redis
+      TRUSTED_PROXIES: 10.0.0.0/8 172.16.0.0/12 192.168.0.0/16
+    volumes:
+      - nc-config:/var/www/html/config:ro
+      - nc-apps:/var/www/html/custom_apps:ro
+    labels:
+      - "vps.auto-update=${UPDATE_LEVEL:-major}"
+    cap_drop:
+      - NET_RAW
+    networks:
+      - default
+
   # === HPB BEGIN -- Talk High-Performance Backend ==========================
   # Comment out this single service to disable Talk + HPB. The configure
   # hook wires Talk to the signaling server only while it answers at
@@ -891,7 +970,7 @@ services:
   # `ghcr.io/nextcloud-releases/aio-talk` tags and picking the
   # most recent stable one (the upstream tag scheme is YYYYMMDD_HHMMSS).
   talk-hpb:
-    image: ghcr.io/nextcloud-releases/aio-talk:20261029_171813
+    image: ghcr.io/nextcloud-releases/aio-talk:20261119_161514
     init: true
     deploy:
       restart_policy:
@@ -935,9 +1014,9 @@ services:
       # backend store. Never leaves the container; aio-talk requires
       # it set at startup but clients never see it.
       INTERNAL_SECRET: ${TALK_INTERNAL_SECRET}
-      # Quiet the supervisord log to warn-level by default; bump to
+      # Warn-level by default; the TALK_LOG_LEVEL setting raises it to
       # debug temporarily when troubleshooting.
-      AIO_LOG_LEVEL: warn
+      AIO_LOG_LEVEL: ${TALK_LOG_LEVEL:-warn}
       # Optional bitrate ceilings. aio-talk defaults to 1 Mbps audio +
       # 2 Mbps screen-share when these are unset; ship the defaults
       # explicitly so a UI edit lands in the catalog managed-keys.

@@ -5,7 +5,7 @@
 #   pre-commit install --hook-type pre-commit --hook-type pre-push
 #
 # Behavior: before every commit, gitleaks scans the staged diff and
-# blocks a leaked secret (CI runs gitleaks through scanctl in security.yml);
+# blocks a leaked secret (CI runs gitleaks through scanctl in the scan of ci.yml);
 # `one-app` blocks a commit
 # that changes more than one app; `render` re-renders the generated files
 # and blocks the commit when that changes any of them (stage the render).
@@ -27,7 +27,7 @@ repos:
       - id: one-app
         name: The commit changes at most one app
         language: system
-        entry: bash -c 'git diff --cached --name-only | uv run build/versions.py scope'
+        entry: bash -c 'git diff --cached --no-renames --name-only | uv run build/versions.py scope'
         pass_filenames: false
         stages: [pre-commit]
       # A hand edit of a generated file is undone by the next render, in every branch.

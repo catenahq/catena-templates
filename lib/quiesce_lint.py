@@ -38,14 +38,8 @@ run on every render. This module adds:
   - The service a quiesce block names is a service the compose defines.
     The host finds the container by that name; a name the compose does
     not define fails the quiesce on every host, and the backup runs
-    without it.
-  - Each volume a lifecycle block declares versioned is a top-level
-    volume of the compose that a service mounts, and no database mounts
-    it. A rollback puts the volume's pre-update copy back with the
-    services that mount it scaled to zero; it never stops a database,
-    whose dump it replays instead, and the host refuses every update of a
-    stack where one mounts the volume. A one-shot service, which a
-    rollback does not stop either, is refused outright by the swarm lint.
+    without it. The stop form (`stop: true`) names no service and runs no
+    command, so it has neither to check.
   - Every lifecycle block declares ready.
   - A block that provides antivirus declares hooks.scan. A probe names a
     service of the compose, and its check starts with an allowlisted command
@@ -87,13 +81,9 @@ from . import swarm_lint
 from .model import SourceError, load_sources
 
 # Each family runs inside one application container and gets that
-# application's own admin client. A quiesce may also signal a process of
-# that container, for an application with no admin client that can hold its
-# writes. Widening either set is a review decision.
+# application's own admin client. Widening either set is a review decision.
 ALLOWED_QUIESCE_COMMANDS = frozenset({
     "php",                  # Nextcloud
-    "mongosh",              # MongoDB
-    "pkill",                # Actual Budget, Roundcube: stop and continue their servers
 })
 
 ALLOWED_MIGRATE_COMMANDS = frozenset({
@@ -103,8 +93,9 @@ ALLOWED_MIGRATE_COMMANDS = frozenset({
 })
 
 # The ready question is a probe of the service's own server, which may be a
-# bash /dev/tcp check where the image has no other client.
-ALLOWED_READY_COMMANDS = ALLOWED_MIGRATE_COMMANDS | {"bash"}
+# bash /dev/tcp check where the image has no other client, or the health
+# command of a shell-less image (Beszel's hub), which asks only its own server.
+ALLOWED_READY_COMMANDS = ALLOWED_MIGRATE_COMMANDS | {"bash", "/beszel"}
 
 # The commands a hooks body may start with: the lifecycle commands, the
 # interpreters of an inline script, and the health command of a shell-less
@@ -125,29 +116,27 @@ EXPOSE_TOKEN = re.compile(r"^(\d{1,5})(?:[-:](\d{1,5}))?$")
 # same list is the root-side authority in catena-admin payload/engines/appenv
 # (DeniedSecrets), and a test there holds the two equal.
 DENIED_SECRETS = frozenset({
-    "admin_password", "backup_restic_password", "backup_s3_access_key", "backup_s3_secret_key",
+    "admin_password", "alert_intake_token_read", "alert_intake_token_resources", "alert_intake_token_status",
+    "backup_restic_password", "backup_s3_access_key", "backup_s3_secret_key",
     "beszel_gate_cookie_secret", "beszel_oidc_client_secret", "beszel_universal_token",
     "catena_admin_gate_cookie_secret", "catena_admin_gate_secret", "catena_admin_panel_client_secret",
-    "catena_admin_session_key", "catena_identity_probe_client_secret", "catena_license",
-    "catena_marketplace_token", "catena_postgres_password", "cloudflare_api_token",
+    "catena_admin_session_key", "catena_identity_probe_client_secret",
+    "catena_keycloak_forward_token", "catena_license", "catena_postgres_password", "cloudflare_api_token",
     "cloudflare_api_tokens", "console_recovery_password", "dashboard_sync_client_secret",
-    "gatus_gate_cookie_secret", "headscale_api_key", "headscale_preauth_key",
-    "healthchecks_api_key_readonly", "healthchecks_api_key_readwrite",
-    "healthchecks_gate_cookie_secret", "healthchecks_ping_key", "healthchecks_secret_key",
-    "healthchecks_superuser_password", "keycloak_automation_client_secret", "keycloak_db_password",
+    "headscale_api_key", "headscale_preauth_key",
+    "keycloak_automation_client_secret", "keycloak_db_password",
     "oauth2_proxy_client_secret", "oauth2_proxy_cookie_secret", "storage_bulk_password",
     "storage_bulk_username", "tailscale_oauth_client_id", "tailscale_oauth_client_secret", "zap_api_key",
 })
 
 # The denied secrets a blueprint may still read in a managed expression, by blueprint id:
-# the keys of the app that sets itself up. A gate cookie secret and another app's secret
-# are in no entry. The same table is catena-admin payload/engines/applint/reserved.go
+# the keys of the app that sets itself up, and the token of the alert intake source it posts
+# as (contracts default-apps/wiring.json alert_intake_sources; no blueprint reads the read
+# token). A gate cookie secret and another app's secret are in no entry. The same table is catena-admin payload/engines/applint/reserved.go
 # providerSecrets, and a test holds each entry equal to the secrets of the blueprint's
 # entry in contracts default-apps/wiring.json.
 PROVIDER_SECRETS = {
-    "healthchecks": frozenset({
-        "healthchecks_ping_key", "healthchecks_api_key_readonly", "healthchecks_api_key_readwrite"}),
-    "beszel": frozenset({"beszel_oidc_client_secret"}),
+    "beszel": frozenset({"beszel_oidc_client_secret", "alert_intake_token_resources"}),
 }
 
 # Names that start like one of these are denied too: one cookie secret per
@@ -211,40 +200,6 @@ def database_image(image: str) -> bool:
         name = name[:name.rfind(":")]
     return (any(word in name for word in DATABASE_IMAGE_WORDS)
             or name.rsplit("/", 1)[-1].startswith(DATABASE_NAME_PREFIXES))
-
-
-def mounted_volumes(service: dict) -> set[str]:
-    """The source of each volume entry of a compose service: the part before
-    the first colon of the short form, the `source` of the long form."""
-    sources = set()
-    for item in service.get("volumes") or []:
-        if isinstance(item, str):
-            sources.add(item.split(":", 1)[0])
-        elif isinstance(item, dict) and item.get("source"):
-            sources.add(str(item["source"]))
-    return sources
-
-
-def lint_versioned_volumes(entry, volumes: list[str]) -> list[str]:
-    doc = yaml.safe_load(entry.compose_path.read_text(encoding="utf-8")) or {}
-    declared = doc.get("volumes") or {}
-    services = doc.get("services") or {}
-    errors: list[str] = []
-    for volume in volumes:
-        label = f"{entry.slug}.lifecycle.versioned_volumes: {volume!r}"
-        if volume not in declared:
-            errors.append(f"{label} is not a top-level volume of this template's compose")
-        mounting = [name for name, svc in services.items()
-                    if volume in mounted_volumes(svc or {})]
-        if not mounting:
-            errors.append(f"{label} is mounted by no service")
-        for name in mounting:
-            svc = services[name] or {}
-            if database_image(svc.get("image", "")):
-                errors.append(
-                    f"{label} is mounted by {name}, a database: a rollback "
-                    f"replays its dump and never stops it")
-    return errors
 
 
 # The sign-in labels catena-admin's app intent reads, and the stack env keys
@@ -661,8 +616,10 @@ def lint_auth_mode(entry) -> list[str]:
 
 # The machine's own paths, which no host_paths entry may be at, under or above
 # (and /var itself): the list of catena-admin payload/engines/systempath
-# (Trees, DataTrees), which a test there holds equal to this one. The data
-# trees are the parents of the folders that are data after all.
+# (Trees, DataTrees), which a test there holds equal to this one; a test here
+# holds both to machine_trees and data_trees of contracts
+# host-layout/layout.json. The data trees are the parents of the folders that
+# are data after all.
 SYSTEM_TREES = (
     "/bin", "/boot", "/dev", "/etc", "/lib", "/lib32", "/lib64", "/libx32",
     "/proc", "/root", "/run", "/sbin", "/sys", "/usr",
@@ -777,14 +734,13 @@ def lint_all() -> int:
                 all_errors.append(
                     f"{entry.slug}.lifecycle.ready: missing; every lifecycle declares the "
                     f"command that exits 0 once its service can run the lifecycle commands")
-            if lifecycle.get("versioned_volumes"):
-                all_errors.extend(lint_versioned_volumes(
-                    entry, lifecycle["versioned_volumes"]))
 
         quiesce = entry.quiesce
         if not quiesce:
             continue
         with_hooks += 1
+        if quiesce.get("stop"):
+            continue
         services = compose_services(entry)
         if quiesce["service"] not in services:
             all_errors.append(

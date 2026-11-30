@@ -1,5 +1,5 @@
 schema: 2
-requires_catena: 0.12.2
+requires_catena: 0.14.0
 env:
   DOMAIN_HOST:
     managed: {expr: "nextcloud.{{ cloudflare_zone }}"}
@@ -42,6 +42,8 @@ env:
       alphabet: alnum
       applied_on_deploy: true
       note: "Used inside the signaling server alone, which takes the new value when the file is saved."
+  TALK_LOG_LEVEL:
+    setting: {default: "warn", label: {en: "Talk signaling server log level: warn, info or debug (debug shows the Janus offers and ICE candidates; set it back to warn afterwards)", fr: "Niveau de journal du serveur de signalisation Talk : warn, info ou debug (debug montre les offres Janus et les candidats ICE ; remettez warn ensuite)"}}
   TURN_HOSTNAME:
     managed: {expr: "{{ provided.turn.host }}"}
   TURN_PORT:
@@ -142,3 +144,6 @@ hooks:
 # apps.nextcloud.com answers most requests itself and redirects the rest to
 # its mirrors garm1 to garm7.nextcloud.com.
 egress: [apps.nextcloud.com, garm1.nextcloud.com, garm2.nextcloud.com, garm3.nextcloud.com, garm4.nextcloud.com, garm5.nextcloud.com, garm6.nextcloud.com, garm7.nextcloud.com, github.com, release-assets.githubusercontent.com]
+# nc-data holds the users' files, named by the database: watched by the backup,
+# copied by no update.
+unversioned_volumes: {nc-data: files}
