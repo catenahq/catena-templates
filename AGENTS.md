@@ -294,7 +294,7 @@ it. The stop form (`quiesce: {stop: true}`) names no service.
    image reference of its compose, the quiesce, lifecycle and hooks argv
    allowlists, a hooks script that parses in the interpreter it names, a
    managed expression that reads no store secret outside the block's
-   `secrets` and none on the deny list, the
+   `secrets`, the
    quiesce service check, the `host_paths` check (a normalised absolute path
    holding neither the Docker socket's folders nor the compose folders; an app
    binds a host path outside its own data folder only when its unchanged
