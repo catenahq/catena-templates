@@ -41,7 +41,6 @@ env:
     setting: {default: "major", label: {en: "Automatic updates: major, minor, patch or off", fr: "Mises à jour automatiques : major, minor, patch ou off"}}
 secrets: [alert_intake_token_resources, beszel_oidc_client_secret, smtp_password]
 provides:
-  beszel: {url: HUB_URL}
   beszelgate: {url: HUB_URL}
 # configure runs after every deploy in the relay service: the hub image holds only
 # the binary. It makes the first user and the superuser, seeds the agent's universal

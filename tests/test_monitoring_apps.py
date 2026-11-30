@@ -27,7 +27,6 @@ from lib import model, quiesce_lint  # noqa: E402
 APPS = ("gatus", "beszel")
 HUB = ("beszel",)
 ALERTS_NETWORK = "catena-alerts"
-BESZEL_NETWORK = "catena-beszel"
 GATE_NETWORK = "catena-beszelgate"
 PORTS = {"beszel": (8090, 18190)}
 VOLUMES = {"gatus": "gatus-data", "beszel": "beszel-hub-data"}
@@ -102,10 +101,9 @@ def test_healthchecks_takes_the_outgoing_mail_from_the_relay_facts():
 def test_the_hub_is_on_its_own_networks_beside_its_private_one():
     doc = _compose("beszel")
     app = doc["services"]["app"]
-    assert _networks(app) == {"default", BESZEL_NETWORK, GATE_NETWORK, ALERTS_NETWORK}
-    for net in (BESZEL_NETWORK, GATE_NETWORK):
-        assert app["networks"][net]["aliases"] == ["beszel-hub"]
-    assert _external(doc) == {BESZEL_NETWORK, GATE_NETWORK, ALERTS_NETWORK, "hostnet"}
+    assert _networks(app) == {"default", GATE_NETWORK, ALERTS_NETWORK}
+    assert app["networks"][GATE_NETWORK]["aliases"] == ["beszel-hub"]
+    assert _external(doc) == {GATE_NETWORK, ALERTS_NETWORK, "hostnet"}
 
 
 def test_the_relay_is_on_the_apps_network_only():
@@ -174,8 +172,6 @@ def test_no_client_network_reaches_the_gate_network_or_the_intake_network():
             if GATE_NETWORK in nets:
                 assert (slug, name) == ("beszel", "app")
             if ALERTS_NETWORK in nets:
-                assert (slug, name) == ("beszel", "app")
-            if BESZEL_NETWORK in nets:
                 assert (slug, name) == ("beszel", "app")
 
 
@@ -270,7 +266,6 @@ def test_the_block_names_its_version_service(slug):
 # provide each and who may read it (the provider may always read its own). Every blueprint of
 # the catalog is held to this table.
 PRIVATE_CAPABILITIES = {
-    "beszel": {"provider": "beszel", "readers": set()},
     "beszelgate": {"provider": "beszel", "readers": set()},
 }
 
@@ -300,7 +295,7 @@ def test_the_private_network_capability_table_matches_the_apps_that_exist():
 
 
 def test_the_capabilities_the_apps_provide_name_a_key_of_their_env():
-    assert _entry("beszel").block["provides"] == {"beszel": {"url": "HUB_URL"}, "beszelgate": {"url": "HUB_URL"}}
+    assert _entry("beszel").block["provides"] == {"beszelgate": {"url": "HUB_URL"}}
     gatus = _entry("gatus").managed_env
     assert not {"HUB_URL", "HC_URL", "HC_PING_KEY"} & set(gatus)
     assert not {"HC_URL", "HC_PING_KEY"} & set(_entry("beszel").env)
