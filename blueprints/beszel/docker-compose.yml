@@ -42,7 +42,6 @@ x-catena:
       setting: {default: "major", label: {en: "Automatic updates: major, minor, patch or off", fr: "Mises à jour automatiques : major, minor, patch ou off"}}
   secrets: [alert_intake_token_resources, beszel_oidc_client_secret, smtp_password]
   provides:
-    beszel: {url: HUB_URL}
     beszelgate: {url: HUB_URL}
   # configure runs after every deploy in the relay service: the hub image holds only
   # the binary. It makes the first user and the superuser, seeds the agent's universal
@@ -583,12 +582,8 @@ services:
     networks:
       default: {}
       # The sign-in gate reaches the hub by its alias on catena-beszelgate,
-      # which only the gate and the hub join. catena-beszel is the network of
-      # the hub's beszel capability, which no other app reads. The hub sends
-      # its alerts to the server's alert intake on catena-alerts.
-      catena-beszel:
-        aliases:
-          - beszel-hub
+      # which only the gate and the hub join. The hub sends its alerts to the
+      # server's alert intake on catena-alerts.
       catena-beszelgate:
         aliases:
           - beszel-hub
@@ -670,8 +665,6 @@ volumes:
   relay-state:
 
 networks:
-  catena-beszel:
-    external: true
   catena-beszelgate:
     external: true
   catena-alerts:
