@@ -190,7 +190,7 @@ jobs:
           RESULTS: ${{ steps.tree.outputs.results }}
         run: |
           set -euo pipefail
-          python3 - <<'PY'
+          uv run python - <<'PY'
           import json, os
           reused = {line.split()[0] for line in os.environ["RESULTS"].splitlines() if line.strip()}
           remaining = [c for c in json.loads(os.environ["COMMITS"]) if c["sha"] not in reused]
