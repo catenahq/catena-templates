@@ -118,7 +118,7 @@ jobs:
       run: ${{ steps.tree.outputs.run }}
     steps:
       - id: tree
-        uses: catenahq/contracts/.github/actions/same-tree@main
+        uses: catenahq/contracts/.github/actions/same-tree@3ef7aef91837bf5e8d8919621b1fe6209cd91f9d
         with:
           siblings: catenahq/contracts
           judge-change: true
