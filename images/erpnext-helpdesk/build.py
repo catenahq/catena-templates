@@ -149,10 +149,44 @@ def quote(value: str) -> str:
     return '"' + value.replace("\\", "\\\\").replace('"', '\\"').replace("$", "\\$") + '"'
 
 
-def stage(config: dict) -> str:
-    """The scratch stage: the groups of LAYERS, then the backend image's
-    configuration."""
-    out = ["FROM scratch AS catena", *copy_lines()]
+def split_layers(tree: str, layers: tuple[str, ...] = (), bound: int = LAYER_BOUND) -> tuple[str, ...]:
+    """`layers` plus, for each group the walk `tree` finds above `bound` bytes,
+    its largest directories as groups of their own, until no group is above
+    `bound` or a group holds no directory to carve out."""
+    layers = layers or LAYERS
+    files, dirs = [], set()
+    for line in tree.splitlines():
+        fields = line.split("\t")
+        if len(fields) > 5 and fields[1] == "f":
+            files.append((json.loads(fields[0]), int(fields[5])))
+        elif len(fields) > 5 and fields[1] == "d":
+            dirs.add(json.loads(fields[0]))
+    while True:
+        total: dict[str, int] = {}
+        child: dict[tuple[str, str], int] = {}
+        for path, size in files:
+            owner = max((g for g in layers if path == g or under(path, g)), key=len)
+            total[owner] = total.get(owner, 0) + size
+            if path != owner:
+                top = owner.rstrip("/") + "/" + path[len(owner):].lstrip("/").split("/")[0]
+                if top in dirs and top != path:
+                    child[(owner, top)] = child.get((owner, top), 0) + size
+        big = [g for g, n in total.items() if n > bound]
+        carve = None
+        for g in sorted(big):
+            options = {c: n for (o, c), n in child.items() if o == g and c not in layers}
+            if options:
+                carve = max(options, key=lambda c: (options[c], c))
+                break
+        if carve is None:
+            return layers
+        layers = (*layers, carve)
+
+
+def stage(config: dict, layers: tuple[str, ...] = ()) -> str:
+    """The scratch stage: the groups of `layers` (LAYERS by default), then the
+    backend image's configuration."""
+    out = ["FROM scratch AS catena", *copy_lines(layers)]
     out += [f"ENV {key}={quote(value)}" for key, _, value in
             (e.partition("=") for e in config.get("Env") or [])]
     if config.get("User"):
@@ -545,7 +579,10 @@ def cmd_build(args) -> None:
     backend = f"{image}-backend"
     buildx("backend", backend)
     config = image_config(backend)
-    containerfile.write_text(patched + "\n" + stage(config))
+    backend_tree = walk(backend)
+    layers = split_layers(backend_tree)
+    log(f"layer groups: {list(layers)}")
+    containerfile.write_text(patched + "\n" + stage(config, layers))
     buildx("catena", image)
 
     for app in SPEC["apps"]:
@@ -564,7 +601,7 @@ def cmd_build(args) -> None:
     log(f"built {image} with {sorted(present)}")
 
     differences = [f"configuration {d}" for d in config_diff(config, image_config(image))]
-    differences += tree_diff(walk(backend), walk(image))
+    differences += tree_diff(backend_tree, walk(image))
     if differences:
         raise SystemExit(f"the repack of {image} differs from the backend image:\n  "
                          + "\n  ".join(differences[:20]))

@@ -565,8 +565,9 @@ def test_build_runs_backend_inspect_final_compare_history_in_order(spec, monkeyp
         elif c[:2] in (("docker", "history"), ("docker", "image")):
             kinds.append((c[1], c[-1]))
     assert kinds == [("build", "backend", f"{image}-backend"), ("inspect", f"{image}-backend"),
+                     ("walk", f"{image}-backend"),
                      ("build", "catena", image), ("inspect", image),
-                     ("walk", f"{image}-backend"), ("walk", image),
+                     ("walk", image),
                      ("history", image), ("image", f"{image}-backend")]
     work = tmp_path / "work" / "frappe_docker" / "images" / "layered" / "Containerfile"
     text = work.read_text()
@@ -691,6 +692,19 @@ def test_the_comparison_reports_a_field_the_stage_does_not_restate():
     [found] = B.config_diff({**CONFIG, "Healthcheck": health}, CONFIG)
     assert found.startswith("Healthcheck:")
     assert B.config_diff({**CONFIG, "Image": "sha256:a", "Hostname": "x"}, CONFIG) == []
+
+
+def test_a_group_above_the_bound_is_split_by_its_largest_directories():
+    root = B.LAYERS[1]
+    tree = "\n".join([_line(root, type="d", size="0"),
+                      _line(f"{root}/node_modules", type="d", size="0"),
+                      _line(f"{root}/node_modules/a", size="700"),
+                      _line(f"{root}/node_modules/b", size="400"),
+                      _line(f"{root}/frappe", type="d", size="0"),
+                      _line(f"{root}/frappe/x", size="600")]) + "\n"
+    assert B.split_layers(tree, bound=2000) == B.LAYERS
+    assert B.split_layers(tree, bound=1000) == (*B.LAYERS, f"{root}/node_modules")
+    assert B.split_layers(tree, bound=500) == (*B.LAYERS, f"{root}/node_modules", f"{root}/frappe")
 
 
 def test_the_history_bound_flags_only_layers_above_it():
