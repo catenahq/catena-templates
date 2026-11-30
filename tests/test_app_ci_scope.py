@@ -39,15 +39,15 @@ def test_the_scope_step_comes_first_and_the_heavy_steps_wait_for_it():
     steps = _steps()
     names = [s.get("name", "") for s in steps]
     scope = names.index("Scope of the change")
-    assert scope < names.index("Swarm loader reads the stack file")
+    checker = names.index("The released app checker reads the app")
+    assert scope < checker
+    assert "if" not in steps[checker]
     heavy = [s for s in steps if any(s.get("name", "").startswith(h) for h in HEAVY) or "setup-go" in s.get("uses", "")]
     assert len(heavy) == 5
     for step in heavy:
         assert "steps.scope.outputs.heavy == 'true'" in step["if"], step
     summary = next(s for s in steps if s.get("name") == "Scan summary")
     assert summary["if"] == "always() && steps.scope.outputs.heavy == 'true'"
-    light = [s for s in steps if s.get("name", "").startswith(("Swarm loader", "The released app checker"))]
-    assert len(light) == 2 and all("if" not in s for s in light)
 
 
 def test_the_plain_check_runs_after_the_image_pull_with_the_heavy_steps_or_a_verification_change():
