@@ -1,5 +1,5 @@
 #!/usr/bin/env -S uv run --quiet
-"""Print the catalog document (the text of catalog.json) to stdout.
+"""Print the catalog document to stdout.
 
 Thin entrypoint; the work lives in lib/render.py. It reads blueprints/*/app.json and
 the composes and writes nothing.
