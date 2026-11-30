@@ -2,13 +2,10 @@ name: app-main
 
 # Gates every commit of a push to main, for repository admins' direct pushes
 # and for merges alike. `list` names the commits of the push on the first-parent
-# line, oldest first, each with its parent, and drops a commit whose tree and
-# parent tree an app-ci run of a pull request already judged: that commit takes
-# the run's result. `checks` calls app-ci once per remaining commit, which judges
-# the commit from its parent. `verdict` posts the commit
+# line, oldest first, each with its parent. `checks` calls app-ci once per
+# commit, which judges the commit from its parent. `verdict` posts the commit
 # status `app-ci` on each commit: success when the commit's `scope` and
-# `app-checks` jobs passed (or the reused run succeeded, its address as the
-# target), else failure naming the jobs that did not. `dispatch`
+# `app-checks` jobs passed, else failure naming the jobs that did not. `dispatch`
 # calls app-dispatch with the commits that passed, so the app tests run only those,
 # and app-tag tags an app only when its last change on main holds an `app-ci`
 # success.
@@ -67,7 +64,6 @@ jobs:
           set -euo pipefail
           json="["
           sep=""
-          pairs=""
           if [ "$EVENT" = workflow_dispatch ]; then
             # Each named app's last change is judged again, with the checks of the head.
             if [ "$REF" != refs/heads/main ]; then
@@ -117,7 +113,6 @@ jobs:
               parent="$(git rev-parse "$commit^")"
               json="$json$sep{\"sha\":\"$commit\",\"parent\":\"$parent\",\"check\":\"$commit\",\"apps\":\"\"}"
               sep=","
-              pairs="$pairs$commit $parent"$'\n'
             done
           fi
           count="$(wc -w <<< "$list")"
@@ -127,41 +122,21 @@ jobs:
           fi
           echo "commits=$json]" >> "$GITHUB_OUTPUT"
           echo "shas=${list//$'\n'/ }" >> "$GITHUB_OUTPUT"
-          printf 'pairs<<PAIRS_END\n%sPAIRS_END\n' "$pairs" >> "$GITHUB_OUTPUT"
 
-      # A commit whose change an app-ci run of a pull request already judged
-      # (the same tree and base tree) takes that run's result and is not checked
-      # again. A push only; a named-apps run judges again by intent.
-      - name: Earlier app-ci results for the commits
-        id: tree
-        if: github.event_name == 'push' && steps.commits.outputs.pairs != ''
-        uses: catenahq/contracts/.github/actions/same-tree@3ef7aef91837bf5e8d8919621b1fe6209cd91f9d
-        with:
-          name: app-ci
-          workflow: .github/workflows/app-ci.yml
-          commits: ${{ steps.commits.outputs.pairs }}
-          judge-change: true
-          siblings: catenahq/contracts
-          record: false
-          wait-minutes: 0
-      - name: The commits still to check, and the reused results
+      # Every commit is checked: no earlier run's result is reused.
+      - name: The commits to check
         id: split
         env:
           COMMITS: ${{ steps.commits.outputs.commits }}
           SHAS: ${{ steps.commits.outputs.shas }}
-          RESULTS: ${{ steps.tree.outputs.results }}
         run: |
           set -euo pipefail
-          uv run python - <<'PY'
-          import json, os
-          reused = {line.split()[0] for line in os.environ["RESULTS"].splitlines() if line.strip()}
-          remaining = [c for c in json.loads(os.environ["COMMITS"]) if c["sha"] not in reused]
-          with open(os.environ["GITHUB_OUTPUT"], "a") as out:
-              out.write("commits=" + json.dumps(remaining, separators=(",", ":")) + "\n")
-              out.write("shas=" + " ".join(c["sha"] for c in remaining) + "\n")
-              out.write("all=" + os.environ["SHAS"] + "\n")
-              out.write("reused<<REUSED_END\n" + os.environ["RESULTS"] + "\nREUSED_END\n")
-          PY
+          {
+            echo "commits=$COMMITS"
+            echo "shas=$SHAS"
+            echo "all=$SHAS"
+            printf 'reused<<REUSED_END\n\nREUSED_END\n'
+          } >> "$GITHUB_OUTPUT"
 
   checks:
     name: app-ci ${{ matrix.commit.sha }}
