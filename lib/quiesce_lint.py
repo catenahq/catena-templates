@@ -73,11 +73,13 @@ from __future__ import annotations
 
 import posixpath
 import re
+import shutil
+import subprocess
+import tempfile
 
 import yaml
 
 from .importers.pipeline import CHECKER_ERROR, CHECKER_NOT_RUN
-from . import swarm_lint
 from .model import SourceError, load_sources
 
 # Each family runs inside one application container and gets that
@@ -386,6 +388,37 @@ def lint_managed_secrets(entry) -> list[str]:
     return errors
 
 
+# Fill Compose variables with a nonempty marker and preserve escaped dollars
+# for the interpreter that receives the script.
+_HOOK_DOLLAR = re.compile(r"\$\$|\$\{[A-Za-z_][A-Za-z0-9_]*(?::-[^}]*)?\}")
+
+
+def _lint_hook_script(argv, *, label: str) -> list[str]:
+    if not isinstance(argv, list) or len(argv) < 3 or argv[1] != "-c":
+        return []
+    interpreter = posixpath.basename(str(argv[0]))
+    body = _HOOK_DOLLAR.sub(lambda m: "$" if m[0] == "$$" else "PLACEHOLDER", str(argv[2]))
+    if interpreter.startswith("python"):
+        try:
+            compile(body, label, "exec")
+        except SyntaxError as exc:
+            return [f"{label}: does not parse as Python: {exc}"]
+        return []
+    if interpreter not in ("sh", "bash", "ash", "dash"):
+        return []
+    checker = "bash" if interpreter == "bash" else "sh"
+    if shutil.which(checker) is None:
+        return []
+    with tempfile.NamedTemporaryFile("w", suffix=".sh") as script:
+        script.write(body)
+        script.flush()
+        proc = subprocess.run([checker, "-n", script.name], capture_output=True, text=True, check=False)
+    if proc.returncode == 0:
+        return []
+    detail = (proc.stderr or proc.stdout).strip().splitlines()
+    return [f"{label}: does not parse as {checker}: {line}" for line in detail]
+
+
 def lint_hooks(entry) -> list[str]:
     """The hooks run in a service the compose defines, as argv whose first
     word the allowlist knows, with no shell operator, and an inline script
@@ -403,7 +436,7 @@ def lint_hooks(entry) -> list[str]:
         for idx, argv in enumerate(hooks.get(name) or []):
             label = f"{entry.slug}.hooks.{name}[{idx}]"
             errors.extend(lint_migrate_argv(argv, label=label, allowed=ALLOWED_HOOK_COMMANDS))
-            errors.extend(swarm_lint.lint_entrypoint(argv, label=label))
+            errors.extend(_lint_hook_script(argv, label=label))
     return errors
 
 

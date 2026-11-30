@@ -506,8 +506,14 @@ def test_app_ci_groups_runs_by_the_checked_commit_and_checks_it_out():
     assert all(s["with"]["base"] == "${{ steps.base.outputs.sha }}" for s in nfo)
     for s in nfo:
         assert "make" not in s["with"]["run"] and "git diff" not in s["with"]["run"]
-        assert "lint_swarm.py" in s["with"]["run"] and "catena-applint" in s["with"]["run"]
-    assert "uv run build/lint_swarm.py" in nfo[0]["with"]["run"]
+        assert "catena-applint" in s["with"]["run"] and "uv run" not in s["with"]["run"]
+    assert "--catalog --nodes 2 /work/blueprints" in nfo[0]["with"]["run"]
+    assert "--catalog" not in nfo[1]["with"]["run"]
+    loader = _step("app-ci.yml", "repo", "Swarm loader reads each stack file")
+    assert "if" not in loader
+    assert "blueprints/*/docker-compose.yml" in loader["run"]
+    assert "docker stack config --skip-interpolation" in loader["run"]
+    assert not any("docker stack config" in s.get("run", "") for s in doc["jobs"]["app"]["steps"])
 
 
 def test_app_dispatch_leaves_main_to_app_main_and_takes_the_commits():
