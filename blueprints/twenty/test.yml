@@ -1,15 +1,45 @@
-# Test for the twenty template: a user record, made through Twenty's own TypeORM data
-# source and its UserEntity, survives a backup, a restore and the updates. The seed
-# runs node inside the server container, from /app/packages/twenty-server, and loads
-# the compiled core data source (dist/database/typeorm/core/core.datasource.js, which
-# reads PG_DATABASE_URL from the container's environment, so no credential is read or
-# printed and no database client is involved). It waits until the user table answers
-# (the server's start migrates first, at most 300 s), then gets or creates the user
-# catena-<run>@catena.test with the first name catena and the last name <run> through
-# the UserEntity repository, which runs the entity's own email formatting. The user
-# has no password, no workspace and no sign-in, so the workspace a first person signs
-# up to is not touched. A second seed changes nothing. The assert reads through the
-# same repository and counts exactly one such user holding those names.
+# Test for the twenty template: a user record in Twenty's core database, a person in the
+# workspace and the file of the workspace logo survive a backup, a restore and the
+# updates, and the people written while the backup runs come back from the restore.
+#
+# The user seed runs node inside the server container, from /app/packages/twenty-server,
+# and loads the compiled core data source (dist/database/typeorm/core/core.datasource.js,
+# which reads PG_DATABASE_URL from the container's environment, so no credential is read or
+# printed and no database client is involved). It waits until the user table answers (the
+# server's start migrates first, at most 300 s), then gets or creates the user
+# catena-<run>@catena.test through the UserEntity repository. The user has no password and
+# no workspace. A second seed changes nothing.
+#
+# The setup runs the first run of the app as a person does, in node inside the server
+# container against its own listener on 127.0.0.1:3000. It waits for /healthz, then signs in
+# as catena-writer@catena.test with the password the harness gives as CATENA_TEST_PASSWORD.
+# When that fails it signs the account up (or signs it in when the account exists without a
+# workspace), makes the workspace Catena with signUpInNewWorkspace and signs in to it, then
+# activates the workspace, which builds its schema (activateWorkspace answers the existing
+# workspace on a second run). Its last wait is the REST list of people answering to a token
+# from a new sign-in, as the token issued before the activation is refused there. The calls
+# are GraphQL mutations on /metadata, where Twenty serves its account and workspace
+# resolvers; the data calls are REST on /rest.
+#
+# The person seed signs in with the test password, lists the people through GET /rest/people
+# (pages of 60 through starting_after) and creates the person catena-<run> with POST
+# /rest/people only when none is named so. It then reads the workspace logo through
+# currentWorkspace and, unless it already is the PNG of this run (a 1x1 image carrying
+# fixture-<run> in a text chunk), uploads that PNG with the uploadWorkspaceLogo mutation:
+# the file lands in server-data and its row in the database. The assert signs in with the
+# same password, counts exactly one person catena-<run>, and downloads the logo through the
+# signed URL the workspace answers with and compares it byte for byte with the PNG. A
+# second assert reads the user record through the entity.
+#
+# The writer runs python3 in the step helper on catena-network, which outlives the server's
+# containers while the backup stops them, and asks Twenty at http://{{ service_server }}:3000.
+# It signs in as catena-writer, creates one person after another (writer-<run>-<n>, every
+# 2 s, under the API's rate limit) and prints `ack <n>` for each POST that answered 201 with
+# the new person's id; a refused connection or a 5xx while the server is stopped is no ack,
+# and a 401 makes it sign in again. Its after step creates the person record-{{ writer_id }}
+# once the backup is over. The check runs in the helper after the restore and reads through
+# the REST list alone: every person acknowledged before the backup is there and the record is
+# not.
 #
 # {{ run_id }} is supplied by the bench at execution time and each
 # {{ container_* }} is resolved from `docker ps` before invoking.
@@ -17,7 +47,115 @@
 id: twenty
 description: >-
   The user catena-<run>@catena.test made through Twenty's UserEntity is listed exactly
-  once with its names, before and after the backup, the restore and the updates.
+  once with its names, and the person catena-<run> made through Twenty's REST API is listed
+  exactly once next to the workspace logo file of the run, before and after the backup, the
+  restore and the updates. People created while the backup runs come back from the restore
+  as acknowledged, and the account that creates them signs in with the test password.
+
+setup:
+  - name: writer_account_and_workspace
+    type: docker_exec
+    container: "{{ container_server }}"
+    command:
+      - sh
+      - -c
+      - |
+        set -eu
+        exec node - <<'JS'
+        const env = process.env;
+        const base = "http://127.0.0.1:3000";
+        const EMAIL = "catena-writer@catena.test";
+        const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
+
+        async function gql(query, variables, token) {
+          const headers = { "content-type": "application/json" };
+          if (token) headers.authorization = "Bearer " + token;
+          const res = await fetch(base + "/metadata", {
+            method: "POST", headers, signal: AbortSignal.timeout(600000),
+            body: JSON.stringify({ query, variables }),
+          });
+          const body = await res.json().catch(() => null);
+          if (!body || body.errors || !body.data) {
+            const said = body && body.errors ? body.errors.map((e) => e.message) : body;
+            throw new Error("HTTP " + res.status + " " + JSON.stringify(said));
+          }
+          return body.data;
+        }
+
+        const LOGIN = "mutation($e: String!, $p: String!, $o: String!) { getLoginTokenFromCredentials(email: $e, password: $p, origin: $o) { loginToken { token } } }";
+        const TOKENS = "mutation($t: String!, $o: String!) { getAuthTokensFromLoginToken(loginToken: $t, origin: $o) { tokens { accessOrWorkspaceAgnosticToken { token } } } }";
+        const SIGN_UP = "mutation($e: String!, $p: String!) { signUp(email: $e, password: $p) { tokens { accessOrWorkspaceAgnosticToken { token } } } }";
+        const SIGN_IN = "mutation($e: String!, $p: String!) { signIn(email: $e, password: $p) { tokens { accessOrWorkspaceAgnosticToken { token } } } }";
+        const NEW_WORKSPACE = "mutation($n: String!) { signUpInNewWorkspace(input: { displayName: $n }) { loginToken { token } } }";
+        const ACTIVATE = "mutation { activateWorkspace(data: {}) { id } }";
+
+        const access = async (loginToken) => {
+          const d = await gql(TOKENS, { t: loginToken, o: base });
+          return d.getAuthTokensFromLoginToken.tokens.accessOrWorkspaceAgnosticToken.token;
+        };
+
+        async function establish() {
+          let token = null;
+          try {
+            const d = await gql(LOGIN, { e: EMAIL, p: env.CATENA_TEST_PASSWORD, o: base });
+            token = await access(d.getLoginTokenFromCredentials.loginToken.token);
+          } catch {}
+          if (!token) {
+            let agnostic;
+            try {
+              const d = await gql(SIGN_UP, { e: EMAIL, p: env.CATENA_TEST_PASSWORD });
+              agnostic = d.signUp.tokens.accessOrWorkspaceAgnosticToken.token;
+            } catch {
+              const d = await gql(SIGN_IN, { e: EMAIL, p: env.CATENA_TEST_PASSWORD });
+              agnostic = d.signIn.tokens.accessOrWorkspaceAgnosticToken.token;
+            }
+            const made = await gql(NEW_WORKSPACE, { n: "Catena" }, agnostic);
+            token = await access(made.signUpInNewWorkspace.loginToken.token);
+          }
+          await gql(ACTIVATE, {}, token);
+          return token;
+        }
+
+        (async () => {
+          let last = "";
+          for (let i = 0; ; i++) {
+            try {
+              const res = await fetch(base + "/healthz", { signal: AbortSignal.timeout(30000) });
+              if (res.status === 200) break;
+              last = "healthz answered HTTP " + res.status;
+            } catch (e) { last = String(e.message || e); }
+            if (i === 60) throw new Error("the server did not answer within 300 s: " + last);
+            await sleep(5000);
+          }
+          let token = null;
+          for (let i = 0; !token; i++) {
+            try { token = await establish(); } catch (e) {
+              last = String(e.message || e);
+              if (i === 60) throw new Error("the writer account could not be set up within 300 s: " + last);
+              await sleep(5000);
+            }
+          }
+          for (let i = 0; ; i++) {
+            try {
+              const d = await gql(LOGIN, { e: EMAIL, p: env.CATENA_TEST_PASSWORD, o: base });
+              const fresh = await access(d.getLoginTokenFromCredentials.loginToken.token);
+              const res = await fetch(base + "/rest/people?limit=1", {
+                headers: { authorization: "Bearer " + fresh }, signal: AbortSignal.timeout(30000),
+              });
+              if (res.status === 200) break;
+              last = "HTTP " + res.status + " " + (await res.text()).slice(0, 500);
+            } catch (e) { last = String(e.message || e); }
+            if (i === 60) throw new Error("GET /rest/people did not answer within 300 s, last " + last);
+            await sleep(5000);
+          }
+          console.log("twenty writer account ready");
+        })().catch((e) => {
+          console.error(String(e.message || e));
+          process.exit(1);
+        });
+        JS
+    expect_stdout_contains: "twenty writer account ready"
+    timeout_s: 1200
 
 seed:
   - name: user_through_the_entity
@@ -57,6 +195,139 @@ seed:
     expect_stdout_contains: "seeded user catena-{{ run_id }}@catena.test as "
     timeout_s: 420
 
+  - name: person_and_logo_through_the_api
+    type: docker_exec
+    container: "{{ container_server }}"
+    command:
+      - sh
+      - -c
+      - |
+        set -eu
+        exec node - <<'JS'
+        const zlib = require("zlib");
+        const env = process.env;
+        const base = "http://127.0.0.1:3000";
+        const EMAIL = "catena-writer@catena.test";
+        const RUN = "{{ run_id }}";
+        const NAME = "catena-" + RUN;
+        const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
+        const said = (res) => "HTTP " + res.status + " " + JSON.stringify(res.body);
+
+        const CRC = Array.from({ length: 256 }, (_, n) => {
+          let c = n;
+          for (let k = 0; k < 8; k++) c = c & 1 ? 0xedb88320 ^ (c >>> 1) : c >>> 1;
+          return c >>> 0;
+        });
+        const crc32 = (b) => {
+          let c = 0xffffffff;
+          for (const x of b) c = CRC[(c ^ x) & 255] ^ (c >>> 8);
+          return (c ^ 0xffffffff) >>> 0;
+        };
+        const chunk = (type, data) => {
+          const body = Buffer.concat([Buffer.from(type), data]);
+          const out = Buffer.alloc(body.length + 8);
+          out.writeUInt32BE(data.length, 0);
+          body.copy(out, 4);
+          out.writeUInt32BE(crc32(body), body.length + 4);
+          return out;
+        };
+        const PNG = Buffer.concat([
+          Buffer.from([137, 80, 78, 71, 13, 10, 26, 10]),
+          chunk("IHDR", Buffer.from([0, 0, 0, 1, 0, 0, 0, 1, 8, 2, 0, 0, 0])),
+          chunk("tEXt", Buffer.from("Comment\0fixture-" + RUN)),
+          chunk("IDAT", zlib.deflateSync(Buffer.from([0, 255, 255, 255]))),
+          chunk("IEND", Buffer.alloc(0)),
+        ]);
+
+        async function gql(query, variables, token, body) {
+          const headers = {};
+          if (token) headers.authorization = "Bearer " + token;
+          if (!body) headers["content-type"] = "application/json";
+          const res = await fetch(base + "/metadata", {
+            method: "POST", headers, signal: AbortSignal.timeout(120000),
+            body: body || JSON.stringify({ query, variables }),
+          });
+          const answer = await res.json().catch(() => null);
+          if (!answer || answer.errors || !answer.data) {
+            throw new Error("/metadata answered HTTP " + res.status + " " + JSON.stringify(answer));
+          }
+          return answer.data;
+        }
+
+        async function rest(method, path, token, body) {
+          const headers = { authorization: "Bearer " + token };
+          if (body) headers["content-type"] = "application/json";
+          const res = await fetch(base + "/rest" + path, {
+            method, headers, signal: AbortSignal.timeout(120000),
+            body: body ? JSON.stringify(body) : undefined,
+          });
+          return { status: res.status, body: await res.json().catch(() => null) };
+        }
+
+        async function signIn() {
+          let last = "";
+          for (let i = 0; ; i++) {
+            try {
+              const d = await gql("mutation($e: String!, $p: String!, $o: String!) { getLoginTokenFromCredentials(email: $e, password: $p, origin: $o) { loginToken { token } } }",
+                { e: EMAIL, p: env.CATENA_TEST_PASSWORD, o: base });
+              const t = await gql("mutation($t: String!, $o: String!) { getAuthTokensFromLoginToken(loginToken: $t, origin: $o) { tokens { accessOrWorkspaceAgnosticToken { token } } } }",
+                { t: d.getLoginTokenFromCredentials.loginToken.token, o: base });
+              return t.getAuthTokensFromLoginToken.tokens.accessOrWorkspaceAgnosticToken.token;
+            } catch (e) { last = String(e.message || e); }
+            if (i === 60) throw new Error("catena-writer could not sign in within 300 s: " + last);
+            await sleep(5000);
+          }
+        }
+
+        async function peopleNamed(token) {
+          const found = [];
+          let after = null;
+          for (;;) {
+            const res = await rest("GET", "/people?limit=60" + (after ? "&starting_after=" + encodeURIComponent(after) : ""), token);
+            if (res.status !== 200) throw new Error("GET /rest/people answered " + said(res));
+            for (const p of res.body.data.people) {
+              if (p.name && p.name.firstName === NAME) found.push(p);
+            }
+            if (!res.body.pageInfo.hasNextPage) return found;
+            after = res.body.pageInfo.endCursor;
+          }
+        }
+
+        async function logoBytes(token) {
+          const d = await gql("{ currentWorkspace { logo } }", {}, token);
+          if (!d.currentWorkspace.logo) return null;
+          const url = new URL(d.currentWorkspace.logo);
+          const res = await fetch(base + url.pathname + url.search, { signal: AbortSignal.timeout(120000) });
+          if (res.status !== 200) throw new Error("the workspace logo answered HTTP " + res.status);
+          return Buffer.from(await res.arrayBuffer());
+        }
+
+        (async () => {
+          const token = await signIn();
+          if ((await peopleNamed(token)).length === 0) {
+            const made = await rest("POST", "/people", token, { name: { firstName: NAME, lastName: "catena" } });
+            if (made.status !== 201) throw new Error("POST /rest/people answered " + said(made));
+          }
+          const current = await logoBytes(token);
+          if (!current || !current.equals(PNG)) {
+            const form = new FormData();
+            form.append("operations", JSON.stringify({
+              query: "mutation($file: Upload!) { uploadWorkspaceLogo(file: $file) { id } }",
+              variables: { file: null },
+            }));
+            form.append("map", JSON.stringify({ 0: ["variables.file"] }));
+            form.append("0", new Blob([PNG], { type: "image/png" }), NAME + ".png");
+            await gql(null, null, token, form);
+          }
+          console.log("seeded person " + NAME + " and its logo file");
+        })().catch((e) => {
+          console.error(String(e.message || e));
+          process.exit(1);
+        });
+        JS
+    expect_stdout_contains: "seeded person catena-{{ run_id }} and its logo file"
+    timeout_s: 420
+
 assert:
   - name: user_through_the_entity_listed_once
     type: docker_exec
@@ -94,3 +365,307 @@ assert:
         JS
     expect_stdout_contains: "user ok: catena-{{ run_id }}@catena.test named catena {{ run_id }}"
     timeout_s: 420
+
+  - name: person_and_logo_through_the_api
+    type: docker_exec
+    container: "{{ container_server }}"
+    command:
+      - sh
+      - -c
+      - |
+        set -eu
+        exec node - <<'JS'
+        const zlib = require("zlib");
+        const env = process.env;
+        const base = "http://127.0.0.1:3000";
+        const EMAIL = "catena-writer@catena.test";
+        const RUN = "{{ run_id }}";
+        const NAME = "catena-" + RUN;
+        const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
+        const said = (res) => "HTTP " + res.status + " " + JSON.stringify(res.body);
+
+        const CRC = Array.from({ length: 256 }, (_, n) => {
+          let c = n;
+          for (let k = 0; k < 8; k++) c = c & 1 ? 0xedb88320 ^ (c >>> 1) : c >>> 1;
+          return c >>> 0;
+        });
+        const crc32 = (b) => {
+          let c = 0xffffffff;
+          for (const x of b) c = CRC[(c ^ x) & 255] ^ (c >>> 8);
+          return (c ^ 0xffffffff) >>> 0;
+        };
+        const chunk = (type, data) => {
+          const body = Buffer.concat([Buffer.from(type), data]);
+          const out = Buffer.alloc(body.length + 8);
+          out.writeUInt32BE(data.length, 0);
+          body.copy(out, 4);
+          out.writeUInt32BE(crc32(body), body.length + 4);
+          return out;
+        };
+        const PNG = Buffer.concat([
+          Buffer.from([137, 80, 78, 71, 13, 10, 26, 10]),
+          chunk("IHDR", Buffer.from([0, 0, 0, 1, 0, 0, 0, 1, 8, 2, 0, 0, 0])),
+          chunk("tEXt", Buffer.from("Comment\0fixture-" + RUN)),
+          chunk("IDAT", zlib.deflateSync(Buffer.from([0, 255, 255, 255]))),
+          chunk("IEND", Buffer.alloc(0)),
+        ]);
+
+        async function gql(query, variables, token) {
+          const headers = { "content-type": "application/json" };
+          if (token) headers.authorization = "Bearer " + token;
+          const res = await fetch(base + "/metadata", {
+            method: "POST", headers, signal: AbortSignal.timeout(120000),
+            body: JSON.stringify({ query, variables }),
+          });
+          const answer = await res.json().catch(() => null);
+          if (!answer || answer.errors || !answer.data) {
+            throw new Error("/metadata answered HTTP " + res.status + " " + JSON.stringify(answer));
+          }
+          return answer.data;
+        }
+
+        async function rest(method, path, token) {
+          const res = await fetch(base + "/rest" + path, {
+            method, headers: { authorization: "Bearer " + token }, signal: AbortSignal.timeout(120000),
+          });
+          return { status: res.status, body: await res.json().catch(() => null) };
+        }
+
+        async function signIn() {
+          let last = "";
+          for (let i = 0; ; i++) {
+            try {
+              const d = await gql("mutation($e: String!, $p: String!, $o: String!) { getLoginTokenFromCredentials(email: $e, password: $p, origin: $o) { loginToken { token } } }",
+                { e: EMAIL, p: env.CATENA_TEST_PASSWORD, o: base });
+              const t = await gql("mutation($t: String!, $o: String!) { getAuthTokensFromLoginToken(loginToken: $t, origin: $o) { tokens { accessOrWorkspaceAgnosticToken { token } } } }",
+                { t: d.getLoginTokenFromCredentials.loginToken.token, o: base });
+              return t.getAuthTokensFromLoginToken.tokens.accessOrWorkspaceAgnosticToken.token;
+            } catch (e) { last = String(e.message || e); }
+            if (i === 60) throw new Error("catena-writer could not sign in within 300 s: " + last);
+            await sleep(5000);
+          }
+        }
+
+        (async () => {
+          const token = await signIn();
+          const found = [];
+          let after = null;
+          for (;;) {
+            const res = await rest("GET", "/people?limit=60" + (after ? "&starting_after=" + encodeURIComponent(after) : ""), token);
+            if (res.status !== 200) throw new Error("GET /rest/people answered " + said(res));
+            for (const p of res.body.data.people) {
+              if (p.name && p.name.firstName === NAME) found.push(p);
+            }
+            if (!res.body.pageInfo.hasNextPage) break;
+            after = res.body.pageInfo.endCursor;
+          }
+          if (found.length !== 1) {
+            throw new Error("Twenty lists " + found.length + " people named " + NAME + ", expected one");
+          }
+          const d = await gql("{ currentWorkspace { logo } }", {}, token);
+          if (!d.currentWorkspace.logo) throw new Error("the workspace has no logo, expected the file of " + NAME);
+          const url = new URL(d.currentWorkspace.logo);
+          const res = await fetch(base + url.pathname + url.search, { signal: AbortSignal.timeout(120000) });
+          if (res.status !== 200) throw new Error("the workspace logo answered HTTP " + res.status);
+          const bytes = Buffer.from(await res.arrayBuffer());
+          if (!bytes.equals(PNG)) {
+            throw new Error("the workspace logo holds " + bytes.length + " bytes, expected the " + PNG.length + " bytes of " + NAME);
+          }
+          console.log("person ok: " + NAME + " listed once, logo file of " + PNG.length + " bytes");
+        })().catch((e) => {
+          console.error(String(e.message || e));
+          process.exit(1);
+        });
+        JS
+    expect_stdout_contains: "person ok: catena-{{ run_id }} listed once, logo file of "
+    timeout_s: 420
+
+writer:
+  container: "{{ helper_server }}"
+  command:
+    - python3
+    - -c
+    - |
+      import json, os, sys, time, urllib.error, urllib.request
+      BASE = "http://{{ service_server }}:3000"
+      ORIGIN = "http://127.0.0.1:3000"
+      RUN = "{{ run_id }}"
+      def call(method, path, token=None, body=None):
+          headers = {}
+          data = None
+          if body is not None:
+              headers["content-type"] = "application/json"
+              data = json.dumps(body).encode()
+          if token:
+              headers["authorization"] = "Bearer " + token
+          req = urllib.request.Request(BASE + path, data=data, headers=headers, method=method)
+          try:
+              r = urllib.request.urlopen(req, timeout=120)
+          except urllib.error.HTTPError as e:
+              r = e
+          raw = r.read()
+          try:
+              return r.status, json.loads(raw)
+          except ValueError:
+              return r.status, None
+      def gql(query, variables):
+          status, answer = call("POST", "/metadata", None, {"query": query, "variables": variables})
+          if not isinstance(answer, dict) or answer.get("errors") or not answer.get("data"):
+              raise RuntimeError("/metadata answered %s %s" % (status, answer))
+          return answer["data"]
+      def login():
+          for _ in range(60):
+              try:
+                  d = gql("mutation($e: String!, $p: String!, $o: String!) { getLoginTokenFromCredentials(email: $e, password: $p, origin: $o) { loginToken { token } } }",
+                          {"e": "catena-writer@catena.test", "p": os.environ["CATENA_TEST_PASSWORD"], "o": ORIGIN})
+                  t = gql("mutation($t: String!, $o: String!) { getAuthTokensFromLoginToken(loginToken: $t, origin: $o) { tokens { accessOrWorkspaceAgnosticToken { token } } } }",
+                          {"t": d["getLoginTokenFromCredentials"]["loginToken"]["token"], "o": ORIGIN})
+                  return t["getAuthTokensFromLoginToken"]["tokens"]["accessOrWorkspaceAgnosticToken"]["token"]
+              except Exception:
+                  pass
+              time.sleep(5)
+          sys.stderr.write("the writer account could not sign in within 300 s\n")
+          sys.exit(1)
+      token = login()
+      n = 0
+      while True:
+          try:
+              status, answer = call("POST", "/rest/people", token,
+                                    {"name": {"firstName": "writer-" + RUN + "-" + str(n), "lastName": "writer"}})
+              made = (((answer or {}).get("data") or {}).get("createPerson") or {})
+              if status == 201 and made.get("id"):
+                  print("ack " + str(n), flush=True)
+                  n += 1
+              elif status == 401:
+                  token = login()
+          except Exception:
+              pass
+          time.sleep(2)
+  after:
+    - name: record_after_the_backup
+      type: docker_exec
+      container: "{{ container_server }}"
+      command:
+        - sh
+        - -c
+        - |
+          set -eu
+          exec node - <<'JS'
+          const env = process.env;
+          const base = "http://127.0.0.1:3000";
+          const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
+
+          async function gql(query, variables) {
+            const res = await fetch(base + "/metadata", {
+              method: "POST", headers: { "content-type": "application/json" }, signal: AbortSignal.timeout(120000),
+              body: JSON.stringify({ query, variables }),
+            });
+            const answer = await res.json().catch(() => null);
+            if (!answer || answer.errors || !answer.data) {
+              throw new Error("/metadata answered HTTP " + res.status + " " + JSON.stringify(answer));
+            }
+            return answer.data;
+          }
+
+          (async () => {
+            let token = null;
+            for (let i = 0; !token; i++) {
+              try {
+                const d = await gql("mutation($e: String!, $p: String!, $o: String!) { getLoginTokenFromCredentials(email: $e, password: $p, origin: $o) { loginToken { token } } }",
+                  { e: "catena-writer@catena.test", p: env.CATENA_TEST_PASSWORD, o: base });
+                const t = await gql("mutation($t: String!, $o: String!) { getAuthTokensFromLoginToken(loginToken: $t, origin: $o) { tokens { accessOrWorkspaceAgnosticToken { token } } } }",
+                  { t: d.getLoginTokenFromCredentials.loginToken.token, o: base });
+                token = t.getAuthTokensFromLoginToken.tokens.accessOrWorkspaceAgnosticToken.token;
+              } catch (e) {
+                if (i === 60) throw new Error("catena-writer could not sign in within 300 s: " + String(e.message || e));
+                await sleep(5000);
+              }
+            }
+            const res = await fetch(base + "/rest/people", {
+              method: "POST", signal: AbortSignal.timeout(120000),
+              headers: { authorization: "Bearer " + token, "content-type": "application/json" },
+              body: JSON.stringify({ name: { firstName: "record-{{ writer_id }}", lastName: "writer" } }),
+            });
+            if (res.status !== 201) {
+              throw new Error("POST /rest/people answered HTTP " + res.status + " " + JSON.stringify(await res.json().catch(() => null)));
+            }
+            console.log("recorded {{ writer_id }}");
+          })().catch((e) => {
+            console.error(String(e.message || e));
+            process.exit(1);
+          });
+          JS
+      expect_stdout_contains: "recorded {{ writer_id }}"
+      timeout_s: 420
+  check:
+    - python3
+    - -c
+    - |
+      import json, os, sys, time, urllib.error, urllib.parse, urllib.request
+      BASE = "http://{{ service_server }}:3000"
+      ORIGIN = "http://127.0.0.1:3000"
+      RUN = "{{ run_id }}"
+      def call(method, path, token=None, body=None):
+          headers = {}
+          data = None
+          if body is not None:
+              headers["content-type"] = "application/json"
+              data = json.dumps(body).encode()
+          if token:
+              headers["authorization"] = "Bearer " + token
+          req = urllib.request.Request(BASE + path, data=data, headers=headers, method=method)
+          try:
+              r = urllib.request.urlopen(req, timeout=60)
+          except urllib.error.HTTPError as e:
+              r = e
+          raw = r.read()
+          try:
+              return r.status, json.loads(raw)
+          except ValueError:
+              return r.status, None
+      def gql(query, variables):
+          status, answer = call("POST", "/metadata", None, {"query": query, "variables": variables})
+          if not isinstance(answer, dict) or answer.get("errors") or not answer.get("data"):
+              raise RuntimeError("/metadata answered %s %s" % (status, answer))
+          return answer["data"]
+      def fail(message):
+          sys.stderr.write(message + "\n")
+          sys.exit(1)
+      data = json.load(sys.stdin)
+      before, after = data["before"], data["after"]
+      token = None
+      for _ in range(60):
+          try:
+              d = gql("mutation($e: String!, $p: String!, $o: String!) { getLoginTokenFromCredentials(email: $e, password: $p, origin: $o) { loginToken { token } } }",
+                      {"e": "catena-writer@catena.test", "p": os.environ["CATENA_TEST_PASSWORD"], "o": ORIGIN})
+              t = gql("mutation($t: String!, $o: String!) { getAuthTokensFromLoginToken(loginToken: $t, origin: $o) { tokens { accessOrWorkspaceAgnosticToken { token } } } }",
+                      {"t": d["getLoginTokenFromCredentials"]["loginToken"]["token"], "o": ORIGIN})
+              token = t["getAuthTokensFromLoginToken"]["tokens"]["accessOrWorkspaceAgnosticToken"]["token"]
+              break
+          except Exception:
+              pass
+          time.sleep(5)
+      if token is None:
+          fail("the writer account could not sign in within 300 s")
+      names = set()
+      cursor = None
+      while True:
+          path = "/rest/people?limit=60" + ("&starting_after=" + urllib.parse.quote(cursor, safe="") if cursor else "")
+          status, page = call("GET", path, token)
+          if status != 200 or not isinstance(page, dict):
+              fail("GET /rest/people answered %s %s" % (status, page))
+          for person in (page.get("data") or {}).get("people") or []:
+              names.add((person.get("name") or {}).get("firstName"))
+          info = page.get("pageInfo") or {}
+          if not info.get("hasNextPage"):
+              break
+          cursor = info.get("endCursor")
+      problems = []
+      for n in before:
+          if "writer-" + RUN + "-" + str(n) not in names:
+              problems.append("person %s was acknowledged before the backup and is not listed after the restore" % n)
+      if "record-" + after in names:
+          problems.append("the record %s, created after the backup, is listed after the restore" % after)
+      if problems:
+          fail("; ".join(problems))
+      print("writer check ok: %d acknowledged people listed, record absent" % len(before))
