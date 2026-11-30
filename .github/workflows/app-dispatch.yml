@@ -253,6 +253,16 @@ jobs:
               '[.[] | select(.merged_at != null and .base.ref == env.DEFAULT_BRANCH)]
                | .[0].head.sha // empty' || true
           }
+          # The head of branch adopt/<pr>, <pr> being the pull request merged as commit $1.
+          adopt_head() {
+            local pr
+            pr="$(gh api "repos/$OWNER/$REPO_NAME/commits/$1/pulls" 2>/dev/null --jq \
+              '[.[] | select(.merged_at != null and .base.ref == env.DEFAULT_BRANCH)]
+               | .[0].number // empty' || true)"
+            [[ "$pr" =~ ^[0-9]+$ ]] || return 0
+            gh api "repos/$OWNER/$REPO_NAME/git/ref/heads/adopt/$pr" 2>/dev/null \
+              --jq '.object.sha' || true
+          }
           : > "$RUNNER_TEMP/payloads.txt"
           while read -r sha base ids <&3; do
             carry_state=""
@@ -276,6 +286,11 @@ jobs:
                   prev=""
                 fi
                 if [ -n "$prev" ] && qualifies "$prev" "$ids"; then taken="$prev"; fi
+                # A fork's head carries no status here: its change was tested on adopt/<pr>.
+                if [ -z "$taken" ] && [ "$BRANCH" = "$DEFAULT_BRANCH" ]; then
+                  prev="$(adopt_head "$sha")"
+                  if [ -n "$prev" ] && qualifies "$prev" "$ids"; then taken="$prev"; fi
+                fi
               fi
               if [ -z "$taken" ]; then
                 tag_run="$(uv run "$TOOLS/build/versions.py" tested-run "$ids" --ref "$sha" || true)"
