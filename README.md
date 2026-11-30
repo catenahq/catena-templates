@@ -821,16 +821,15 @@ uv run build/import_registry.py --wave 5 --also arcane=<registry.json address> <
   further registry in the same run.
 - **Waves.** `--wave N` imports up to N new apps, each on its own branch
   `import/<id>` with its own pull request (one app per pull request, so the
-  `scope` check holds), rendering the catalog files into the commit; apps
+  `scope` check holds), rendering the app's own generated files into the commit; apps
   the checker or the licence rule refuses are skipped with the reason, and the
   rest wait for a later wave. Run it in a clean checkout of the base branch
   with `git` and an authenticated `gh`. The aliases a wave records go in
   one pull request of their own, `import/aliases`. A wave imports nothing
   while an update or vulnerability fix pull request is open (branches
-  `renovate/`, `engine-bump/`, `scanctl/`), and otherwise at most N, the
-  day's remainder of `--daily-limit` (5) and the room under `--open-limit`
-  (10 open import pull requests). `--dry-run` with `--wave` reads the pull
-  request counts, prints the plan and writes nothing.
+  `renovate/`, `engine-bump/`, `scanctl/`) or an import pull request is
+  open, and otherwise imports N. No schedule opens a wave. `--dry-run` with
+  `--wave` reads the open pull requests, prints the plan and writes nothing.
 - **Settings.** Every variable the registry or the compose names is an
   env default; one named like a password, secret or key gets a minted
   value. A `template.toml` helper (`${password:32}` and the others) gets

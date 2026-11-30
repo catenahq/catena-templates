@@ -51,7 +51,6 @@ import urllib.error
 import urllib.parse
 import urllib.request
 from dataclasses import dataclass, field
-from datetime import date, datetime, timezone
 from pathlib import Path
 from typing import Any, Callable
 
@@ -1083,7 +1082,7 @@ class Importer:
 
 def main(argv: list[str], adapters: dict[str, Callable[[Any, str], list[Candidate]]],
          runner: Callable[[list[str]], str] | None = None,
-         render_fn: Callable[[], int] | None = None, today: date | None = None) -> int:
+         render_fn: Callable[[], int] | None = None) -> int:
     parser = argparse.ArgumentParser(
         prog="import_registry.py",
         description="Import a template registry into blueprints/ as entries "
@@ -1104,10 +1103,6 @@ def main(argv: list[str], adapters: dict[str, Callable[[Any, str], list[Candidat
     parser.add_argument("--wave", type=int, metavar="N",
                         help="import up to N new apps, each on its own branch import/<id> with "
                              "its own pull request; run it in a clean checkout of the base branch")
-    parser.add_argument("--daily-limit", type=int, default=publish.DAILY_LIMIT, metavar="N",
-                        help=f"most import pull requests opened per UTC day (default {publish.DAILY_LIMIT})")
-    parser.add_argument("--open-limit", type=int, default=publish.OPEN_LIMIT, metavar="N",
-                        help=f"most import pull requests open at once (default {publish.OPEN_LIMIT})")
     args = parser.parse_args(argv)
 
     sources = [(args.format, args.registry)]
@@ -1126,13 +1121,9 @@ def main(argv: list[str], adapters: dict[str, Callable[[Any, str], list[Candidat
             print("import_registry: --wave wants a number of apps above 0", file=sys.stderr)
             return 1
         run = runner or publish.run_command
-        today = today or datetime.now(timezone.utc).date()
         try:
             github = publish.GitHub(run)
-            allowance = publish.allowance(args.wave, args.daily_limit, args.open_limit,
-                                       github.pull_requests("open"),
-                                       github.pull_requests("all", f"created:>={today.isoformat()}"),
-                                       today)
+            allowance = publish.allowance(args.wave, github.pull_requests("open"))
         except publish.WaveError as exc:
             print(f"import_registry: {exc}", file=sys.stderr)
             return 1
