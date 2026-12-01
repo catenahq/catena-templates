@@ -9,7 +9,10 @@
 # second seed changes nothing. The asserts read the file back the same way, list the
 # shares of its path and the conversations, ask the signaling service its welcome at
 # http://signaling:8081/api/v1/welcome (the alias of the talk-hpb service; a name that
-# does not resolve fails the step), and, when
+# does not resolve fails the step), read Talk's own lists through occ (the signaling
+# entry and the call relay entries equal what the hook recorded, and no relay entry is
+# listed when none was recorded) and the Mail app
+# enabled, and, when
 # auth.<the zone of the Nextcloud address> resolves from the app container, ask occ
 # for user_oidc enabled at a release of major 8 from 8.11.0 (the configure hook's
 # USER_OIDC_VERSION) and the provider keycloak; the step prints a skip line and passes
@@ -258,6 +261,82 @@ assert:
           || { echo "the signaling welcome body held no Welcome and version" >&2; exit 1; }
     expect_stdout_contains: "signaling"
     timeout_s: 60
+
+  - name: talk_is_wired_to_the_signaling_server_and_the_call_relay
+    type: docker_exec
+    container: "{{ container_app }}"
+    command:
+      - sh
+      - -c
+      - |
+        set -eu
+        ready() { php -r '$s = json_decode(@file_get_contents("http://localhost/status.php")); exit($s && $s->installed === true && $s->maintenance === false ? 0 : 1);'; }
+        occ() { if [ "$(id -u)" -eq 0 ]; then su -s /bin/sh www-data -c "php /var/www/html/occ $*"; else php /var/www/html/occ "$@"; fi; }
+        waited=0
+        until ready; do
+          [ "$waited" -lt 600 ] || { echo "Nextcloud was not installed and out of maintenance mode within 600 s" >&2; exit 1; }
+          sleep 5
+          waited=$((waited + 5))
+        done
+        # The hook records what it wired in the catena app config (the signaling entry as
+        # "<url> <secret digest>", the relay as "<host> <port> <tls port> <secret digest>"),
+        # so Talk is given time to hold the entry and its secret is compared to that digest.
+        waited=0
+        until sig=$(occ config:app:get catena signaling_wired 2>/dev/null) && [ -n "$sig" ]; do
+          [ "$waited" -lt 300 ] || { echo "the hook recorded no signaling entry within 300 s" >&2; exit 1; }
+          sleep 5
+          waited=$((waited + 5))
+        done
+        set -- $sig
+        url=$1
+        digest=$2
+        occ talk:signaling:list --output=json | URL="$url" DIGEST="$digest" php -r '$d = json_decode(stream_get_contents(STDIN), true); $n = 0; foreach ($d["servers"] ?? [] as $s) { if (rtrim($s["server"] ?? "", "/") === getenv("URL")) $n++; } if ($n !== 1) { fwrite(STDERR, "Talk lists $n entries for the signaling server, expected 1\n"); exit(2); } if (substr(hash("sha256", $d["secret"] ?? ""), 0, 16) !== getenv("DIGEST")) { fwrite(STDERR, "Talk holds a signaling secret other than the recorded one\n"); exit(3); }' \
+          || exit 1
+        only=$(occ config:app:get spreed external_signaling_only 2>/dev/null || true)
+        [ "$only" = yes ] || { echo "spreed external_signaling_only is '$only', expected yes" >&2; exit 1; }
+        relay=$(occ config:app:get catena turn_wired 2>/dev/null || true)
+        turn=$(occ talk:turn:list --output=json 2>&1) || true
+        if [ -n "$relay" ]; then
+          set -- $relay
+          for want in "$1:$2" "$1:$3"; do
+            printf '%s' "$turn" | grep -qF "$want" || { echo "Talk lists no call relay entry $want: $(printf '%s' "$turn" | tail -n 3)" >&2; exit 1; }
+          done
+          printf '%s' "$turn" | DIGEST="$4" php -r '$d = json_decode(stream_get_contents(STDIN), true); foreach ($d ?: [] as $e) { if (substr(hash("sha256", $e["secret"] ?? ""), 0, 16) !== getenv("DIGEST")) exit(2); }' \
+            || { echo "Talk holds a call relay secret other than the recorded one" >&2; exit 1; }
+          echo "Talk wiring: signaling server and call relay $1"
+        else
+          printf '%s' "$turn" | php -r '$d = json_decode(stream_get_contents(STDIN), true); exit(is_array($d) && count($d) === 0 ? 0 : 1);' \
+            || { echo "no call relay is provided, yet Talk lists: $(printf '%s' "$turn" | tail -n 3)" >&2; exit 1; }
+          echo "Talk wiring: signaling server, no call relay"
+        fi
+    expect_stdout_contains: "Talk wiring: signaling server"
+    timeout_s: 660
+
+  - name: mail_app_is_enabled
+    type: docker_exec
+    container: "{{ container_app }}"
+    command:
+      - sh
+      - -c
+      - |
+        set -eu
+        ready() { php -r '$s = json_decode(@file_get_contents("http://localhost/status.php")); exit($s && $s->installed === true && $s->maintenance === false ? 0 : 1);'; }
+        occ() { if [ "$(id -u)" -eq 0 ]; then su -s /bin/sh www-data -c "php /var/www/html/occ $*"; else php /var/www/html/occ "$@"; fi; }
+        waited=0
+        until ready; do
+          [ "$waited" -lt 600 ] || { echo "Nextcloud was not installed and out of maintenance mode within 600 s" >&2; exit 1; }
+          sleep 5
+          waited=$((waited + 5))
+        done
+        waited=0
+        until occ app:list --output=json 2>/dev/null | php -r '$d = json_decode(stream_get_contents(STDIN), true); exit(isset($d["enabled"]["mail"]) ? 0 : 1);'; do
+          [ "$waited" -lt 300 ] || { echo "the Mail app is not enabled; what installing it answers: $(occ app:install mail 2>&1 | tail -n 3)" >&2; exit 1; }
+          sleep 5
+          waited=$((waited + 5))
+        done
+        echo "Mail app enabled"
+    expect_stdout_contains: "Mail app enabled"
+    timeout_s: 660
 
   - name: file_versions_and_trash_retention_are_applied
     type: docker_exec

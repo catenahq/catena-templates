@@ -292,20 +292,21 @@ fi
 if ensure_app spreed; then
   if [ -n "${TURN_HOSTNAME:-}" ] && [ -n "${TURN_SECRET:-}" ]; then
     step "the Talk relay entries" wire_turn
-    if [ -n "${SIGNALING_HOSTNAME:-}" ] && [ -n "${SIGNALING_SECRET:-}" ]; then
-      waited=0
-      until up=1; signaling_alive || { up=0; [ "$waited" -ge 60 ]; }; do
-        sleep 5
-        waited=$((waited + 5))
-      done
-      if [ "$up" = 1 ]; then
-        step "the Talk signaling entry" wire_signaling
-      else
-        echo "catena: the signaling server does not answer; the next deploy wires it" >&2
-      fi
-    fi
   else
     step "the Talk relay entries removal" unwire_turn
+  fi
+  if [ -n "${SIGNALING_HOSTNAME:-}" ] && [ -n "${SIGNALING_SECRET:-}" ]; then
+    waited=0
+    until up=1; signaling_alive || { up=0; [ "$waited" -ge 60 ]; }; do
+      sleep 5
+      waited=$((waited + 5))
+    done
+    if [ "$up" = 1 ]; then
+      step "the Talk signaling entry" wire_signaling
+    else
+      echo "catena: the signaling server does not answer; the next deploy wires it" >&2
+    fi
+  else
     step "the Talk signaling entry removal" unwire_signaling
   fi
 fi
