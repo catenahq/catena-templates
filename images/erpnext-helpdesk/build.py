@@ -106,6 +106,9 @@ LAYERS = ("/home/frappe/frappe-bench/env", "/home/frappe/frappe-bench/apps/frapp
 # The largest layer, in bytes, a built image may hold: no layer is much larger
 # than the bench venv, the largest group.
 LAYER_BOUND = 900 * 1000 * 1000
+# A layer's size in `docker history` is its disk usage, so each file takes
+# whole blocks of the filesystem.
+BLOCK = 4096
 # COPY --exclude needs Dockerfile 1.19 or later.
 SYNTAX = ("# syntax=docker/dockerfile:1.27.1"
           "@sha256:4edf897a3ffa55b89f906fc8cc78afdb3f1834cc9c7083565e611a8a7d5fe99e")
@@ -149,16 +152,18 @@ def quote(value: str) -> str:
     return '"' + value.replace("\\", "\\\\").replace('"', '\\"').replace("$", "\\$") + '"'
 
 
-def split_layers(tree: str, layers: tuple[str, ...] = (), bound: int = LAYER_BOUND) -> tuple[str, ...]:
+def split_layers(tree: str, layers: tuple[str, ...] = (), bound: int = LAYER_BOUND,
+                 block: int = BLOCK) -> tuple[str, ...]:
     """`layers` plus, for each group the walk `tree` finds above `bound` bytes,
     its largest directories as groups of their own, until no group is above
-    `bound` or a group holds no directory to carve out."""
+    `bound` or a group holds no directory to carve out. A file counts for its
+    size rounded up to `block`, the space the layer's diff takes on disk."""
     layers = layers or LAYERS
     files, dirs = [], set()
     for line in tree.splitlines():
         fields = line.split("\t")
         if len(fields) > 5 and fields[1] == "f":
-            files.append((json.loads(fields[0]), int(fields[5])))
+            files.append((json.loads(fields[0]), -(-int(fields[5]) // block) * block))
         elif len(fields) > 5 and fields[1] == "d":
             dirs.add(json.loads(fields[0]))
     while True:
