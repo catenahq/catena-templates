@@ -41,7 +41,8 @@ into a scratch stage, one `COPY` per group of `LAYERS` in `build.py` (the bench
 venv, each of Frappe and ERPNext, the rest of the bench, `.nvm`, the rest of
 the frappe home, the system libraries, `/usr/share`, `/usr/local`, the rest of
 `/`), so the image holds about ten layers and a host pulls them in parallel.
-A group the built image's walk finds above `LAYER_BOUND` is split by its largest
+A group the built image's walk finds above `LAYER_BOUND` (each file counted in
+whole `BLOCK`s, as a layer's size is its disk usage) is split by its largest
 directories, each becoming a group of its own, until none is above it. The
 `COPY --exclude` of those groups needs BuildKit v0.25.0 or newer: an older one
 fails on a link to nothing, such as the base image's nginx logs, which point at

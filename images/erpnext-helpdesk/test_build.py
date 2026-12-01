@@ -702,9 +702,18 @@ def test_a_group_above_the_bound_is_split_by_its_largest_directories():
                       _line(f"{root}/node_modules/b", size="400"),
                       _line(f"{root}/frappe", type="d", size="0"),
                       _line(f"{root}/frappe/x", size="600")]) + "\n"
-    assert B.split_layers(tree, bound=2000) == B.LAYERS
-    assert B.split_layers(tree, bound=1000) == (*B.LAYERS, f"{root}/node_modules")
-    assert B.split_layers(tree, bound=500) == (*B.LAYERS, f"{root}/node_modules", f"{root}/frappe")
+    assert B.split_layers(tree, bound=2000, block=1) == B.LAYERS
+    assert B.split_layers(tree, bound=1000, block=1) == (*B.LAYERS, f"{root}/node_modules")
+    assert B.split_layers(tree, bound=500, block=1) == (*B.LAYERS, f"{root}/node_modules", f"{root}/frappe")
+
+
+def test_a_file_counts_for_whole_blocks_when_a_group_is_split():
+    root = B.LAYERS[1]
+    tree = "\n".join([_line(f"{root}/frappe", type="d", size="0"),
+                      _line(f"{root}/frappe/x", size="1"),
+                      _line(f"{root}/frappe/y", size="1")]) + "\n"
+    assert B.split_layers(tree, bound=5000, block=1) == B.LAYERS
+    assert B.split_layers(tree, bound=5000, block=4096) == (*B.LAYERS, f"{root}/frappe")
 
 
 def test_the_history_bound_flags_only_layers_above_it():
