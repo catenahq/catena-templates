@@ -10,8 +10,8 @@
 # shares of its path and the conversations, ask the signaling service its welcome at
 # http://signaling:8081/api/v1/welcome (the alias of the talk-hpb service; a name that
 # does not resolve fails the step), read Talk's own lists through occ (the signaling
-# entry and its secret equal the container's SIGNALING_* values; the call relay entries
-# equal TURN_* when a relay is provided, and none are listed otherwise) and the Mail app
+# entry and the call relay entries equal what the hook recorded, and no relay entry is
+# listed when none was recorded) and the Mail app
 # enabled, and, when
 # auth.<the zone of the Nextcloud address> resolves from the app container, ask occ
 # for user_oidc enabled at a release of major 8 from 8.11.0 (the configure hook's
@@ -278,27 +278,33 @@ assert:
           sleep 5
           waited=$((waited + 5))
         done
-        # The hook wires Talk after the signaling server answers, so Talk is given time to hold the entry.
+        # The hook records what it wired in the catena app config (the signaling entry as
+        # "<url> <secret digest>", the relay as "<host> <port> <tls port> <secret digest>"),
+        # so Talk is given time to hold the entry and its secret is compared to that digest.
         waited=0
-        until occ talk:signaling:list --output=json 2>/dev/null | grep -qF "https://$SIGNALING_HOSTNAME"; do
-          [ "$waited" -lt 300 ] || { echo "Talk lists no signaling server https://$SIGNALING_HOSTNAME within 300 s: $(occ talk:signaling:list --output=json 2>&1 | tail -n 3)" >&2; exit 1; }
+        until sig=$(occ config:app:get catena signaling_wired 2>/dev/null) && [ -n "$sig" ]; do
+          [ "$waited" -lt 300 ] || { echo "the hook recorded no signaling entry within 300 s" >&2; exit 1; }
           sleep 5
           waited=$((waited + 5))
         done
-        occ talk:signaling:list --output=json | SECRET="$SIGNALING_SECRET" HOST="https://$SIGNALING_HOSTNAME" php -r '$d = json_decode(stream_get_contents(STDIN), true); $n = 0; foreach ($d["servers"] ?? [] as $s) { if (rtrim($s["server"] ?? "", "/") === getenv("HOST")) $n++; } if ($n !== 1) { fwrite(STDERR, "Talk lists $n entries for the signaling server, expected 1\n"); exit(2); } if (($d["secret"] ?? "") !== getenv("SECRET")) { fwrite(STDERR, "Talk holds a signaling secret other than the one of the environment\n"); exit(3); }' \
+        set -- $sig
+        url=$1
+        digest=$2
+        occ talk:signaling:list --output=json | URL="$url" DIGEST="$digest" php -r '$d = json_decode(stream_get_contents(STDIN), true); $n = 0; foreach ($d["servers"] ?? [] as $s) { if (rtrim($s["server"] ?? "", "/") === getenv("URL")) $n++; } if ($n !== 1) { fwrite(STDERR, "Talk lists $n entries for the signaling server, expected 1\n"); exit(2); } if (substr(hash("sha256", $d["secret"] ?? ""), 0, 16) !== getenv("DIGEST")) { fwrite(STDERR, "Talk holds a signaling secret other than the recorded one\n"); exit(3); }' \
           || exit 1
         only=$(occ config:app:get spreed external_signaling_only 2>/dev/null || true)
         [ "$only" = yes ] || { echo "spreed external_signaling_only is '$only', expected yes" >&2; exit 1; }
-        if [ -n "${TURN_HOSTNAME:-}" ] && [ -n "${TURN_SECRET:-}" ]; then
-          turn=$(occ talk:turn:list --output=json 2>&1) || true
-          for want in "$TURN_HOSTNAME:$TURN_PORT" "$TURN_HOSTNAME:$TURN_TLS_PORT"; do
+        relay=$(occ config:app:get catena turn_wired 2>/dev/null || true)
+        turn=$(occ talk:turn:list --output=json 2>&1) || true
+        if [ -n "$relay" ]; then
+          set -- $relay
+          for want in "$1:$2" "$1:$3"; do
             printf '%s' "$turn" | grep -qF "$want" || { echo "Talk lists no call relay entry $want: $(printf '%s' "$turn" | tail -n 3)" >&2; exit 1; }
           done
-          printf '%s' "$turn" | SECRET="$TURN_SECRET" php -r '$d = json_decode(stream_get_contents(STDIN), true); foreach ($d ?: [] as $e) { if (($e["secret"] ?? "") !== getenv("SECRET")) exit(2); }' \
-            || { echo "Talk holds a call relay secret other than the one of the environment" >&2; exit 1; }
-          echo "Talk wiring: signaling server and call relay $TURN_HOSTNAME"
+          printf '%s' "$turn" | DIGEST="$4" php -r '$d = json_decode(stream_get_contents(STDIN), true); foreach ($d ?: [] as $e) { if (substr(hash("sha256", $e["secret"] ?? ""), 0, 16) !== getenv("DIGEST")) exit(2); }' \
+            || { echo "Talk holds a call relay secret other than the recorded one" >&2; exit 1; }
+          echo "Talk wiring: signaling server and call relay $1"
         else
-          turn=$(occ talk:turn:list --output=json 2>&1) || true
           printf '%s' "$turn" | php -r '$d = json_decode(stream_get_contents(STDIN), true); exit(is_array($d) && count($d) === 0 ? 0 : 1);' \
             || { echo "no call relay is provided, yet Talk lists: $(printf '%s' "$turn" | tail -n 3)" >&2; exit 1; }
           echo "Talk wiring: signaling server, no call relay"
