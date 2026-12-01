@@ -50,6 +50,20 @@ def test_the_server_starts_once_the_database_is_prepared():
     assert script.startswith("set -e")
 
 
+def test_the_first_start_creates_the_super_admin_from_generated_credentials():
+    env = _entry().block["env"]
+    assert env["CHATWOOT_ADMIN_PASSWORD"]["generated"]["length"] >= 24
+    assert "setting" in env["CHATWOOT_ADMIN_EMAIL"]
+    rails = _compose()["services"]["rails"]
+    for key in ("CHATWOOT_ADMIN_EMAIL", "CHATWOOT_ADMIN_PASSWORD"):
+        assert rails["environment"][key] == "${" + key + "}"
+    script = rails["command"][-1]
+    assert script.index("rails db:chatwoot_prepare") < script.index("rails runner") < script.index("exec bundle exec rails s")
+    assert 'type: "SuperAdmin"' in script
+    assert "unless User.exists?" in script
+    assert "CHATWOOT_INSTALLATION_ONBOARDING" in script
+
+
 class _Stub(http.server.BaseHTTPRequestHandler):
     routes: dict[str, tuple[int, bytes]] = {}
     seen: list[dict[str, str]] = []

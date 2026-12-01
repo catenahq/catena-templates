@@ -5,6 +5,10 @@ env:
     setting: {default: "support.{{ cloudflare_zone }}"}
   CHATWOOT_HOSTNAME:
     setting: {default: "support.{{ cloudflare_zone }}"}
+  CHATWOOT_ADMIN_EMAIL:
+    setting: {default: "admin@{{ cloudflare_zone }}"}
+  CHATWOOT_ADMIN_PASSWORD:
+    generated: {length: 24, alphabet: alnum}
   SECRET_KEY_BASE:
     generated: {length: 128, alphabet: hex}
   DB_PASSWORD:
