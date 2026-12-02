@@ -225,6 +225,18 @@ def test_the_other_schema_2_fields_are_checked(catalog):
             model.load_sources()
 
 
+def test_a_data_entry_lists_its_sqlite_files(catalog):
+    _write()
+    data = {"app": {"volume": "app-data", "upgrade": "in_place", "sqlite": ["/data/app.db", "/data/aux.db"]}}
+    _block({"schema": 2, "data": data})
+    assert model.load_sources()[0].block["data"] == data
+    for bad in ([], "/data/app.db", ["data/app.db"], ["/data/app.db", "/data/app.db"], ["/data//app.db"],
+                ["/data/"], ["/data/../app.db"], ["/data/./app.db"], ["/data/$NAME.db"], [1]):
+        _block({"schema": 2, "data": {"app": {**data["app"], "sqlite": bad}}})
+        with pytest.raises(model.SourceError, match="sqlite"):
+            model.load_sources()
+
+
 def test_a_block_names_its_format(catalog):
     _write()
     path = model.BLUEPRINTS / "example" / model.COMPOSE_NAME
@@ -428,12 +440,9 @@ def test_the_render_writes_into_the_tree_templates_root_names(tmp_path):
     _fixture_tree(tmp_path)
     done = _tools(tmp_path, str(ROOT / "build" / "render.py"))
     assert done.returncode == 0, done.stderr
-    for name in ("catalog.json", "index.html"):
-        assert (tmp_path / name).is_file(), name
+    assert (tmp_path / "blueprints" / "example" / "logo.svg").is_file()
     assert not (tmp_path / "templates.json").exists()
     assert not (tmp_path / "blueprints" / "example" / "README.md").exists()
-    catalog = json.loads((tmp_path / "catalog.json").read_text())["templates"]
-    assert [t["id"] for t in catalog] == ["example"]
 
 
 def _png(width: int = 256, height: int | None = None, depth: int = 8, colour: int = 6,

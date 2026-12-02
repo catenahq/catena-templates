@@ -405,13 +405,14 @@ def test_entries_left_by_a_failed_run_are_replaced_not_refused(nc):
     assert nc.state["appconfig"]["catena/turn_wired"].startswith("turn.example.test 3478 5349 ")
 
 
-def test_without_the_relay_talk_gets_no_relay_and_no_signaling_entry(nc):
+def test_without_the_relay_talk_gets_no_relay_entry_but_keeps_the_signaling_entry(nc):
     run = nc.run("configure", TURN_HOSTNAME="", TURN_PORT="", TURN_TLS_PORT="", TURN_SECRET="")
     assert run.returncode == 0, run.stderr
     assert nc.state["apps"]["spreed"] == "enabled"
-    assert _talk(nc) == {"turn": [], "stun": [], "signaling": []}
-    assert not any(k.startswith(("catena/turn", "catena/signaling")) for k in nc.state["appconfig"])
-    assert not any(c.startswith("talk:") for c in nc.calls() if "delete" in c or "add" in c)
+    assert _talk(nc) == {"turn": [], "stun": [], "signaling": [["https://signaling.example.test", "sig-secret"]]}
+    assert not any(k.startswith("catena/turn") for k in nc.state["appconfig"])
+    assert "catena/signaling_wired" in nc.state["appconfig"]
+    assert not any(c.startswith(("talk:turn", "talk:stun")) for c in nc.calls() if "delete" in c or "add" in c)
 
 
 def test_a_relay_that_goes_takes_its_entries_away_and_leaves_an_administrators(nc):
@@ -421,9 +422,9 @@ def test_a_relay_that_goes_takes_its_entries_away_and_leaves_an_administrators(n
     run = nc.run("configure", TURN_HOSTNAME="", TURN_PORT="", TURN_TLS_PORT="", TURN_SECRET="")
     assert run.returncode == 0, run.stderr
     assert _talk(nc) == {"turn": [["turns", "turn.other.test:443", "tcp", "mine"]], "stun": [],
-                         "signaling": [["wss://own.example.test", "own"]]}
-    assert not any(k.startswith(("catena/turn", "catena/signaling")) for k in nc.state["appconfig"])
-    assert "spreed/external_signaling_only" not in nc.state["appconfig"]
+                         "signaling": [["https://signaling.example.test", "sig-secret"],
+                                       ["wss://own.example.test", "own"]]}
+    assert not any(k.startswith("catena/turn") for k in nc.state["appconfig"])
 
 
 def test_the_relay_is_wired_while_the_signaling_server_is_down(nc):
@@ -450,10 +451,10 @@ def test_a_signaling_server_that_answers_within_the_wait_is_wired(nc):
     assert "does not answer" not in run.stderr
 
 
-def test_without_the_relay_values_the_signaling_server_is_not_waited_for(nc):
+def test_without_the_relay_values_the_signaling_server_is_still_waited_for(nc):
     nc.state["signaling_up"] = False
     assert nc.run("configure", TURN_HOSTNAME="", TURN_SECRET="").returncode == 0
-    assert nc.state["signaling_probes"] == 0
+    assert nc.state["signaling_probes"] == 13
 
 
 def test_a_second_configure_keeps_what_an_administrator_changed(nc):

@@ -1,6 +1,6 @@
 services:
   kimai:
-    image: kimai/kimai2:2.71.0
+    image: kimai/kimai2:2.74.0
     deploy:
       restart_policy:
         condition: any

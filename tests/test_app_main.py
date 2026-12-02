@@ -339,54 +339,15 @@ URL_A = "https://github.com/o/r/actions/runs/11"
 URL_B = "https://github.com/o/r/actions/runs/12"
 
 
-def test_list_writes_each_commit_with_its_parent_for_the_lookup(scratch):
-    _, _, commit, runner = scratch
-    root = commit("a.txt")
-    one = commit("b.txt")
-    two = commit("c.txt")
-    done, _ = _list(scratch, root, two)
-    assert done.returncode == 0, done.stderr
-    text = (runner / "output.txt").read_text()
-    assert f"pairs<<PAIRS_END\n{one} {root}\n{two} {one}\nPAIRS_END\n" in text
-
-
-def test_a_named_apps_run_writes_no_pairs_so_the_lookup_is_skipped(scratch):
-    _two_apps(scratch)
-    done, _ = _again(scratch, "web")
-    assert done.returncode == 0, done.stderr
-    assert "pairs<<PAIRS_END\nPAIRS_END\n" in (scratch[3] / "output.txt").read_text()
-    lookup = _step("app-main.yml", "list", "Earlier app-ci results")
-    assert lookup["if"] == "github.event_name == 'push' && steps.commits.outputs.pairs != ''"
-
-
-def _split(scratch, results):
+def test_split_passes_every_commit_to_the_checks(scratch):
     run, *_ = scratch
     commits = f"[{_entry(SHA_A, SHA_C)},{_entry(SHA_B, SHA_A)}]"
-    return run(_step("app-main.yml", "list", "The commits still")["run"], COMMITS=commits,
-               SHAS=f"{SHA_A} {SHA_B}", RESULTS=results)
-
-
-def test_split_keeps_every_commit_when_no_result_was_found(scratch):
-    done, out = _split(scratch, "")
+    done, out = run(_step("app-main.yml", "list", "The commits to check")["run"], COMMITS=commits,
+                    SHAS=f"{SHA_A} {SHA_B}")
     assert done.returncode == 0, done.stderr
-    assert out["commits"] == f"[{_entry(SHA_A, SHA_C)},{_entry(SHA_B, SHA_A)}]"
+    assert out["commits"] == commits
     assert out["shas"] == f"{SHA_A} {SHA_B}"
     assert out["all"] == f"{SHA_A} {SHA_B}"
-
-
-def test_split_leaves_the_commit_with_a_result_out_of_the_checks(scratch):
-    done, out = _split(scratch, f"{SHA_A} success {URL_A}")
-    assert done.returncode == 0, done.stderr
-    assert out["commits"] == f"[{_entry(SHA_B, SHA_A)}]"
-    assert out["shas"] == SHA_B
-    assert out["all"] == f"{SHA_A} {SHA_B}"
-    assert (scratch[3] / "output.txt").read_text().count(f"{SHA_A} success {URL_A}") == 1
-
-
-def test_split_leaves_nothing_to_check_when_every_commit_has_a_result(scratch):
-    done, out = _split(scratch, f"{SHA_A} success {URL_A}\n{SHA_B} failure {URL_B}")
-    assert done.returncode == 0, done.stderr
-    assert out["commits"] == "[]" and out["shas"] == ""
 
 
 def test_verdict_posts_a_reused_success_naming_its_run_and_checks_the_rest(scratch):
@@ -425,16 +386,6 @@ def test_verdict_runs_for_reused_commits_alone_and_the_lookup_job_reads_runs():
                                      "&& (needs.list.outputs.shas != '' || needs.list.outputs.reused != '')")
     assert jobs["list"]["permissions"] == {"contents": "read", "actions": "read"}
     assert jobs["checks"]["if"] == "needs.list.outputs.commits != '[]'"
-
-
-def test_the_lookup_judges_the_change_as_app_ci_records_it():
-    lookup = _step("app-main.yml", "list", "Earlier app-ci results")
-    assert lookup["uses"] == "catenahq/contracts/.github/actions/same-tree@main"
-    assert lookup["with"] == {
-        "name": "app-ci", "workflow": ".github/workflows/app-ci.yml",
-        "commits": "${{ steps.commits.outputs.pairs }}", "judge-change": True,
-        "siblings": "catenahq/contracts", "record": False, "wait-minutes": 0}
-    assert _doc("app-ci.yml")["jobs"]["same-tree"]["steps"][0]["with"]["siblings"] == lookup["with"]["siblings"]
 
 
 # shape
@@ -501,7 +452,7 @@ def test_app_ci_groups_runs_by_the_checked_commit_and_checks_it_out():
     assert base["env"]["BASE_SHA"] == "${{ inputs.base }}" and '${BASE_SHA:-$(git rev-parse HEAD^1)}' in base["run"]
     assert doc["jobs"]["repo"]["steps"][0]["with"]["fetch-depth"] == 2
     nfo = [s for s in doc["jobs"]["repo"]["steps"] if "new-failures-only" in s.get("uses", "")]
-    # The catalog's unit tests, the other lints and the render drift run in build-and-verify only.
+    # The catalog's unit tests, the other lints and the render drift run in the checks of .github/checks.yml only.
     assert [s["if"] for s in nfo] == ["env.TEMPLATES_ROOT == ''", "env.TEMPLATES_ROOT != ''"]
     assert all(s["with"]["base"] == "${{ steps.base.outputs.sha }}" for s in nfo)
     for s in nfo:
@@ -607,16 +558,10 @@ def test_a_catalog_without_images_adds_nothing(scratch):
     assert _provenance(scratch, [], "") == ""
 
 
-def test_the_catalog_s_tests_find_contracts_beside_the_checkout():
+def test_app_ci_holds_no_contracts_clone():
     # tests/test_monitoring_apps.py and tests/test_quiesce_lint.py read ../contracts/default-apps/wiring.json;
-    # only build-and-verify runs them, so app-ci's repo job holds no clone.
+    # only the python check of .github/checks.yml runs them, so app-ci's repo job holds no clone.
     assert not [s for s in _doc("app-ci.yml")["jobs"]["repo"]["steps"] if "git clone" in s.get("run", "")]
-    steps = _doc("build-and-verify.yml")["jobs"]["lint-quiesce-tests"]["steps"]
-    clone = next(i for i, s in enumerate(steps) if s.get("name") == "Check out contracts beside this repository")
-    assert steps[clone]["if"] == "env.TEMPLATES_ROOT == ''"
-    assert steps[clone]["run"] == ('git clone --quiet --depth 1 https://github.com/catenahq/contracts.git '
-                                   '"$GITHUB_WORKSPACE/../contracts"')
-    assert clone < next(i for i, s in enumerate(steps) if "new-failures-only" in str(s.get("uses", "")))
 
 
 def test_the_age_is_asked_of_a_pull_request_from_a_fork_only():

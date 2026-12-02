@@ -1,11 +1,13 @@
-"""Gatus, Healthchecks and the Beszel hub: the networks that keep the monitoring
-plane apart from the client apps, the loopback ports, the data each declares and
-the swarm shape of their composes.
+"""Gatus and the Beszel hub: the networks that keep the monitoring plane apart from
+the client apps, the data each declares and the swarm shape of their composes. The
+Beszel hub posts its alerts to the server's alert intake on catena-alerts and
+publishes its loopback port.
 
-Healthchecks takes the signed-in user from a header whoever sends it, so only the
-network decides who may call it. The hub trusts the sign-in header from its gate's
-network, so only the gate and the hub join that one. Gatus is the only one of the
-three on catena-network.
+The hub trusts the sign-in header from its gate's network, so only the gate and the
+hub join that one. Gatus is the only one of the two on catena-network.
+
+Gatus and Healthchecks are ordinary catalog applications: the tests that hold them to
+that are the ones about their own address, network and sign-in.
 """
 from __future__ import annotations
 
@@ -22,12 +24,13 @@ sys.path.insert(0, str(ROOT))
 
 from lib import model, quiesce_lint  # noqa: E402
 
-APPS = ("healthchecks", "gatus", "beszel")
-HC_NETWORK = "catena-healthchecks"
-BESZEL_NETWORK = "catena-beszel"
+APPS = ("gatus", "beszel")
+HUB = ("beszel",)
+ALERTS_NETWORK = "catena-alerts"
 GATE_NETWORK = "catena-beszelgate"
-PORTS = {"healthchecks": (8000, 18000), "gatus": (8080, 18080), "beszel": (8090, 18190)}
-VOLUMES = {"healthchecks": "healthchecks-data", "gatus": "gatus-data", "beszel": "beszel-hub-data"}
+PORTS = {"beszel": (8090, 18190)}
+VOLUMES = {"gatus": "gatus-data", "beszel": "beszel-hub-data"}
+SQLITE = {"gatus": ["/data/gatus.db"], "beszel": ["/beszel_data/data.db", "/beszel_data/auxiliary.db"]}
 READ = re.compile(r"^\$\{(\w+):-(.*)\}$")
 
 
@@ -54,28 +57,59 @@ def _default(value: str) -> str:
     return match.group(2)
 
 
-def test_healthchecks_is_on_its_own_network_only():
+def test_healthchecks_is_an_ordinary_gated_application():
+    """It trusts no forwarded identity header, publishes no host port, joins no network of
+    its own beside catena-network and provides no capability; the server's sign-in gates
+    its address."""
     doc = _compose("healthchecks")
     app = doc["services"]["app"]
-    assert app["environment"]["REMOTE_USER_HEADER"] == "HTTP_X_FORWARDED_EMAIL"
-    assert list(app["networks"]) == [HC_NETWORK]
-    assert app["networks"][HC_NETWORK]["aliases"] == ["healthchecks"]
-    assert _external(doc) == {HC_NETWORK}
+    assert "REMOTE_USER_HEADER" not in app["environment"]
+    assert "ports" not in app
+    assert set(app["networks"]) == {"catena-network", "default"}
+    assert "aliases" not in (app["networks"]["catena-network"] or {})
+    assert _external(doc) == {"catena-network"}
+    assert set(app["labels"]) == {
+        "vps.route.host=${DOMAIN_HOST}", "vps.route.port=8000",
+        "vps.auth.mode=${AUTH_MODE:-admin-only}", "vps.auth.protected=true",
+        "vps.auto-update=${UPDATE_LEVEL:-major}"}
+    block = _entry("healthchecks").block
+    assert "provides" not in block
+    assert block["env"]["AUTH_MODE"]["setting"]["default"] == "admin-only"
+
+
+def test_healthchecks_keys_are_generated_and_the_store_holds_none():
+    block = _entry("healthchecks").block
+    for key in ("PING_KEY", "READ_KEY", "API_KEY"):
+        assert block["env"][key] == {"generated": {"length": 32, "alphabet": "alnum"}}
+    assert block["secrets"] == ["smtp_password"]
+
+
+def test_healthchecks_takes_the_outgoing_mail_from_the_relay_facts():
+    env = _entry("healthchecks").managed_env
+    assert env["EMAIL_HOST"] == "{{ smtp_relay_host | default('') }}"
+    assert env["EMAIL_PORT"] == "{{ smtp_relay_port | default('') }}"
+    assert env["EMAIL_HOST_USER"] == "{{ smtp_relay_user | default('') }}"
+    assert env["EMAIL_HOST_PASSWORD"] == "{{ smtp_password | default('') }}"
+    assert env["DEFAULT_FROM_EMAIL"] == "{{ smtp_relay_sender | default('') }}"
+    assert env["SMTP_RELAY_TLS"] == "{{ smtp_relay_tls | default('') }}"
+    service = _compose("healthchecks")["services"]["app"]
+    assert "EMAIL_USE_TLS" not in service["environment"]
+    assert "EMAIL_USE_SSL=True" in service["command"][2]
+    assert service["command"][2].rstrip().endswith("exec /opt/healthchecks/run.sh")
 
 
 def test_the_hub_is_on_its_own_networks_beside_its_private_one():
     doc = _compose("beszel")
     app = doc["services"]["app"]
-    assert _networks(app) == {"default", BESZEL_NETWORK, GATE_NETWORK}
-    for net in (BESZEL_NETWORK, GATE_NETWORK):
-        assert app["networks"][net]["aliases"] == ["beszel-hub"]
-    assert _external(doc) == {BESZEL_NETWORK, GATE_NETWORK, HC_NETWORK, "hostnet"}
+    assert _networks(app) == {"default", GATE_NETWORK, ALERTS_NETWORK}
+    assert app["networks"][GATE_NETWORK]["aliases"] == ["beszel-hub"]
+    assert _external(doc) == {GATE_NETWORK, ALERTS_NETWORK, "hostnet"}
 
 
-def test_the_relay_is_on_the_apps_network_and_the_healthchecks_network_only():
+def test_the_relay_is_on_the_apps_network_only():
     doc = _compose("beszel")
     relay = doc["services"]["relay"]
-    assert _networks(relay) == {"default", HC_NETWORK}
+    assert _networks(relay) == {"default"}
     assert "ports" not in relay and "labels" not in relay
     assert relay["volumes"] == ["agent-key:/key", "relay-state:/state"]
     assert "environment" not in relay, "the relay holds no key or password in its service definition"
@@ -112,24 +146,33 @@ def test_only_gatus_joins_catena_network():
         assert joined == ({"app"} if slug == "gatus" else set()), slug
 
 
-def test_gatus_reaches_healthchecks_and_the_hub_and_drops_raw_packets():
+def test_gatus_is_an_ordinary_gated_application_that_drops_raw_packets():
+    """It joins no network of the monitoring plane, carries no alias, publishes no host
+    port, reads no secret and provides nothing; the server's sign-in gates its address."""
     doc = _compose("gatus")
     app = doc["services"]["app"]
-    assert {HC_NETWORK, BESZEL_NETWORK} <= _networks(app)
-    assert app["networks"]["catena-network"]["aliases"] == ["gatus"]
+    assert set(app["networks"]) == {"catena-network", "default"}
+    assert "aliases" not in (app["networks"]["catena-network"] or {})
+    assert _external(doc) == {"catena-network"}
+    assert "ports" not in app
+    assert set(app["labels"]) == {
+        "vps.route.host=${DOMAIN_HOST}", "vps.route.port=8080",
+        "vps.auth.mode=${AUTH_MODE:-admin-only}", "vps.auto-update=${UPDATE_LEVEL:-major}"}
     assert "NET_RAW" in app["cap_drop"]
+    block = _entry("gatus").block
+    assert not {"secrets", "provides"} & set(block)
+    assert block["env"]["AUTH_MODE"]["setting"]["default"] == "admin-only"
+    assert not {"ALERT_URL", "ALERT_TOKEN", "HUB_URL", "STATUS_HOST", "SUBDOMAIN"} & set(_entry("gatus").env)
 
 
-def test_no_client_network_reaches_the_gate_network_or_the_healthchecks_network():
+def test_no_client_network_reaches_the_gate_network_or_the_intake_network():
     for slug in APPS:
         for name, svc in _compose(slug)["services"].items():
             nets = _networks(svc)
             if GATE_NETWORK in nets:
                 assert (slug, name) == ("beszel", "app")
-            if HC_NETWORK in nets:
-                assert (slug, name) in {("healthchecks", "app"), ("gatus", "app"), ("beszel", "relay")}
-            if BESZEL_NETWORK in nets:
-                assert (slug, name) in {("beszel", "app"), ("gatus", "app")}
+            if ALERTS_NETWORK in nets:
+                assert (slug, name) == ("beszel", "app")
 
 
 def test_the_sign_in_header_is_read_with_its_allowlist_and_empty_reads_as_unset():
@@ -139,15 +182,12 @@ def test_the_sign_in_header_is_read_with_its_allowlist_and_empty_reads_as_unset(
     assert not {"USER_EMAIL", "USER_PASSWORD"} & set(env)
 
 
-def test_the_loopback_ip_and_the_alias_are_allowed_hosts():
-    """Every consumer on the server dials the loopback publish by IP; Django answers 400 for a Host it does not list."""
-    hosts = _default(_compose("healthchecks")["services"]["app"]["environment"]["ALLOWED_HOSTS"]).split(",")
-    assert "127.0.0.1" in hosts and "localhost" in hosts and "healthchecks" in hosts
-
-
-def test_a_server_with_none_of_the_values_the_server_writes_still_starts_healthchecks():
+def test_the_address_and_the_loopback_are_allowed_hosts():
+    """The gate passes the address on as the Host and the hooks ask the loopback; Django
+    answers 400 for a Host it does not list."""
     env = _compose("healthchecks")["services"]["app"]["environment"]
-    assert _default(env["SITE_ROOT"]) == "http://localhost:8000"
+    assert env["ALLOWED_HOSTS"].split(",") == ["${DOMAIN_HOST}", "localhost", "127.0.0.1"]
+    assert env["SITE_ROOT"] == "https://${DOMAIN_HOST}"
 
 
 def test_the_secret_key_is_minted_by_the_server_and_never_falls_back():
@@ -159,7 +199,7 @@ def test_the_secret_key_is_minted_by_the_server_and_never_falls_back():
     assert "---" not in text
 
 
-@pytest.mark.parametrize("slug", APPS)
+@pytest.mark.parametrize("slug", HUB)
 def test_ports_are_published_in_host_mode_with_the_long_syntax(slug):
     target, published = PORTS[slug]
     ports = _compose(slug)["services"]["app"]["ports"]
@@ -169,7 +209,7 @@ def test_ports_are_published_in_host_mode_with_the_long_syntax(slug):
 @pytest.mark.parametrize("slug", APPS)
 def test_the_data_is_declared_for_a_service_and_volume_the_file_has(slug):
     doc = _compose(slug)
-    assert doc["x-catena"]["data"] == {"app": {"volume": VOLUMES[slug], "upgrade": "in_place"}}
+    assert doc["x-catena"]["data"] == {"app": {"volume": VOLUMES[slug], "upgrade": "in_place", "sqlite": SQLITE[slug]}}
     assert VOLUMES[slug] in doc["volumes"]
     assert VOLUMES[slug] in " ".join(doc["services"]["app"]["volumes"])
     assert [k for k in doc if k.startswith("x-")] == ["x-catena"]
@@ -191,9 +231,9 @@ def test_no_swarm_ignored_or_refused_key(slug):
         assert key not in body, f"{slug}: {key}"
 
 
-@pytest.mark.parametrize("slug", APPS)
+@pytest.mark.parametrize("slug", HUB)
 def test_no_address_or_sign_in_label(slug):
-    """The core sign-in gate fronts these apps; no vps.route, vps.auth or vps.health label is read."""
+    """The core sign-in gate fronts the hub; no vps.route, vps.auth or vps.health label is read."""
     for svc in _compose(slug)["services"].values():
         for label in svc.get("labels") or []:
             assert re.match(r"vps\.(auto-update|expose\.none)=", label), f"{slug}: {label}"
@@ -226,8 +266,6 @@ def test_the_block_names_its_version_service(slug):
 # provide each and who may read it (the provider may always read its own). Every blueprint of
 # the catalog is held to this table.
 PRIVATE_CAPABILITIES = {
-    "healthchecks": {"provider": "healthchecks", "readers": {"gatus", "beszel"}},
-    "beszel": {"provider": "beszel", "readers": {"gatus"}},
     "beszelgate": {"provider": "beszel", "readers": set()},
 }
 
@@ -257,12 +295,18 @@ def test_the_private_network_capability_table_matches_the_apps_that_exist():
 
 
 def test_the_capabilities_the_apps_provide_name_a_key_of_their_env():
-    assert _entry("healthchecks").block["provides"] == {"healthchecks": {"url": "HC_URL", "ping_key": "PING_KEY"}}
-    assert _entry("beszel").block["provides"] == {"beszel": {"url": "HUB_URL"}, "beszelgate": {"url": "HUB_URL"}}
+    assert _entry("beszel").block["provides"] == {"beszelgate": {"url": "HUB_URL"}}
     gatus = _entry("gatus").managed_env
-    assert gatus["HC_URL"] == "{{ provided.healthchecks.url }}"
-    assert gatus["HC_PING_KEY"] == "{{ provided.healthchecks.ping_key }}"
-    assert gatus["HUB_URL"] == "{{ provided.beszel.url }}"
+    assert not {"HUB_URL", "HC_URL", "HC_PING_KEY"} & set(gatus)
+    assert not {"HC_URL", "HC_PING_KEY"} & set(_entry("beszel").env)
+
+
+def test_the_hub_posts_to_the_intake_with_the_token_of_its_own_source():
+    assert WIRING["alert_intake_sources"] == {"resources": "beszel"}
+    for source, slug in WIRING["alert_intake_sources"].items():
+        env = _entry(slug).managed_env
+        assert env["ALERT_URL"] == "http://catena-alert-intake:8080/v1/items"
+        assert env["ALERT_TOKEN"] == "{{ alert_intake_token_" + source + " }}"
 
 
 # --- the wiring contract (contracts default-apps/wiring.json) ---
@@ -287,12 +331,12 @@ def _ports(service: dict) -> list[dict]:
     return [{"published": p["published"], "target": p["target"]} for p in service.get("ports") or []]
 
 
-@pytest.mark.parametrize("slug", APPS)
+@pytest.mark.parametrize("slug", HUB)
 def test_the_contract_names_the_stack_of_the_app(slug):
     assert _wired(slug)["stack"] == _entry(slug).catena["app_name"]
 
 
-@pytest.mark.parametrize("slug", APPS)
+@pytest.mark.parametrize("slug", HUB)
 def test_the_contract_lists_the_services_networks_aliases_and_ports_of_the_compose(slug):
     doc = _compose(slug)
     wired = _wired(slug)["services"]
@@ -306,16 +350,15 @@ def test_the_contract_lists_the_services_networks_aliases_and_ports_of_the_compo
         assert socket == bool(want.get("docker_socket")), f"{slug}.{name} docker socket"
 
 
-@pytest.mark.parametrize("slug", APPS)
+@pytest.mark.parametrize("slug", HUB)
 def test_the_contract_lists_the_volumes_and_names_them_after_the_stack(slug):
     wired = _wired(slug)
     assert set(wired["volumes"]) == set(_compose(slug)["volumes"])
     assert {key: f"{wired['stack']}_{key}" for key in wired["volumes"]} == wired["volumes"]
-    assert {s["volume"] for s in wired["sqlite"]} <= set(wired["volumes"])
     assert wired.get("config_volume", next(iter(wired["volumes"]))) in wired["volumes"]
 
 
-@pytest.mark.parametrize("slug", APPS)
+@pytest.mark.parametrize("slug", HUB)
 def test_the_contract_lists_the_secrets_and_what_the_block_provides_and_reads(slug):
     entry, wired = _entry(slug), _wired(slug)
     assert sorted(entry.block.get("secrets") or []) == sorted(wired["secrets"])
@@ -332,7 +375,7 @@ def test_the_reserved_capabilities_of_the_contract_are_the_table_this_file_holds
                     for cap, rule in WIRING["reserved_capabilities"].items()}
 
 
-@pytest.mark.parametrize("slug", APPS)
+@pytest.mark.parametrize("slug", HUB)
 def test_core_writes_no_key_the_block_declares_and_the_block_declares_every_key_core_relies_on(slug):
     entry, wired = _entry(slug), _wired(slug)
     assert not set(wired["env_core_writes"]) & set(entry.env)

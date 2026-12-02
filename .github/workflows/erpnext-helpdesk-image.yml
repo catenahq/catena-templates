@@ -48,10 +48,11 @@ jobs:
       - uses: actions/checkout@9c091bb21b7c1c1d1991bb908d89e4e9dddfe3e0 # v7
         with:
           persist-credentials: false
+      - uses: astral-sh/setup-uv@68559e99cc807c1eb7e9238fd43a15bba460eec2 # v10.3.3
       - name: Resolve
         env:
           NEWEST: ${{ github.event_name != 'push' && '--newest' || '' }}
-        run: python3 build.py resolve $NEWEST
+        run: uv run build.py resolve $NEWEST
       - name: Plan
         id: plan
         env:
@@ -59,7 +60,7 @@ jobs:
           GHCR_USER: ${{ github.actor }}
           GHCR_TOKEN: ${{ github.token }}
         run: |
-          python3 build.py plan $FORCE
+          uv run build.py plan $FORCE
           jq -r '"build=\(.build)", "pin=\(.pin)", "tag=\(.tag)"' inputs.json >> "$GITHUB_OUTPUT"
       # The repack's COPY --exclude needs BuildKit v0.25.0 or newer. An older one
       # follows every link under the pattern and fails on a link to nothing, such
@@ -71,7 +72,7 @@ jobs:
           driver-opts: image=moby/buildkit:v0.34.2@sha256:c5f8862f52499773af85bc07695b2379ef08e8002352b0df2c4864c91d78dabe
       - name: Build
         if: steps.plan.outputs.build == 'true'
-        run: python3 build.py build
+        run: uv run build.py build
       - name: Log in to GHCR
         if: steps.plan.outputs.build == 'true'
         env:
@@ -80,19 +81,14 @@ jobs:
         run: printf '%s' "$TOKEN" | docker login ghcr.io -u "$ACTOR" --password-stdin
       - name: Test
         if: steps.plan.outputs.build == 'true'
-        run: python3 build.py test
+        run: uv run build.py test
       - name: Publish
         id: publish
         if: steps.plan.outputs.build == 'true' && (github.event_name != 'workflow_dispatch' || inputs.publish)
         env:
           GHCR_USER: ${{ github.actor }}
           GHCR_TOKEN: ${{ github.token }}
-        run: python3 build.py publish
-      - uses: astral-sh/setup-uv@68559e99cc807c1eb7e9238fd43a15bba460eec2 # v10.3.3
-        if: >-
-          (github.event_name != 'workflow_dispatch' || inputs.publish) &&
-          steps.plan.outputs.pin == 'true' &&
-          (steps.plan.outputs.build != 'true' || steps.publish.outcome == 'success')
+        run: uv run build.py publish
       - name: Pin
         id: pin
         if: >-
@@ -101,7 +97,7 @@ jobs:
           (steps.plan.outputs.build != 'true' || steps.publish.outcome == 'success')
         working-directory: ${{ github.workspace }}
         run: |
-          python3 images/erpnext-helpdesk/build.py pin
+          uv run images/erpnext-helpdesk/build.py pin
           if git diff --quiet -- images/erpnext-helpdesk/apps.json blueprints/erpnext-helpdesk; then
             echo "changed=false" >> "$GITHUB_OUTPUT"
           else
@@ -110,7 +106,7 @@ jobs:
       - name: Mint a GitHub App token for the pin pull request
         id: app-token
         if: steps.pin.outputs.changed == 'true'
-        uses: actions/create-github-app-token@64ab729a6294000f5aa4a4bc0b73d1f32bc45510 # v3.3.0
+        uses: actions/create-github-app-token@f418cff399f7aef4c2f0ad47e25ca7a6abbdd6fc # v3.4.0
         with:
           client-id: ${{ secrets.RENOVATE_APP_CLIENT_ID }}
           private-key: ${{ secrets.RENOVATE_APP_PRIVATE_KEY }}

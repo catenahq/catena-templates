@@ -2,8 +2,8 @@
 
 Single source of truth for the Catena template catalog: one directory
 per application holding the files its compose is packed from and its card file
-`app.json` (metadata and prose), and the build pipeline that renders them into
-the machine catalog (`catalog.json`) and a static preview (`index.html`). A host
+`app.json` (metadata and prose), and the build pipeline that packs each compose and
+prints the machine catalog (`uv run build/catalog.py`) and a static preview. A host
 fetches `blueprints/<id>/` at a tag `<app>/<ver>-<rev>` and deploys its `docker-compose.yml` with `docker stack
 deploy` (see "Who reads this repository"); a deployed app keeps the compose, and
 the `x-catena` block in it, that it was deployed with.
@@ -40,7 +40,8 @@ snippets/                # hand-edited; optional; scripts apps share:
 
 lib/                     # the build library
   model.py               # load + validate the hand-edited inputs
-  render.py              # inputs -> every generated artifact
+  render.py              # inputs -> the generated blueprint files; the catalog document
+                         # and the preview page
   logo.py                # a project's logo -> a square PNG (build/logo.py)
   swarm_lint.py          # the swarm-stack-file compatibility gate
   quiesce_lint.py        # security lint over what a host acts on
@@ -59,7 +60,7 @@ lib/                     # the build library
                          # format
 
 build/                   # thin entrypoints
-  render.py  validate.py  lint_quiesce.py  lint_postgres_pins.py
+  render.py  catalog.py  preview.py  validate.py  lint_quiesce.py  lint_postgres_pins.py
   lint_swarm.py  import_registry.py  app_check.py  versions.py  adopt.py  pack.py
 
 catalog-meta.json        # hand-edited; the template order + sizing header
@@ -68,8 +69,9 @@ catalog-aliases.json     # optional; the importer's aliases
 app.schema.json          # schema for a blueprints/<id>/app.json
 block.schema.json        # schema for the x-catena block of a compose
 
-catalog.json             # generated; the machine view the ops tooling and the bench read
-index.html               # generated; static catalog preview
+preview/                 # git-ignored; `make preview` writes the catalog document
+                         # (build/catalog.py) and a static preview page (build/preview.py)
+                         # here for `make serve` and `make image`
 
 pyproject.toml           # the tools' packages; uv.lock is their locked environment
 uv.lock                  # every `uv run` of the tools and their tests uses it
@@ -80,7 +82,7 @@ Dockerfile               # nginx image serving the generated catalog
 
 The tools (`build/`, `lib/`) also run on another repository's tree of the same
 layout: the environment variable `TEMPLATES_ROOT` names the tree holding its
-`blueprints/` and generated files (default: this checkout), while the
+`blueprints/` and its files (default: this checkout), while the
 schemas are always read from this checkout. The render writes into that tree and
 `build/versions.py` reads its git tags.
 
@@ -88,9 +90,11 @@ An app is hand-edited in its own folder: `blueprints/<id>/app.json` (the web add
 is derived from the compose labels and `requires_catena` is a key of `x-catena.yml`),
 `services.yml`, `x-catena.yml`, the script files under `hooks/`, an optional `test.yml`
 and an optional `logo.png`. The compose carries no `vps.homepage.*` label. No README is
-kept per app: the catalog's `index.html` and the panel show the card from `app.json`.
-Everything else listed as generated is a committed build artifact; CI re-renders on
-every push and pull request and fails if the committed copies drift.
+kept per app: the catalog preview page and the panel show the card from `app.json`.
+The packed `docker-compose.yml` and the placeholder `logo.svg` are committed build
+artifacts; CI re-renders on every push and pull request and fails if the committed
+copies drift. The catalog document is printed on demand by `uv run build/catalog.py`
+and committed nowhere.
 
 ## An app held as neat files
 
@@ -187,11 +191,13 @@ exits 0 when the app answered, and refuses an app with no web address.
   (catena-admin `payload/engines/apprepo`) and adds the compose it holds, byte
   for byte. The folder name `blueprints` and the tag are the whole contract with
   a host.
-- **Discovery** reads the generated files: `catalog.json` is one fetch with
-  every template with its prose, sizing and bench data (the
-  compose block's quiesce and lifecycle
-  included, lifted from each compose); the ops tooling and the bench read it.
-  `index.html` is its static preview, served by the image the `Dockerfile` builds.
+- **Discovery** reads the catalog document: every template with its prose,
+  sizing and bench data (the compose block's quiesce and lifecycle included,
+  lifted from each compose); the ops tooling and the bench read it.
+  They run `uv run build/catalog.py` in a checkout, which prints it to stdout
+  and writes nothing. `uv run build/preview.py` prints the static preview page,
+  and `make preview` writes both into `preview/`, which the image the
+  `Dockerfile` builds serves.
 - **The app checker** (`catena-applint --catalog`, catena-admin
   `payload/cmd/catena-applint`) reads the `blueprints/` folders in catena-admin's
   CI.
@@ -266,12 +272,21 @@ block.
    optionally `user` and `post`. Each command is an argv array the
    nightly maintenance runs inside that service with `docker exec`, no
    shell. `post` also runs after a failed or resumed backup and after a
-   restore, so it must succeed when `pre` never ran. Real examples:
-   Nextcloud (`occ maintenance:mode` on/off), Rocket.Chat (MongoDB
-   fsyncLock/unlock), and Actual Budget and the webmail (`pkill -STOP` /
-   `-CONT` on the server process). `make lint` holds each command to an
-   allowlist of the application's own admin clients, plus `pkill` for an
-   application with no admin client that can hold its writes.
+   restore, so it must succeed when `pre` never ran. Nextcloud
+   (`occ maintenance:mode` on/off) is the example. `make lint` holds each
+   command to an allowlist of the application's own admin clients.
+   An application with no admin client that can hold its writes declares the
+   stop form instead, `quiesce: {stop: true}`, with no `service`, `pre` or
+   `post`: the host scales every service of the app but its database servers
+   to zero for the backup and back after it (the mail server, Rocket.Chat,
+   Actual Budget).
+   `always: true` in either form holds the backup mode at every backup from the
+   first round, instead of from the fourth round when the app keeps changing:
+   declare it for an app whose writes the backup's change detector cannot see.
+   An application that keeps a SQLite database in a named volume lists each
+   file under `data.<service>.sqlite`, an absolute path directly on that volume
+   (`sqlite: [/data/app.db]`); the backup copies each whole while the service
+   runs.
 6. If the application keeps a schema its new code expects migrated, add
    `lifecycle` to the block. `migrate` runs after every update the host
    applies to the image of the service `lifecycle` names, and after a forward
@@ -290,13 +305,27 @@ block.
    declares one, and puts the copies back when it rolls back, losing what was
    written since, as a database dump's replay does. An application that
    upgrades such a volume as it starts declares `service`,
-   `versioned_volumes` and `timeout_seconds` alone. Real examples: the
+   `versioned_volumes` and `timeout_seconds` alone. An application with
+   neither `migrate` nor `versioned_volumes` may declare `service`, `ready` and
+   `timeout_seconds` alone: the update waits for it before each phase. Real examples: the
    `x-catena.yml` of `blueprints/outline`, `blueprints/nextcloud`,
    `blueprints/erpnext` and `blueprints/actualbudget`.
+   Every other named volume of the app is a key of `unversioned_volumes`, whose
+   value is its class; an update copies none of them:
+   - `files`: what the app's database names (uploads, attachments, media).
+   - `state`: kept files nothing names and no new version rewrites (keys, a mail
+     spool, a queue's pending jobs, configuration a person edits).
+   - `cache`: what the app rebuilds or can lose (caches, logs, temporary files);
+     the backup does not watch a cache volume for changes.
+
+   So every named volume is in one class: `data.<service>.volume`,
+   `lifecycle.versioned_volumes` or `unversioned_volumes`. catena-admin refuses a
+   volume that is not the app's own, a class other than these, a volume in two
+   classes and one a database server mounts; the app checker reports it (`K17`).
 7. If the entry works only on a Catena release newer than some servers
    run, `requires_catena` (a key of `x-catena.yml`) names the oldest one it
-   works on (`0.11.0`). The render carries it to `catalog.json` and the row of
-   `index.html`. A block field a published release does not read
+   works on (`0.11.0`). The catalog document carries it, and so does the row of
+   the preview page. A block field a published release does not read
    needs `requires_catena` at the release that reads it; app-ci refuses the entry
    until that release is published.
 8. Declare the verify hook, `x-catena.hooks.verify`, which asks the running
@@ -370,13 +399,12 @@ block.
    `CATENA_TEST_PASSWORD`, in every step list, `sign_in` entries' and the `writer`'s included; `tests/app-tests-debt.txt` lists the apps whose test
    is still to be rewritten. Real example: `blueprints/erpnext`.
 10. `make` -- renders, lints, and runs the tests. Commit the packed
-    `blueprints/<id>/docker-compose.yml`, `catalog.json` and `index.html` with the
-    source change.
+    `blueprints/<id>/docker-compose.yml` with the source change.
 11. Open a PR from a branch that changes this one app and nothing else, or, as
     a repository admin, push the one commit to `main`. CI runs
-    `build-and-verify.yml`, `app-ci.yml` (see "Checks on every pull
-    request"), `check:unicode` and `check:prose`; the app tests then run the legs
-    below.
+    the checks of `.github/checks.yml` through `ci.yml` (the render drift, the
+    schemas, the tests, the scan and the gates), and `app-ci.yml` (see "Checks
+    on every pull request"); the app tests then run the legs below.
 
 A change of an app is one pull request or one commit of `main`, touching that
 app alone: the `scope` check fails a pull request or a commit that touches two,
@@ -475,7 +503,8 @@ runs later and elsewhere. One job covers the catalog:
   `blueprints/`, run from the public catena-admin image. The unit tests, the other
   lints and the render drift check (the render packs each app held as neat files,
   and the committed `docker-compose.yml` must equal that render) run in
-  `build-and-verify.yml` only.
+  the checks of `.github/checks.yml` only (`bash ci/run render`, `schema` and
+  `python`).
 
 Then one job per app the change touches (`blueprints/<id>/**`), each running:
 
@@ -529,22 +558,10 @@ started (`build/pack.py plain-check`, see "Run an app on bare Docker"), on the
 runs of the heavy steps and on a change of verification; the job fails when the
 export does not answer.
 
-The first job of `app-ci.yml`, `same tree (app-ci)`, runs for a pull request and
-for another repository's call. It looks for an earlier run of the workflow on the
-same tree against the same base (contracts' `same-tree` action, in the README of
-contracts, "Runs once per tree"). A found success skips `repo`, `scope`, `plan`
-and so the app jobs; a found failure fails the job, which blocks the merge where
-the job is required; no result runs everything. `build-and-verify.yml` starts the
-same way with `same tree (build-and-verify)`. A call with `sha`, as `app-main.yml`
-makes, skips the job.
-
 A push to `main` (a repository admin's direct push or a merge) runs
 `.github/workflows/app-main.yml`, which calls `app-ci.yml` once per commit of
 the push with `sha` (the commit) and `base` (its parent), so each commit is
-judged on what it introduces, as a pull request is. A commit whose tree and
-parent tree an `app-ci` run of a pull request already judged (a single-commit
-pull request merged while up to date, as the bot pull requests are) runs
-nothing: it gets that run's result, and its `app-ci` status points at that run. It posts the commit status
+judged on what it introduces, as a pull request is. It posts the commit status
 `app-ci` on each commit (success, or failure naming the jobs that failed) and
 calls `app-dispatch.yml` with the commits that passed: a push sends only
 those to the app tests (the nightly run takes the head of `main`). A merge commit
@@ -564,7 +581,7 @@ the image scan still judges the change against its base. A pass posts the
 A named app that `main` lacks, or whose last change touches more than one app,
 is refused.
 
-`app-ci.yml`, `build-and-verify.yml`, `app-dispatch.yml` and `app-tag.yml` are
+`app-ci.yml`, `app-dispatch.yml` and `app-tag.yml` are
 also reusable workflows (`workflow_call`) for another repository with this
 layout; `app-main.yml` serves this repository alone. Their inputs are `catalog`
 (default true), `tools-ref` (default `main`) and `own-images` (default empty);
@@ -572,15 +589,13 @@ layout; `app-main.yml` serves this repository alone. Their inputs are `catalog`
 (the commits of a push to send, default every commit of the push), all
 defaulting to empty. A caller of `app-ci.yml` grants `contents: read`,
 `statuses: read` and `actions: read`: the `app` job reads the `app-ci` status of
-the app's last runtime change, the `same tree` job reads earlier runs, and GitHub
-refuses a called workflow that asks for more than its caller grants. A caller of
-`build-and-verify.yml` grants `actions: read` for the same reason. A repository that posts no `app-ci` status runs the heavy steps
+the app's last runtime change, and GitHub
+refuses a called workflow that asks for more than its caller grants. A repository that posts no `app-ci` status runs the heavy steps
 every time. `app-dispatch.yml` and `app-tag.yml` take the
 secrets `RENOVATE_APP_CLIENT_ID` and `RENOVATE_APP_PRIVATE_KEY`. With `catalog`
 false a called workflow checks out catena-templates at `tools-ref` into
 `.tools` and sets `TEMPLATES_ROOT` to the caller's tree. It runs the swarm lint
-and `catena-applint --nodes 2 blueprints` (no `--catalog`) instead of `make`,
-the caller's `tests/`, render drift over `blueprints` alone, and no jscpd;
+and `catena-applint --nodes 2 blueprints` (no `--catalog`);
 `own-images` reaches the provenance step as `PROVENANCE_OWN_IMAGES`. With
 `catalog` true every step runs as written above, under the names `app-checks`
 and `scope`.
@@ -806,16 +821,15 @@ uv run build/import_registry.py --wave 5 --also arcane=<registry.json address> <
   further registry in the same run.
 - **Waves.** `--wave N` imports up to N new apps, each on its own branch
   `import/<id>` with its own pull request (one app per pull request, so the
-  `scope` check holds), rendering the catalog files into the commit; apps
+  `scope` check holds), rendering the app's own generated files into the commit; apps
   the checker or the licence rule refuses are skipped with the reason, and the
   rest wait for a later wave. Run it in a clean checkout of the base branch
   with `git` and an authenticated `gh`. The aliases a wave records go in
   one pull request of their own, `import/aliases`. A wave imports nothing
   while an update or vulnerability fix pull request is open (branches
-  `renovate/`, `engine-bump/`, `scanctl/`), and otherwise at most N, the
-  day's remainder of `--daily-limit` (5) and the room under `--open-limit`
-  (10 open import pull requests). `--dry-run` with `--wave` reads the pull
-  request counts, prints the plan and writes nothing.
+  `renovate/`, `engine-bump/`, `scanctl/`) or an import pull request is
+  open, and otherwise imports N. No schedule opens a wave. `--dry-run` with
+  `--wave` reads the open pull requests, prints the plan and writes nothing.
 - **Settings.** Every variable the registry or the compose names is an
   env default; one named like a password, secret or key gets a minted
   value. A `template.toml` helper (`${password:32}` and the others) gets
@@ -833,8 +847,8 @@ uv run build/import_registry.py --wave 5 --also arcane=<registry.json address> <
 
 An imported entry renders with stubs (no bench pack, no measured peak,
 placeholder prose) and the published catalog marks it untested:
-`status` and `origin` in `catalog.json`, "Imported, untested" in
-`index.html`. Finishing
+`status` and `origin` in the catalog document, "Imported, untested" in
+the preview page. Finishing
 it means filling the stubs, settling `pending`, and deleting both
 `pending` and `status`; `origin` stays.
 

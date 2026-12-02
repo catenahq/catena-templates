@@ -1,6 +1,9 @@
 services:
   collabora:
-    image: collabora/code:26.04.6.1.1
+    image: collabora/code:26.04.6.2.1
+    # coolwsd drains its document kits on SIGTERM and can outlast the stack
+    # removal wait of a stop; a short grace period has swarm kill it first.
+    stop_grace_period: 5s
     deploy:
       restart_policy:
         condition: any

@@ -3,15 +3,12 @@ each one becomes.
 
 Updates and vulnerability fixes come first. While a pull request from the
 update bots is open (branches renovate/, engine-bump/ and scanctl/), a wave
-imports nothing. Otherwise a wave is at most the number asked for, the
-number of import pull requests the day still allows, and the number the
-open cap still allows. The defaults are conservative; the flags
---daily-limit and --open-limit size them.
+imports nothing, and neither does it while an import pull request is open:
+one import is in flight at a time. Otherwise a wave is the number asked for.
 
 An imported app is one branch, import/<id>, one commit and one pull request,
 so the scope check holds: a pull request changes one app. The branch starts
-at the base branch of a clean checkout. The apps' generated files (the
-catalog artifacts) are rendered into the commit.
+at the base branch of a clean checkout.
 
 git and gh run through `run`, a function from an argument list to the
 command's output, which the tests replace.
@@ -21,14 +18,10 @@ from __future__ import annotations
 import json
 import subprocess
 from dataclasses import dataclass
-from datetime import date
 from typing import Any, Callable
 
-DAILY_LIMIT = 5
-OPEN_LIMIT = 10
 IMPORT_PREFIX = "import/"
 PRIORITY_PREFIXES = ("renovate/", "engine-bump/", "scanctl/")
-GENERATED = ("catalog.json", "index.html")
 
 Run = Callable[[list[str]], str]
 
@@ -53,11 +46,8 @@ class GitHub:
     def __init__(self, run: Run):
         self.run = run
 
-    def pull_requests(self, state: str, search: str = "") -> list[dict[str, Any]]:
-        argv = ["gh", "pr", "list", "--state", state, "--limit", "200",
-                "--json", "headRefName,createdAt"]
-        if search:
-            argv += ["--search", search]
+    def pull_requests(self, state: str) -> list[dict[str, Any]]:
+        argv = ["gh", "pr", "list", "--state", state, "--limit", "200", "--json", "headRefName"]
         try:
             docs = json.loads(self.run(argv) or "[]")
         except ValueError as exc:
@@ -75,23 +65,17 @@ def _heads(prs: list[dict[str, Any]], *prefixes: str) -> list[str]:
     return [h for h in (str(p.get("headRefName") or "") for p in prs) if h.startswith(prefixes)]
 
 
-def allowance(asked: int, daily_limit: int, open_limit: int, open_prs: list[dict[str, Any]],
-              recent_prs: list[dict[str, Any]], today: date) -> Allowance:
+def allowance(asked: int, open_prs: list[dict[str, Any]]) -> Allowance:
     """How many apps a wave may import now."""
     waiting = _heads(open_prs, *PRIORITY_PREFIXES)
     if waiting:
         return Allowance(0, f"{len(waiting)} update or fix pull requests are open "
                             f"({', '.join(waiting[:3])}{', ...' if len(waiting) > 3 else ''}): "
                             f"imports wait for them")
-    opened = len(_heads(open_prs, IMPORT_PREFIX))
-    day = [p for p in recent_prs if str(p.get("createdAt") or "").startswith(today.isoformat())]
-    today_count = len(_heads(day, IMPORT_PREFIX))
-    room = {"asked": asked, "the daily limit": daily_limit - today_count,
-            "the open limit": open_limit - opened}
-    binding = min(room, key=lambda k: room[k])
-    size = max(0, room[binding])
-    return Allowance(size, f"{opened} import pull requests open of {open_limit}, "
-                           f"{today_count} opened today of {daily_limit}; bound by {binding}")
+    opened = _heads(open_prs, IMPORT_PREFIX)
+    if opened:
+        return Allowance(0, f"{len(opened)} import pull requests are open: one import is in flight at a time")
+    return Allowance(asked, "no update, fix or import pull request is open")
 
 
 class Publisher:
@@ -118,7 +102,7 @@ class Publisher:
             write()
             if render and self.render() != 0:
                 raise WaveError(f"the render failed for {name}")
-            self.run(["git", "add", "--", *paths, *(GENERATED if render else ())])
+            self.run(["git", "add", "--", *paths])
             self.run(["git", "commit", "--message", title, "--message", body])
             self.run(["git", "push", "--set-upstream", self.remote, branch])
             return self.run(["gh", "pr", "create", "--base", self.base, "--head", branch,

@@ -121,6 +121,23 @@ wire_signaling() {
   occ config:app:set catena signaling_wired --value "$(signaling_record)"
 }
 
+# Client Push: setup checks the push service through the address it is given,
+# and the service starts once the app is on disk, so it is tried for up to a
+# minute. The check goes through Apache in this container, which proxies /push/
+# to the push service; the public address is then stored as the endpoint
+# clients use.
+wire_push() {
+  url="https://$NEXTCLOUD_HOSTNAME/push"
+  [ "$(occ config:app:get notify_push base_endpoint 2>/dev/null || true)" != "$url" ] || return 0
+  n=0
+  until occ notify_push:setup http://localhost/push >/dev/null 2>&1; do
+    n=$((n + 1))
+    [ "$n" -lt 12 ] || { occ notify_push:setup http://localhost/push >&2; return 1; }
+    sleep 5
+  done
+  occ config:app:set notify_push base_endpoint --value "$url"
+}
+
 # The app each office editor runs under in Nextcloud, and the app-config
 # keys its removal can leave behind.
 office_app() { if [ "$1" = collabora ]; then echo richdocuments; else echo onlyoffice; fi; }
@@ -275,22 +292,27 @@ fi
 if ensure_app spreed; then
   if [ -n "${TURN_HOSTNAME:-}" ] && [ -n "${TURN_SECRET:-}" ]; then
     step "the Talk relay entries" wire_turn
-    if [ -n "${SIGNALING_HOSTNAME:-}" ] && [ -n "${SIGNALING_SECRET:-}" ]; then
-      waited=0
-      until up=1; signaling_alive || { up=0; [ "$waited" -ge 60 ]; }; do
-        sleep 5
-        waited=$((waited + 5))
-      done
-      if [ "$up" = 1 ]; then
-        step "the Talk signaling entry" wire_signaling
-      else
-        echo "catena: the signaling server does not answer; the next deploy wires it" >&2
-      fi
-    fi
   else
     step "the Talk relay entries removal" unwire_turn
+  fi
+  if [ -n "${SIGNALING_HOSTNAME:-}" ] && [ -n "${SIGNALING_SECRET:-}" ]; then
+    waited=0
+    until up=1; signaling_alive || { up=0; [ "$waited" -ge 60 ]; }; do
+      sleep 5
+      waited=$((waited + 5))
+    done
+    if [ "$up" = 1 ]; then
+      step "the Talk signaling entry" wire_signaling
+    else
+      echo "catena: the signaling server does not answer; the next deploy wires it" >&2
+    fi
+  else
     step "the Talk signaling entry removal" unwire_signaling
   fi
+fi
+
+if [ -n "${NEXTCLOUD_HOSTNAME:-}" ] && ensure_app notify_push; then
+  step "the Client Push setup" wire_push
 fi
 
 if [ -n "${OFFICE_EDITOR:-}" ] && [ -n "${OFFICE_URL:-}" ]; then

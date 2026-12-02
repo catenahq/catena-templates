@@ -1,11 +1,15 @@
 x-catena:
   schema: 2
-  requires_catena: 0.12.2
+  requires_catena: 0.14.0
   env:
     DOMAIN_HOST:
       setting: {default: "support.{{ cloudflare_zone }}"}
     CHATWOOT_HOSTNAME:
       setting: {default: "support.{{ cloudflare_zone }}"}
+    CHATWOOT_ADMIN_EMAIL:
+      setting: {default: "admin@{{ cloudflare_zone }}"}
+    CHATWOOT_ADMIN_PASSWORD:
+      generated: {length: 24, alphabet: alnum}
     SECRET_KEY_BASE:
       generated: {length: 128, alphabet: hex}
     DB_PASSWORD:
@@ -14,6 +18,7 @@ x-catena:
       setting: {default: "public", label: {en: "Access: public, private or admin-only", fr: "Accès : public, private ou admin-only"}}
     UPDATE_LEVEL:
       setting: {default: "major", label: {en: "Automatic updates: major, minor, patch or off", fr: "Mises à jour automatiques : major, minor, patch ou off"}}
+  quiesce: {stop: true}
   images:
     db:
       rule: {kind: pattern, tag_pattern: '(\d+)\.(\d+)\.(\d+)-pg18-trixie'}
@@ -50,10 +55,12 @@ x-catena:
             abort "Chatwoot reports Redis #{body["queue_services"]} and Postgres #{body["data_services"]}" unless body["queue_services"] == "ok" && body["data_services"] == "ok"
             puts "Chatwoot #{body["version"]} answers, Redis and Postgres ok"
           '
+  # storage-data holds the uploaded attachments, which no new image rewrites.
+  unversioned_volumes: {storage-data: files}
 
 services:
   rails:
-    image: chatwoot/chatwoot:v4.20.0-ce
+    image: chatwoot/chatwoot:v4.20.2-ce
     deploy:
       restart_policy:
         condition: any
@@ -62,12 +69,26 @@ services:
           - node.labels.catena.role==data
     entrypoint: docker/entrypoints/rails.sh
     # db:chatwoot_prepare loads the schema into an empty database, else runs the pending migrations.
+    # The runner then creates the super admin from the generated credentials when the installation has
+    # no user, and clears the onboarding flag the schema load sets, so the address never offers the
+    # onboarding page. The password has no special character, so the user is saved without validation.
     command:
       - sh
       - -c
       - |
         set -e
         bundle exec rails db:chatwoot_prepare
+        bundle exec rails runner '
+          unless User.exists?
+            account = Account.create!(name: ENV["INSTALLATION_NAME"])
+            user = User.new(name: "Administrator", email: ENV["CHATWOOT_ADMIN_EMAIL"],
+                            password: ENV["CHATWOOT_ADMIN_PASSWORD"], type: "SuperAdmin")
+            user.skip_confirmation!
+            user.save!(validate: false)
+            AccountUser.create!(account_id: account.id, user_id: user.id, role: :administrator)
+          end
+          Redis::Alfred.delete(Redis::Alfred::CHATWOOT_INSTALLATION_ONBOARDING)
+        '
         exec bundle exec rails s -p 3000 -b 0.0.0.0
     environment:
       RAILS_ENV: production
@@ -77,6 +98,8 @@ services:
       DEFAULT_LOCALE: en
       FORCE_SSL: "true"
       INSTALLATION_NAME: "Chatwoot"
+      CHATWOOT_ADMIN_EMAIL: ${CHATWOOT_ADMIN_EMAIL}
+      CHATWOOT_ADMIN_PASSWORD: ${CHATWOOT_ADMIN_PASSWORD}
       POSTGRES_HOST: db
       POSTGRES_DATABASE: chatwoot
       POSTGRES_USERNAME: chatwoot
@@ -98,7 +121,7 @@ services:
       default: {}
 
   sidekiq:
-    image: chatwoot/chatwoot:v4.20.0-ce
+    image: chatwoot/chatwoot:v4.20.2-ce
     deploy:
       restart_policy:
         condition: any

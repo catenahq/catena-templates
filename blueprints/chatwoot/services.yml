@@ -1,6 +1,6 @@
 services:
   rails:
-    image: chatwoot/chatwoot:v4.20.0-ce
+    image: chatwoot/chatwoot:v4.20.2-ce
     deploy:
       restart_policy:
         condition: any
@@ -9,12 +9,26 @@ services:
           - node.labels.catena.role==data
     entrypoint: docker/entrypoints/rails.sh
     # db:chatwoot_prepare loads the schema into an empty database, else runs the pending migrations.
+    # The runner then creates the super admin from the generated credentials when the installation has
+    # no user, and clears the onboarding flag the schema load sets, so the address never offers the
+    # onboarding page. The password has no special character, so the user is saved without validation.
     command:
       - sh
       - -c
       - |
         set -e
         bundle exec rails db:chatwoot_prepare
+        bundle exec rails runner '
+          unless User.exists?
+            account = Account.create!(name: ENV["INSTALLATION_NAME"])
+            user = User.new(name: "Administrator", email: ENV["CHATWOOT_ADMIN_EMAIL"],
+                            password: ENV["CHATWOOT_ADMIN_PASSWORD"], type: "SuperAdmin")
+            user.skip_confirmation!
+            user.save!(validate: false)
+            AccountUser.create!(account_id: account.id, user_id: user.id, role: :administrator)
+          end
+          Redis::Alfred.delete(Redis::Alfred::CHATWOOT_INSTALLATION_ONBOARDING)
+        '
         exec bundle exec rails s -p 3000 -b 0.0.0.0
     environment:
       RAILS_ENV: production
@@ -24,6 +38,8 @@ services:
       DEFAULT_LOCALE: en
       FORCE_SSL: "true"
       INSTALLATION_NAME: "Chatwoot"
+      CHATWOOT_ADMIN_EMAIL: ${CHATWOOT_ADMIN_EMAIL}
+      CHATWOOT_ADMIN_PASSWORD: ${CHATWOOT_ADMIN_PASSWORD}
       POSTGRES_HOST: db
       POSTGRES_DATABASE: chatwoot
       POSTGRES_USERNAME: chatwoot
@@ -45,7 +61,7 @@ services:
       default: {}
 
   sidekiq:
-    image: chatwoot/chatwoot:v4.20.0-ce
+    image: chatwoot/chatwoot:v4.20.2-ce
     deploy:
       restart_policy:
         condition: any

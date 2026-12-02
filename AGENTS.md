@@ -13,7 +13,8 @@ the repository, and the checks.
   No README is kept per app: a template's description and setup steps are in its
   `app.json`.
 - Everything else is generated: the packed `docker-compose.yml` of each app and
-  its placeholder `logo.svg`, plus `catalog.json` and `index.html`.
+  its placeholder `logo.svg`. The catalog document is printed by `build/catalog.py`
+  and committed nowhere.
   Never hand-edit a generated file -- the change is overwritten on the
   next render, and CI rejects the change.
 - A hand-placed `logo.png` is the project's own logo, unmodified, made by
@@ -69,11 +70,13 @@ the repository, and the checks.
   in `app.json`, which the catalog and the panel show. Comments inside
   `services.yml` and `x-catena.yml` explain a construct that does not
   read as written, beside that construct.
-- The workflows `app-ci.yml`, `build-and-verify.yml`, `app-dispatch.yml` and
+- The workflows `app-ci.yml`, `app-dispatch.yml` and
   `app-tag.yml` also serve other repositories through `workflow_call`; their
   steps run unchanged for this repository (`catalog` true), and a change to
   them keeps both paths working; `app-main.yml` serves this repository alone.
-  A caller of `app-ci.yml` or `build-and-verify.yml` grants `actions: read`.
+  A caller of `app-ci.yml` grants `actions: read`. The other checks of this
+  repository run through `ci.yml`, the shared PR workflow of contracts, and
+  are listed in `.github/checks.yml` and run by `bash ci/run <name>`.
   The build tools read another tree through
   `TEMPLATES_ROOT`, and the schemas always come from this checkout.
 - A change on `main` reaches every new deploy at once, so `main` stays
@@ -82,7 +85,7 @@ the repository, and the checks.
 - An entry that an older Catena release deploys in a shape it cannot
   serve names the oldest release it works on in
   `requires_catena` (a key of `x-catena.yml`), the one place that release is
-  written: the render carries it to `catalog.json` and `index.html`, so the prose
+  written: the catalog document and the preview page carry it from there, so the prose
   never repeats it.
 - An app whose folder holds `services.yml` is held as neat files, as every app here
   is: edit `services.yml`, `x-catena.yml` and `hooks/`, never its
@@ -150,8 +153,7 @@ the repository, and the checks.
   project: an entry the importer records as an alias (`origin.aliases`,
   `catalog-aliases.json`) is not imported again. Imports reach `main` one
   app per pull request on `import/<id>` (`--wave`), never ahead of an open
-  update or vulnerability fix; keep the daily and open limits
-  conservative. Finishing an imported entry
+  update or vulnerability fix, and one in flight at a time. Finishing an imported entry
   means filling every stub, settling `pending`, then deleting `pending`
   and `status`; `origin` stays.
 - No secrets, ever. This repo is public and one file serves every client, so
@@ -192,16 +194,15 @@ transforms each app's files into:
 
 The render deletes a blueprint directory only when it holds no `app.json`.
 
-- `catalog.json` -- the browsable catalog, in one
-  fetch: the flat per-template fields, `sizing`, the EN/FR prose, and the
-  compose block lifted under the keys `env`, `lifecycle`, `quiesce`
-  and `env_managed_keys`. `env_defaults` is the
-  env as `KEY=value` lines: a setting's default, the `lookup('password', ...)`
-  expression of a generated key, a managed key's expression.
-- `index.html` -- a static preview of the catalog, browsable beside `catalog.json`.
+The catalog document, in one print: the flat per-template fields, `sizing`, the
+EN/FR prose, and the compose block lifted under the keys `env`, `lifecycle`,
+`quiesce` and `env_managed_keys`. `env_defaults` is the env as `KEY=value` lines: a
+setting's default, the `lookup('password', ...)` expression of a generated key, a
+managed key's expression. `uv run build/catalog.py` prints it to stdout and writes
+nothing. `uv run build/preview.py` prints a static preview page of the catalog.
 
 The render must be idempotent: running it twice produces byte-identical
-outputs. CI verifies with `git diff --exit-code` over the generated files.
+outputs. CI verifies with `git diff --exit-code blueprints`.
 
 ## Every compose here is a SWARM stack file
 
@@ -275,7 +276,7 @@ The host runs a quiesce or lifecycle command in the container of the service
 the block names, and `make lint` checks that a quiesce block's `service` is a
 service the compose actually defines -- because a service no container runs
 under fails the quiesce on every host, and the backup is then taken without
-it.
+it. The stop form (`quiesce: {stop: true}`) names no service.
 
 ## Validation layers
 
@@ -293,12 +294,11 @@ it.
    image reference of its compose, the quiesce, lifecycle and hooks argv
    allowlists, a hooks script that parses in the interpreter it names, a
    managed expression that reads no store secret outside the block's
-   `secrets` and none on the deny list, the
+   `secrets`, the
    quiesce service check, the `host_paths` check (a normalised absolute path
    holding neither the Docker socket's folders nor the compose folders; an app
    binds a host path outside its own data folder only when its unchanged
-   catalog file declares it there), the versioned volume check (a top-level volume
-   that only long-running services other than a database mount), the
+   catalog file declares it there), the
    sign-in labels (on the main address's service, `redirect_uris` beside
    `vps.auth.oidc=true`, `vps.auth.oidc.scopes` holding client scope names,
    `vps.auth.oidc.introspect` never beside `vps.auth.oidc.public`, and no
@@ -339,7 +339,14 @@ README.md, "How to add a template", says how; these are the rules.
   up no credential.
 - An app that keeps live state a file snapshot can tear declares `quiesce`,
   one that migrates a schema declares `lifecycle` with `ready`.
-  `post` must succeed when `pre` never ran.
+  `post` must succeed when `pre` never ran. `quiesce.always: true` holds the
+  backup mode at every backup, for an app whose writes the backup cannot see
+  change (README.md, "How to add a template", step 5).
+- Every named volume of an app is in one class: `data.<service>.volume`,
+  `lifecycle.versioned_volumes` or `unversioned_volumes` (`files`, `state` or
+  `cache`; README.md, step 6). catena-admin `payload/engines/appdecl` and the app
+  checker refuse a volume in two classes, one the app does not own and one only a
+  database server mounts.
 - Never weaken or remove a check, an assert or a leg to make an app pass:
   fix the app or its declaration.
 - One app or none per branch, pull request and commit.
@@ -347,13 +354,14 @@ README.md, "How to add a template", says how; these are the rules.
   once app-tests passes; any other change of an app is one commit on main. Each
   main commit is judged by app-ci, and a failed commit gets no tag.
 
-## Changing catalog.json
+## Changing the catalog document
 
 `app.schema.json` and `block.schema.json` are internal to this repo; the
-CONTRACT with every reader of the catalog is `catalog.json`. A card or block
-change that leaves `catalog.json` identical needs nothing else. A change to
-`catalog.json` lands in the same merge window as its readers, since they
-fetch `main`: ops `automation/helpers/templates_catalog.py` and
+CONTRACT with every reader of the catalog is the output of `uv run
+build/catalog.py`. A card or block
+change that leaves that output identical needs nothing else. A change to
+it lands in the same merge window as its readers, since they
+run it on `main`: ops `automation/helpers/templates_catalog.py` and
 `automation/operator-tools/generate-sizing-doc.py`, and any other reader a
 search of the workspace finds.
 
@@ -374,7 +382,7 @@ search of the workspace finds.
   fetched raw by every deployment).
 - Generated artifacts are BUILD OUTPUTS; hand-edits fail the
   idempotent-render CI gate.
-- Every catalog image ref is CVE-scanned (security.yml, through
+- Every catalog image ref is CVE-scanned (the scan of `ci.yml`, through
   scanctl.yml's image pins);
   quiesce and lifecycle argv each pass their own allowlist in
   `lib/quiesce_lint.py`, with no shell operator.

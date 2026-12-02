@@ -1,6 +1,6 @@
 x-catena:
   schema: 2
-  requires_catena: 0.12.2
+  requires_catena: 0.14.0
   env:
     DOMAIN_HOST:
       setting: {default: "element.{{ cloudflare_zone }}"}
@@ -52,6 +52,7 @@ x-catena:
       setting: {default: "public", label: {en: "Access: public, private or admin-only", fr: "Accès : public, private ou admin-only"}}
     UPDATE_LEVEL:
       setting: {default: "major", label: {en: "Automatic updates: major, minor, patch or off", fr: "Mises à jour automatiques : major, minor, patch ou off"}}
+  quiesce: {stop: true}
   images:
     postgres:
       rule: {kind: partial_line}
@@ -101,9 +102,11 @@ x-catena:
               if "turn:" + turn + ":" not in conf or "turn_shared_secret" not in conf:
                   sys.exit("the call relay " + turn + " is provided, but homeserver.yaml does not name it")
           print("Synapse answers, newest Matrix version " + versions[-1] + (", call relay " + turn + " wired" if turn else ""))
+  # element-synapse-data holds the homeserver's media files and signing key, which no new image rewrites.
+  unversioned_volumes: {element-synapse-data: files}
 
 x-synapse-image: &synapse_image
-  image: matrixdotorg/synapse:v1.165.0
+  image: matrixdotorg/synapse:v1.166.0
 
 services:
   postgres:
@@ -358,7 +361,7 @@ services:
       default: {}
 
   element-web:
-    image: vectorim/element-web:v1.12.34
+    image: vectorim/element-web:v1.12.36
     deploy:
       restart_policy:
         condition: any
@@ -526,6 +529,14 @@ services:
       JICOFO_COMPONENT_SECRET: ${JITSI_JICOFO_COMPONENT_SECRET}
       JVB_AUTH_USER: jvb
       JVB_AUTH_PASSWORD: ${JITSI_JVB_AUTH_PASSWORD}
+      # With a call relay provided, prosody hands each client a TURN
+      # credential derived from the relay secret that expires, so the
+      # secret itself never reaches a browser. Empty values leave it off.
+      TURN_HOST: ${TURN_HOSTNAME:-}
+      TURN_PORT: ${TURN_PORT:-}
+      TURNS_HOST: ${TURN_HOSTNAME:-}
+      TURNS_PORT: ${TURN_TLS_PORT:-}
+      TURN_CREDENTIALS: ${TURN_SECRET:-}
       # jigasi (SIP gateway) needs an XMPP account on prosody to join
       # rooms when a SIP call dials in. Auth user / password are
       # consumed by the jigasi service below.

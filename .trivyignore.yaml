@@ -9,8 +9,8 @@ secrets:
   # Neither is a credential.
   - id: private-key
     paths:
-      - /var/www/html/var/tmp/twig/39/3980f0ee548b3f3b66afdf16b6e8874f.php
-      - /var/www/html/var/tmp/twig/f8/f83a7b592602d081cc1bb24945f124af.php
+      - /var/www/html/var/tmp/twig/98/9860f446e944f0d6fdb98cc07f496aa8.php
+      - /var/www/html/var/tmp/twig/9f/9ffd686cd52aeec6cf7c0183aeb5427f.php
     statement: mautic test fixtures compiled into the image's twig cache
     expired_at: 2027-04-19
   # zammad/zammad 7.2.x ships the openid_connect gem's own spec fixtures, among
@@ -20,6 +20,21 @@ secrets:
       - /usr/local/bundle/ruby/3.4.0/gems/openid_connect-2.5.0/spec/mock_response/public_keys/private_key.pem
     statement: the openid_connect gem's own test fixture key, shipped in zammad/zammad 7.2.x
     expired_at: 2026-12-07
+  # zammad/zammad 7.3.0 ships the web-push gem's own specs, among them a sample
+  # VAPID private key used only by the gem's tests.
+  - id: private-key
+    paths:
+      - /usr/local/bundle/ruby/3.4.0/gems/web-push-3.1.0/spec/web_push/vapid_key_spec.rb
+    statement: the web-push gem's own test fixture key, shipped in zammad/zammad 7.3.0
+    expired_at: 2027-05-30
+  # makeplane/plane-space v1.5.0 bundles happy-dom 21.0.4 into its server build,
+  # with happy-dom's FetchHTTPSCertificate: the self-signed certificate and key its
+  # fetch emulation serves. It signs nothing outside happy-dom.
+  - id: private-key
+    paths:
+      - /app/apps/space/build/server/index.js
+    statement: happy-dom's bundled self-signed fetch certificate key, shipped in makeplane/plane-space v1.5.0
+    expired_at: 2027-05-23
 
 vulnerabilities:
   # healthchecks/healthchecks v5.0.3 is the registry's newest tag and ships these
