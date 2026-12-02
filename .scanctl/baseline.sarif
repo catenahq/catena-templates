@@ -4333,6 +4333,50 @@
           }
         },
         {
+          "ruleId": "CVE-2026-107364/dependencytrack/apiserver",
+          "level": "error",
+          "message": {
+            "text": "Package: libgssapi-krb5-2\nInstalled Version: 1.21.3-5+deb13u1\nVulnerability CVE-2026-107364\nSeverity: HIGH\nFixed Version: 1.21.3-5+deb13u2\nLink: [CVE-2026-107364](https://avd.aquasec.com/nvd/cve-2026-107364)"
+          },
+          "properties": {
+            "acceptedUntil": "2026-12-16",
+            "image": "dependencytrack/apiserver:4.14.7"
+          }
+        },
+        {
+          "ruleId": "CVE-2026-107364/dependencytrack/apiserver",
+          "level": "error",
+          "message": {
+            "text": "Package: libk5crypto3\nInstalled Version: 1.21.3-5+deb13u1\nVulnerability CVE-2026-107364\nSeverity: HIGH\nFixed Version: 1.21.3-5+deb13u2\nLink: [CVE-2026-107364](https://avd.aquasec.com/nvd/cve-2026-107364)"
+          },
+          "properties": {
+            "acceptedUntil": "2026-12-16",
+            "image": "dependencytrack/apiserver:4.14.7"
+          }
+        },
+        {
+          "ruleId": "CVE-2026-107364/dependencytrack/apiserver",
+          "level": "error",
+          "message": {
+            "text": "Package: libkrb5-3\nInstalled Version: 1.21.3-5+deb13u1\nVulnerability CVE-2026-107364\nSeverity: HIGH\nFixed Version: 1.21.3-5+deb13u2\nLink: [CVE-2026-107364](https://avd.aquasec.com/nvd/cve-2026-107364)"
+          },
+          "properties": {
+            "acceptedUntil": "2026-12-16",
+            "image": "dependencytrack/apiserver:4.14.7"
+          }
+        },
+        {
+          "ruleId": "CVE-2026-107364/dependencytrack/apiserver",
+          "level": "error",
+          "message": {
+            "text": "Package: libkrb5support0\nInstalled Version: 1.21.3-5+deb13u1\nVulnerability CVE-2026-107364\nSeverity: HIGH\nFixed Version: 1.21.3-5+deb13u2\nLink: [CVE-2026-107364](https://avd.aquasec.com/nvd/cve-2026-107364)"
+          },
+          "properties": {
+            "acceptedUntil": "2026-12-16",
+            "image": "dependencytrack/apiserver:4.14.7"
+          }
+        },
+        {
           "ruleId": "CVE-2026-107364/ghcr.io/nextcloud-releases/aio-talk",
           "level": "error",
           "message": {
@@ -4366,14 +4410,113 @@
           }
         },
         {
-          "ruleId": "CVE-2026-107364/postgres",
+          "ruleId": "CVE-2026-107494/dependencytrack/frontend",
           "level": "error",
           "message": {
-            "text": "Package: krb5-libs\nInstalled Version: 1.22.2-r1\nVulnerability CVE-2026-107364\nSeverity: HIGH\nFixed Version: 1.22.3-r0\nLink: [CVE-2026-107364](https://avd.aquasec.com/nvd/cve-2026-107364)"
+            "text": "Package: libcrypto3\nInstalled Version: 3.5.9-r0\nVulnerability CVE-2026-107494\nSeverity: HIGH\nFixed Version: 3.5.10-r0\nLink: [CVE-2026-107494](https://avd.aquasec.com/nvd/cve-2026-107494)"
           },
           "properties": {
-            "acceptedUntil": "2026-12-12",
-            "image": "postgres:18.6-alpine"
+            "acceptedUntil": "2026-12-16",
+            "image": "dependencytrack/frontend:4.14.7"
+          }
+        },
+        {
+          "ruleId": "CVE-2026-107494/dependencytrack/frontend",
+          "level": "error",
+          "message": {
+            "text": "Package: libssl3\nInstalled Version: 3.5.9-r0\nVulnerability CVE-2026-107494\nSeverity: HIGH\nFixed Version: 3.5.10-r0\nLink: [CVE-2026-107494](https://avd.aquasec.com/nvd/cve-2026-107494)"
+          },
+          "properties": {
+            "acceptedUntil": "2026-12-16",
+            "image": "dependencytrack/frontend:4.14.7"
+          }
+        },
+        {
+          "ruleId": "CVE-2026-107494/postgres",
+          "level": "error",
+          "message": {
+            "text": "Package: libcrypto3\nInstalled Version: 3.5.9-r0\nVulnerability CVE-2026-107494\nSeverity: HIGH\nFixed Version: 3.5.10-r0\nLink: [CVE-2026-107494](https://avd.aquasec.com/nvd/cve-2026-107494)"
+          },
+          "properties": {
+            "acceptedUntil": "2026-12-16",
+            "image": "postgres:18.7-alpine"
+          }
+        },
+        {
+          "ruleId": "CVE-2026-107494/postgres",
+          "level": "error",
+          "message": {
+            "text": "Package: libssl3\nInstalled Version: 3.5.9-r0\nVulnerability CVE-2026-107494\nSeverity: HIGH\nFixed Version: 3.5.10-r0\nLink: [CVE-2026-107494](https://avd.aquasec.com/nvd/cve-2026-107494)"
+          },
+          "properties": {
+            "acceptedUntil": "2026-12-16",
+            "image": "postgres:18.7-alpine"
+          }
+        },
+        {
+          "ruleId": "CVE-2026-140044/dependencytrack/frontend",
+          "level": "error",
+          "message": {
+            "text": "Package: busybox\nInstalled Version: 1.37.0-r31\nVulnerability CVE-2026-140044\nSeverity: HIGH\nFixed Version: 1.37.0-r32\nLink: [CVE-2026-140044](https://avd.aquasec.com/nvd/cve-2026-140044)"
+          },
+          "properties": {
+            "acceptedUntil": "2026-12-16",
+            "image": "dependencytrack/frontend:4.14.7"
+          }
+        },
+        {
+          "ruleId": "CVE-2026-140044/dependencytrack/frontend",
+          "level": "error",
+          "message": {
+            "text": "Package: busybox-binsh\nInstalled Version: 1.37.0-r31\nVulnerability CVE-2026-140044\nSeverity: HIGH\nFixed Version: 1.37.0-r32\nLink: [CVE-2026-140044](https://avd.aquasec.com/nvd/cve-2026-140044)"
+          },
+          "properties": {
+            "acceptedUntil": "2026-12-16",
+            "image": "dependencytrack/frontend:4.14.7"
+          }
+        },
+        {
+          "ruleId": "CVE-2026-140044/dependencytrack/frontend",
+          "level": "error",
+          "message": {
+            "text": "Package: ssl_client\nInstalled Version: 1.37.0-r31\nVulnerability CVE-2026-140044\nSeverity: HIGH\nFixed Version: 1.37.0-r32\nLink: [CVE-2026-140044](https://avd.aquasec.com/nvd/cve-2026-140044)"
+          },
+          "properties": {
+            "acceptedUntil": "2026-12-16",
+            "image": "dependencytrack/frontend:4.14.7"
+          }
+        },
+        {
+          "ruleId": "CVE-2026-140044/postgres",
+          "level": "error",
+          "message": {
+            "text": "Package: busybox\nInstalled Version: 1.37.0-r31\nVulnerability CVE-2026-140044\nSeverity: HIGH\nFixed Version: 1.37.0-r32\nLink: [CVE-2026-140044](https://avd.aquasec.com/nvd/cve-2026-140044)"
+          },
+          "properties": {
+            "acceptedUntil": "2026-12-16",
+            "image": "postgres:18.7-alpine"
+          }
+        },
+        {
+          "ruleId": "CVE-2026-140044/postgres",
+          "level": "error",
+          "message": {
+            "text": "Package: busybox-binsh\nInstalled Version: 1.37.0-r31\nVulnerability CVE-2026-140044\nSeverity: HIGH\nFixed Version: 1.37.0-r32\nLink: [CVE-2026-140044](https://avd.aquasec.com/nvd/cve-2026-140044)"
+          },
+          "properties": {
+            "acceptedUntil": "2026-12-16",
+            "image": "postgres:18.7-alpine"
+          }
+        },
+        {
+          "ruleId": "CVE-2026-140044/postgres",
+          "level": "error",
+          "message": {
+            "text": "Package: ssl_client\nInstalled Version: 1.37.0-r31\nVulnerability CVE-2026-140044\nSeverity: HIGH\nFixed Version: 1.37.0-r32\nLink: [CVE-2026-140044](https://avd.aquasec.com/nvd/cve-2026-140044)"
+          },
+          "properties": {
+            "acceptedUntil": "2026-12-16",
+            "image": "postgres:18.7-alpine"
           }
         },
         {
@@ -6434,6 +6577,50 @@
           }
         },
         {
+          "ruleId": "CVE-2026-112315/dependencytrack/apiserver",
+          "level": "error",
+          "message": {
+            "text": "Package: libgssapi-krb5-2\nInstalled Version: 1.21.3-5+deb13u1\nVulnerability CVE-2026-112315\nSeverity: HIGH\nFixed Version: 1.21.3-5+deb13u2\nLink: [CVE-2026-112315](https://avd.aquasec.com/nvd/cve-2026-112315)"
+          },
+          "properties": {
+            "acceptedUntil": "2026-12-16",
+            "image": "dependencytrack/apiserver:4.14.7"
+          }
+        },
+        {
+          "ruleId": "CVE-2026-112315/dependencytrack/apiserver",
+          "level": "error",
+          "message": {
+            "text": "Package: libk5crypto3\nInstalled Version: 1.21.3-5+deb13u1\nVulnerability CVE-2026-112315\nSeverity: HIGH\nFixed Version: 1.21.3-5+deb13u2\nLink: [CVE-2026-112315](https://avd.aquasec.com/nvd/cve-2026-112315)"
+          },
+          "properties": {
+            "acceptedUntil": "2026-12-16",
+            "image": "dependencytrack/apiserver:4.14.7"
+          }
+        },
+        {
+          "ruleId": "CVE-2026-112315/dependencytrack/apiserver",
+          "level": "error",
+          "message": {
+            "text": "Package: libkrb5-3\nInstalled Version: 1.21.3-5+deb13u1\nVulnerability CVE-2026-112315\nSeverity: HIGH\nFixed Version: 1.21.3-5+deb13u2\nLink: [CVE-2026-112315](https://avd.aquasec.com/nvd/cve-2026-112315)"
+          },
+          "properties": {
+            "acceptedUntil": "2026-12-16",
+            "image": "dependencytrack/apiserver:4.14.7"
+          }
+        },
+        {
+          "ruleId": "CVE-2026-112315/dependencytrack/apiserver",
+          "level": "error",
+          "message": {
+            "text": "Package: libkrb5support0\nInstalled Version: 1.21.3-5+deb13u1\nVulnerability CVE-2026-112315\nSeverity: HIGH\nFixed Version: 1.21.3-5+deb13u2\nLink: [CVE-2026-112315](https://avd.aquasec.com/nvd/cve-2026-112315)"
+          },
+          "properties": {
+            "acceptedUntil": "2026-12-16",
+            "image": "dependencytrack/apiserver:4.14.7"
+          }
+        },
+        {
           "ruleId": "CVE-2026-112315/ghcr.io/nextcloud-releases/aio-talk",
           "level": "error",
           "message": {
@@ -6467,17 +6654,6 @@
           }
         },
         {
-          "ruleId": "CVE-2026-112315/postgres",
-          "level": "error",
-          "message": {
-            "text": "Package: krb5-libs\nInstalled Version: 1.22.2-r1\nVulnerability CVE-2026-112315\nSeverity: HIGH\nFixed Version: 1.22.3-r0\nLink: [CVE-2026-112315](https://avd.aquasec.com/nvd/cve-2026-112315)"
-          },
-          "properties": {
-            "acceptedUntil": "2026-12-12",
-            "image": "postgres:18.6-alpine"
-          }
-        },
-        {
           "ruleId": "CVE-2026-112316/coturn/coturn",
           "level": "error",
           "message": {
@@ -6486,6 +6662,50 @@
           "properties": {
             "acceptedUntil": "2026-12-12",
             "image": "coturn/coturn:4.18.0-alpine"
+          }
+        },
+        {
+          "ruleId": "CVE-2026-112316/dependencytrack/apiserver",
+          "level": "error",
+          "message": {
+            "text": "Package: libgssapi-krb5-2\nInstalled Version: 1.21.3-5+deb13u1\nVulnerability CVE-2026-112316\nSeverity: HIGH\nFixed Version: 1.21.3-5+deb13u2\nLink: [CVE-2026-112316](https://avd.aquasec.com/nvd/cve-2026-112316)"
+          },
+          "properties": {
+            "acceptedUntil": "2026-12-16",
+            "image": "dependencytrack/apiserver:4.14.7"
+          }
+        },
+        {
+          "ruleId": "CVE-2026-112316/dependencytrack/apiserver",
+          "level": "error",
+          "message": {
+            "text": "Package: libk5crypto3\nInstalled Version: 1.21.3-5+deb13u1\nVulnerability CVE-2026-112316\nSeverity: HIGH\nFixed Version: 1.21.3-5+deb13u2\nLink: [CVE-2026-112316](https://avd.aquasec.com/nvd/cve-2026-112316)"
+          },
+          "properties": {
+            "acceptedUntil": "2026-12-16",
+            "image": "dependencytrack/apiserver:4.14.7"
+          }
+        },
+        {
+          "ruleId": "CVE-2026-112316/dependencytrack/apiserver",
+          "level": "error",
+          "message": {
+            "text": "Package: libkrb5-3\nInstalled Version: 1.21.3-5+deb13u1\nVulnerability CVE-2026-112316\nSeverity: HIGH\nFixed Version: 1.21.3-5+deb13u2\nLink: [CVE-2026-112316](https://avd.aquasec.com/nvd/cve-2026-112316)"
+          },
+          "properties": {
+            "acceptedUntil": "2026-12-16",
+            "image": "dependencytrack/apiserver:4.14.7"
+          }
+        },
+        {
+          "ruleId": "CVE-2026-112316/dependencytrack/apiserver",
+          "level": "error",
+          "message": {
+            "text": "Package: libkrb5support0\nInstalled Version: 1.21.3-5+deb13u1\nVulnerability CVE-2026-112316\nSeverity: HIGH\nFixed Version: 1.21.3-5+deb13u2\nLink: [CVE-2026-112316](https://avd.aquasec.com/nvd/cve-2026-112316)"
+          },
+          "properties": {
+            "acceptedUntil": "2026-12-16",
+            "image": "dependencytrack/apiserver:4.14.7"
           }
         },
         {
@@ -6522,17 +6742,6 @@
           }
         },
         {
-          "ruleId": "CVE-2026-112316/postgres",
-          "level": "error",
-          "message": {
-            "text": "Package: krb5-libs\nInstalled Version: 1.22.2-r1\nVulnerability CVE-2026-112316\nSeverity: HIGH\nFixed Version: 1.22.3-r0\nLink: [CVE-2026-112316](https://avd.aquasec.com/nvd/cve-2026-112316)"
-          },
-          "properties": {
-            "acceptedUntil": "2026-12-12",
-            "image": "postgres:18.6-alpine"
-          }
-        },
-        {
           "ruleId": "CVE-2026-112317/coturn/coturn",
           "level": "error",
           "message": {
@@ -6541,6 +6750,50 @@
           "properties": {
             "acceptedUntil": "2026-12-12",
             "image": "coturn/coturn:4.18.0-alpine"
+          }
+        },
+        {
+          "ruleId": "CVE-2026-112317/dependencytrack/apiserver",
+          "level": "error",
+          "message": {
+            "text": "Package: libgssapi-krb5-2\nInstalled Version: 1.21.3-5+deb13u1\nVulnerability CVE-2026-112317\nSeverity: HIGH\nFixed Version: 1.21.3-5+deb13u2\nLink: [CVE-2026-112317](https://avd.aquasec.com/nvd/cve-2026-112317)"
+          },
+          "properties": {
+            "acceptedUntil": "2026-12-16",
+            "image": "dependencytrack/apiserver:4.14.7"
+          }
+        },
+        {
+          "ruleId": "CVE-2026-112317/dependencytrack/apiserver",
+          "level": "error",
+          "message": {
+            "text": "Package: libk5crypto3\nInstalled Version: 1.21.3-5+deb13u1\nVulnerability CVE-2026-112317\nSeverity: HIGH\nFixed Version: 1.21.3-5+deb13u2\nLink: [CVE-2026-112317](https://avd.aquasec.com/nvd/cve-2026-112317)"
+          },
+          "properties": {
+            "acceptedUntil": "2026-12-16",
+            "image": "dependencytrack/apiserver:4.14.7"
+          }
+        },
+        {
+          "ruleId": "CVE-2026-112317/dependencytrack/apiserver",
+          "level": "error",
+          "message": {
+            "text": "Package: libkrb5-3\nInstalled Version: 1.21.3-5+deb13u1\nVulnerability CVE-2026-112317\nSeverity: HIGH\nFixed Version: 1.21.3-5+deb13u2\nLink: [CVE-2026-112317](https://avd.aquasec.com/nvd/cve-2026-112317)"
+          },
+          "properties": {
+            "acceptedUntil": "2026-12-16",
+            "image": "dependencytrack/apiserver:4.14.7"
+          }
+        },
+        {
+          "ruleId": "CVE-2026-112317/dependencytrack/apiserver",
+          "level": "error",
+          "message": {
+            "text": "Package: libkrb5support0\nInstalled Version: 1.21.3-5+deb13u1\nVulnerability CVE-2026-112317\nSeverity: HIGH\nFixed Version: 1.21.3-5+deb13u2\nLink: [CVE-2026-112317](https://avd.aquasec.com/nvd/cve-2026-112317)"
+          },
+          "properties": {
+            "acceptedUntil": "2026-12-16",
+            "image": "dependencytrack/apiserver:4.14.7"
           }
         },
         {
@@ -6577,17 +6830,6 @@
           }
         },
         {
-          "ruleId": "CVE-2026-112317/postgres",
-          "level": "error",
-          "message": {
-            "text": "Package: krb5-libs\nInstalled Version: 1.22.2-r1\nVulnerability CVE-2026-112317\nSeverity: HIGH\nFixed Version: 1.22.3-r0\nLink: [CVE-2026-112317](https://avd.aquasec.com/nvd/cve-2026-112317)"
-          },
-          "properties": {
-            "acceptedUntil": "2026-12-12",
-            "image": "postgres:18.6-alpine"
-          }
-        },
-        {
           "ruleId": "CVE-2026-112318/coturn/coturn",
           "level": "error",
           "message": {
@@ -6596,6 +6838,50 @@
           "properties": {
             "acceptedUntil": "2026-12-12",
             "image": "coturn/coturn:4.18.0-alpine"
+          }
+        },
+        {
+          "ruleId": "CVE-2026-112318/dependencytrack/apiserver",
+          "level": "error",
+          "message": {
+            "text": "Package: libgssapi-krb5-2\nInstalled Version: 1.21.3-5+deb13u1\nVulnerability CVE-2026-112318\nSeverity: HIGH\nFixed Version: 1.21.3-5+deb13u2\nLink: [CVE-2026-112318](https://avd.aquasec.com/nvd/cve-2026-112318)"
+          },
+          "properties": {
+            "acceptedUntil": "2026-12-16",
+            "image": "dependencytrack/apiserver:4.14.7"
+          }
+        },
+        {
+          "ruleId": "CVE-2026-112318/dependencytrack/apiserver",
+          "level": "error",
+          "message": {
+            "text": "Package: libk5crypto3\nInstalled Version: 1.21.3-5+deb13u1\nVulnerability CVE-2026-112318\nSeverity: HIGH\nFixed Version: 1.21.3-5+deb13u2\nLink: [CVE-2026-112318](https://avd.aquasec.com/nvd/cve-2026-112318)"
+          },
+          "properties": {
+            "acceptedUntil": "2026-12-16",
+            "image": "dependencytrack/apiserver:4.14.7"
+          }
+        },
+        {
+          "ruleId": "CVE-2026-112318/dependencytrack/apiserver",
+          "level": "error",
+          "message": {
+            "text": "Package: libkrb5-3\nInstalled Version: 1.21.3-5+deb13u1\nVulnerability CVE-2026-112318\nSeverity: HIGH\nFixed Version: 1.21.3-5+deb13u2\nLink: [CVE-2026-112318](https://avd.aquasec.com/nvd/cve-2026-112318)"
+          },
+          "properties": {
+            "acceptedUntil": "2026-12-16",
+            "image": "dependencytrack/apiserver:4.14.7"
+          }
+        },
+        {
+          "ruleId": "CVE-2026-112318/dependencytrack/apiserver",
+          "level": "error",
+          "message": {
+            "text": "Package: libkrb5support0\nInstalled Version: 1.21.3-5+deb13u1\nVulnerability CVE-2026-112318\nSeverity: HIGH\nFixed Version: 1.21.3-5+deb13u2\nLink: [CVE-2026-112318](https://avd.aquasec.com/nvd/cve-2026-112318)"
+          },
+          "properties": {
+            "acceptedUntil": "2026-12-16",
+            "image": "dependencytrack/apiserver:4.14.7"
           }
         },
         {
@@ -6632,17 +6918,6 @@
           }
         },
         {
-          "ruleId": "CVE-2026-112318/postgres",
-          "level": "error",
-          "message": {
-            "text": "Package: krb5-libs\nInstalled Version: 1.22.2-r1\nVulnerability CVE-2026-112318\nSeverity: HIGH\nFixed Version: 1.22.3-r0\nLink: [CVE-2026-112318](https://avd.aquasec.com/nvd/cve-2026-112318)"
-          },
-          "properties": {
-            "acceptedUntil": "2026-12-12",
-            "image": "postgres:18.6-alpine"
-          }
-        },
-        {
           "ruleId": "CVE-2026-112319/coturn/coturn",
           "level": "error",
           "message": {
@@ -6651,6 +6926,50 @@
           "properties": {
             "acceptedUntil": "2026-12-12",
             "image": "coturn/coturn:4.18.0-alpine"
+          }
+        },
+        {
+          "ruleId": "CVE-2026-112319/dependencytrack/apiserver",
+          "level": "error",
+          "message": {
+            "text": "Package: libgssapi-krb5-2\nInstalled Version: 1.21.3-5+deb13u1\nVulnerability CVE-2026-112319\nSeverity: HIGH\nFixed Version: 1.21.3-5+deb13u2\nLink: [CVE-2026-112319](https://avd.aquasec.com/nvd/cve-2026-112319)"
+          },
+          "properties": {
+            "acceptedUntil": "2026-12-16",
+            "image": "dependencytrack/apiserver:4.14.7"
+          }
+        },
+        {
+          "ruleId": "CVE-2026-112319/dependencytrack/apiserver",
+          "level": "error",
+          "message": {
+            "text": "Package: libk5crypto3\nInstalled Version: 1.21.3-5+deb13u1\nVulnerability CVE-2026-112319\nSeverity: HIGH\nFixed Version: 1.21.3-5+deb13u2\nLink: [CVE-2026-112319](https://avd.aquasec.com/nvd/cve-2026-112319)"
+          },
+          "properties": {
+            "acceptedUntil": "2026-12-16",
+            "image": "dependencytrack/apiserver:4.14.7"
+          }
+        },
+        {
+          "ruleId": "CVE-2026-112319/dependencytrack/apiserver",
+          "level": "error",
+          "message": {
+            "text": "Package: libkrb5-3\nInstalled Version: 1.21.3-5+deb13u1\nVulnerability CVE-2026-112319\nSeverity: HIGH\nFixed Version: 1.21.3-5+deb13u2\nLink: [CVE-2026-112319](https://avd.aquasec.com/nvd/cve-2026-112319)"
+          },
+          "properties": {
+            "acceptedUntil": "2026-12-16",
+            "image": "dependencytrack/apiserver:4.14.7"
+          }
+        },
+        {
+          "ruleId": "CVE-2026-112319/dependencytrack/apiserver",
+          "level": "error",
+          "message": {
+            "text": "Package: libkrb5support0\nInstalled Version: 1.21.3-5+deb13u1\nVulnerability CVE-2026-112319\nSeverity: HIGH\nFixed Version: 1.21.3-5+deb13u2\nLink: [CVE-2026-112319](https://avd.aquasec.com/nvd/cve-2026-112319)"
+          },
+          "properties": {
+            "acceptedUntil": "2026-12-16",
+            "image": "dependencytrack/apiserver:4.14.7"
           }
         },
         {
@@ -6687,17 +7006,6 @@
           }
         },
         {
-          "ruleId": "CVE-2026-112319/postgres",
-          "level": "error",
-          "message": {
-            "text": "Package: krb5-libs\nInstalled Version: 1.22.2-r1\nVulnerability CVE-2026-112319\nSeverity: HIGH\nFixed Version: 1.22.3-r0\nLink: [CVE-2026-112319](https://avd.aquasec.com/nvd/cve-2026-112319)"
-          },
-          "properties": {
-            "acceptedUntil": "2026-12-12",
-            "image": "postgres:18.6-alpine"
-          }
-        },
-        {
           "ruleId": "CVE-2026-112320/coturn/coturn",
           "level": "error",
           "message": {
@@ -6706,6 +7014,50 @@
           "properties": {
             "acceptedUntil": "2026-12-12",
             "image": "coturn/coturn:4.18.0-alpine"
+          }
+        },
+        {
+          "ruleId": "CVE-2026-112320/dependencytrack/apiserver",
+          "level": "error",
+          "message": {
+            "text": "Package: libgssapi-krb5-2\nInstalled Version: 1.21.3-5+deb13u1\nVulnerability CVE-2026-112320\nSeverity: HIGH\nFixed Version: 1.21.3-5+deb13u2\nLink: [CVE-2026-112320](https://avd.aquasec.com/nvd/cve-2026-112320)"
+          },
+          "properties": {
+            "acceptedUntil": "2026-12-16",
+            "image": "dependencytrack/apiserver:4.14.7"
+          }
+        },
+        {
+          "ruleId": "CVE-2026-112320/dependencytrack/apiserver",
+          "level": "error",
+          "message": {
+            "text": "Package: libk5crypto3\nInstalled Version: 1.21.3-5+deb13u1\nVulnerability CVE-2026-112320\nSeverity: HIGH\nFixed Version: 1.21.3-5+deb13u2\nLink: [CVE-2026-112320](https://avd.aquasec.com/nvd/cve-2026-112320)"
+          },
+          "properties": {
+            "acceptedUntil": "2026-12-16",
+            "image": "dependencytrack/apiserver:4.14.7"
+          }
+        },
+        {
+          "ruleId": "CVE-2026-112320/dependencytrack/apiserver",
+          "level": "error",
+          "message": {
+            "text": "Package: libkrb5-3\nInstalled Version: 1.21.3-5+deb13u1\nVulnerability CVE-2026-112320\nSeverity: HIGH\nFixed Version: 1.21.3-5+deb13u2\nLink: [CVE-2026-112320](https://avd.aquasec.com/nvd/cve-2026-112320)"
+          },
+          "properties": {
+            "acceptedUntil": "2026-12-16",
+            "image": "dependencytrack/apiserver:4.14.7"
+          }
+        },
+        {
+          "ruleId": "CVE-2026-112320/dependencytrack/apiserver",
+          "level": "error",
+          "message": {
+            "text": "Package: libkrb5support0\nInstalled Version: 1.21.3-5+deb13u1\nVulnerability CVE-2026-112320\nSeverity: HIGH\nFixed Version: 1.21.3-5+deb13u2\nLink: [CVE-2026-112320](https://avd.aquasec.com/nvd/cve-2026-112320)"
+          },
+          "properties": {
+            "acceptedUntil": "2026-12-16",
+            "image": "dependencytrack/apiserver:4.14.7"
           }
         },
         {
@@ -6742,17 +7094,6 @@
           }
         },
         {
-          "ruleId": "CVE-2026-112320/postgres",
-          "level": "error",
-          "message": {
-            "text": "Package: krb5-libs\nInstalled Version: 1.22.2-r1\nVulnerability CVE-2026-112320\nSeverity: HIGH\nFixed Version: 1.22.3-r0\nLink: [CVE-2026-112320](https://avd.aquasec.com/nvd/cve-2026-112320)"
-          },
-          "properties": {
-            "acceptedUntil": "2026-12-12",
-            "image": "postgres:18.6-alpine"
-          }
-        },
-        {
           "ruleId": "CVE-2026-112321/coturn/coturn",
           "level": "error",
           "message": {
@@ -6761,6 +7102,50 @@
           "properties": {
             "acceptedUntil": "2026-12-12",
             "image": "coturn/coturn:4.18.0-alpine"
+          }
+        },
+        {
+          "ruleId": "CVE-2026-112321/dependencytrack/apiserver",
+          "level": "error",
+          "message": {
+            "text": "Package: libgssapi-krb5-2\nInstalled Version: 1.21.3-5+deb13u1\nVulnerability CVE-2026-112321\nSeverity: HIGH\nFixed Version: 1.21.3-5+deb13u2\nLink: [CVE-2026-112321](https://avd.aquasec.com/nvd/cve-2026-112321)"
+          },
+          "properties": {
+            "acceptedUntil": "2026-12-16",
+            "image": "dependencytrack/apiserver:4.14.7"
+          }
+        },
+        {
+          "ruleId": "CVE-2026-112321/dependencytrack/apiserver",
+          "level": "error",
+          "message": {
+            "text": "Package: libk5crypto3\nInstalled Version: 1.21.3-5+deb13u1\nVulnerability CVE-2026-112321\nSeverity: HIGH\nFixed Version: 1.21.3-5+deb13u2\nLink: [CVE-2026-112321](https://avd.aquasec.com/nvd/cve-2026-112321)"
+          },
+          "properties": {
+            "acceptedUntil": "2026-12-16",
+            "image": "dependencytrack/apiserver:4.14.7"
+          }
+        },
+        {
+          "ruleId": "CVE-2026-112321/dependencytrack/apiserver",
+          "level": "error",
+          "message": {
+            "text": "Package: libkrb5-3\nInstalled Version: 1.21.3-5+deb13u1\nVulnerability CVE-2026-112321\nSeverity: HIGH\nFixed Version: 1.21.3-5+deb13u2\nLink: [CVE-2026-112321](https://avd.aquasec.com/nvd/cve-2026-112321)"
+          },
+          "properties": {
+            "acceptedUntil": "2026-12-16",
+            "image": "dependencytrack/apiserver:4.14.7"
+          }
+        },
+        {
+          "ruleId": "CVE-2026-112321/dependencytrack/apiserver",
+          "level": "error",
+          "message": {
+            "text": "Package: libkrb5support0\nInstalled Version: 1.21.3-5+deb13u1\nVulnerability CVE-2026-112321\nSeverity: HIGH\nFixed Version: 1.21.3-5+deb13u2\nLink: [CVE-2026-112321](https://avd.aquasec.com/nvd/cve-2026-112321)"
+          },
+          "properties": {
+            "acceptedUntil": "2026-12-16",
+            "image": "dependencytrack/apiserver:4.14.7"
           }
         },
         {
@@ -6797,17 +7182,6 @@
           }
         },
         {
-          "ruleId": "CVE-2026-112321/postgres",
-          "level": "error",
-          "message": {
-            "text": "Package: krb5-libs\nInstalled Version: 1.22.2-r1\nVulnerability CVE-2026-112321\nSeverity: HIGH\nFixed Version: 1.22.3-r0\nLink: [CVE-2026-112321](https://avd.aquasec.com/nvd/cve-2026-112321)"
-          },
-          "properties": {
-            "acceptedUntil": "2026-12-12",
-            "image": "postgres:18.6-alpine"
-          }
-        },
-        {
           "ruleId": "CVE-2026-112322/coturn/coturn",
           "level": "error",
           "message": {
@@ -6816,6 +7190,50 @@
           "properties": {
             "acceptedUntil": "2026-12-12",
             "image": "coturn/coturn:4.18.0-alpine"
+          }
+        },
+        {
+          "ruleId": "CVE-2026-112322/dependencytrack/apiserver",
+          "level": "error",
+          "message": {
+            "text": "Package: libgssapi-krb5-2\nInstalled Version: 1.21.3-5+deb13u1\nVulnerability CVE-2026-112322\nSeverity: HIGH\nFixed Version: 1.21.3-5+deb13u2\nLink: [CVE-2026-112322](https://avd.aquasec.com/nvd/cve-2026-112322)"
+          },
+          "properties": {
+            "acceptedUntil": "2026-12-16",
+            "image": "dependencytrack/apiserver:4.14.7"
+          }
+        },
+        {
+          "ruleId": "CVE-2026-112322/dependencytrack/apiserver",
+          "level": "error",
+          "message": {
+            "text": "Package: libk5crypto3\nInstalled Version: 1.21.3-5+deb13u1\nVulnerability CVE-2026-112322\nSeverity: HIGH\nFixed Version: 1.21.3-5+deb13u2\nLink: [CVE-2026-112322](https://avd.aquasec.com/nvd/cve-2026-112322)"
+          },
+          "properties": {
+            "acceptedUntil": "2026-12-16",
+            "image": "dependencytrack/apiserver:4.14.7"
+          }
+        },
+        {
+          "ruleId": "CVE-2026-112322/dependencytrack/apiserver",
+          "level": "error",
+          "message": {
+            "text": "Package: libkrb5-3\nInstalled Version: 1.21.3-5+deb13u1\nVulnerability CVE-2026-112322\nSeverity: HIGH\nFixed Version: 1.21.3-5+deb13u2\nLink: [CVE-2026-112322](https://avd.aquasec.com/nvd/cve-2026-112322)"
+          },
+          "properties": {
+            "acceptedUntil": "2026-12-16",
+            "image": "dependencytrack/apiserver:4.14.7"
+          }
+        },
+        {
+          "ruleId": "CVE-2026-112322/dependencytrack/apiserver",
+          "level": "error",
+          "message": {
+            "text": "Package: libkrb5support0\nInstalled Version: 1.21.3-5+deb13u1\nVulnerability CVE-2026-112322\nSeverity: HIGH\nFixed Version: 1.21.3-5+deb13u2\nLink: [CVE-2026-112322](https://avd.aquasec.com/nvd/cve-2026-112322)"
+          },
+          "properties": {
+            "acceptedUntil": "2026-12-16",
+            "image": "dependencytrack/apiserver:4.14.7"
           }
         },
         {
@@ -6852,17 +7270,6 @@
           }
         },
         {
-          "ruleId": "CVE-2026-112322/postgres",
-          "level": "error",
-          "message": {
-            "text": "Package: krb5-libs\nInstalled Version: 1.22.2-r1\nVulnerability CVE-2026-112322\nSeverity: HIGH\nFixed Version: 1.22.3-r0\nLink: [CVE-2026-112322](https://avd.aquasec.com/nvd/cve-2026-112322)"
-          },
-          "properties": {
-            "acceptedUntil": "2026-12-12",
-            "image": "postgres:18.6-alpine"
-          }
-        },
-        {
           "ruleId": "CVE-2026-112323/coturn/coturn",
           "level": "error",
           "message": {
@@ -6871,6 +7278,50 @@
           "properties": {
             "acceptedUntil": "2026-12-12",
             "image": "coturn/coturn:4.18.0-alpine"
+          }
+        },
+        {
+          "ruleId": "CVE-2026-112323/dependencytrack/apiserver",
+          "level": "error",
+          "message": {
+            "text": "Package: libgssapi-krb5-2\nInstalled Version: 1.21.3-5+deb13u1\nVulnerability CVE-2026-112323\nSeverity: HIGH\nFixed Version: 1.21.3-5+deb13u2\nLink: [CVE-2026-112323](https://avd.aquasec.com/nvd/cve-2026-112323)"
+          },
+          "properties": {
+            "acceptedUntil": "2026-12-16",
+            "image": "dependencytrack/apiserver:4.14.7"
+          }
+        },
+        {
+          "ruleId": "CVE-2026-112323/dependencytrack/apiserver",
+          "level": "error",
+          "message": {
+            "text": "Package: libk5crypto3\nInstalled Version: 1.21.3-5+deb13u1\nVulnerability CVE-2026-112323\nSeverity: HIGH\nFixed Version: 1.21.3-5+deb13u2\nLink: [CVE-2026-112323](https://avd.aquasec.com/nvd/cve-2026-112323)"
+          },
+          "properties": {
+            "acceptedUntil": "2026-12-16",
+            "image": "dependencytrack/apiserver:4.14.7"
+          }
+        },
+        {
+          "ruleId": "CVE-2026-112323/dependencytrack/apiserver",
+          "level": "error",
+          "message": {
+            "text": "Package: libkrb5-3\nInstalled Version: 1.21.3-5+deb13u1\nVulnerability CVE-2026-112323\nSeverity: HIGH\nFixed Version: 1.21.3-5+deb13u2\nLink: [CVE-2026-112323](https://avd.aquasec.com/nvd/cve-2026-112323)"
+          },
+          "properties": {
+            "acceptedUntil": "2026-12-16",
+            "image": "dependencytrack/apiserver:4.14.7"
+          }
+        },
+        {
+          "ruleId": "CVE-2026-112323/dependencytrack/apiserver",
+          "level": "error",
+          "message": {
+            "text": "Package: libkrb5support0\nInstalled Version: 1.21.3-5+deb13u1\nVulnerability CVE-2026-112323\nSeverity: HIGH\nFixed Version: 1.21.3-5+deb13u2\nLink: [CVE-2026-112323](https://avd.aquasec.com/nvd/cve-2026-112323)"
+          },
+          "properties": {
+            "acceptedUntil": "2026-12-16",
+            "image": "dependencytrack/apiserver:4.14.7"
           }
         },
         {
@@ -6904,17 +7355,6 @@
           "properties": {
             "acceptedUntil": "2026-12-12",
             "image": "makeplane/plane-backend:v1.4.3"
-          }
-        },
-        {
-          "ruleId": "CVE-2026-112323/postgres",
-          "level": "error",
-          "message": {
-            "text": "Package: krb5-libs\nInstalled Version: 1.22.2-r1\nVulnerability CVE-2026-112323\nSeverity: HIGH\nFixed Version: 1.22.3-r0\nLink: [CVE-2026-112323](https://avd.aquasec.com/nvd/cve-2026-112323)"
-          },
-          "properties": {
-            "acceptedUntil": "2026-12-12",
-            "image": "postgres:18.6-alpine"
           }
         },
         {
@@ -8458,6 +8898,50 @@
           }
         },
         {
+          "ruleId": "CVE-2026-118380/dependencytrack/apiserver",
+          "level": "error",
+          "message": {
+            "text": "Package: libgssapi-krb5-2\nInstalled Version: 1.21.3-5+deb13u1\nVulnerability CVE-2026-118380\nSeverity: HIGH\nFixed Version: 1.21.3-5+deb13u2\nLink: [CVE-2026-118380](https://avd.aquasec.com/nvd/cve-2026-118380)"
+          },
+          "properties": {
+            "acceptedUntil": "2026-12-16",
+            "image": "dependencytrack/apiserver:4.14.7"
+          }
+        },
+        {
+          "ruleId": "CVE-2026-118380/dependencytrack/apiserver",
+          "level": "error",
+          "message": {
+            "text": "Package: libk5crypto3\nInstalled Version: 1.21.3-5+deb13u1\nVulnerability CVE-2026-118380\nSeverity: HIGH\nFixed Version: 1.21.3-5+deb13u2\nLink: [CVE-2026-118380](https://avd.aquasec.com/nvd/cve-2026-118380)"
+          },
+          "properties": {
+            "acceptedUntil": "2026-12-16",
+            "image": "dependencytrack/apiserver:4.14.7"
+          }
+        },
+        {
+          "ruleId": "CVE-2026-118380/dependencytrack/apiserver",
+          "level": "error",
+          "message": {
+            "text": "Package: libkrb5-3\nInstalled Version: 1.21.3-5+deb13u1\nVulnerability CVE-2026-118380\nSeverity: HIGH\nFixed Version: 1.21.3-5+deb13u2\nLink: [CVE-2026-118380](https://avd.aquasec.com/nvd/cve-2026-118380)"
+          },
+          "properties": {
+            "acceptedUntil": "2026-12-16",
+            "image": "dependencytrack/apiserver:4.14.7"
+          }
+        },
+        {
+          "ruleId": "CVE-2026-118380/dependencytrack/apiserver",
+          "level": "error",
+          "message": {
+            "text": "Package: libkrb5support0\nInstalled Version: 1.21.3-5+deb13u1\nVulnerability CVE-2026-118380\nSeverity: HIGH\nFixed Version: 1.21.3-5+deb13u2\nLink: [CVE-2026-118380](https://avd.aquasec.com/nvd/cve-2026-118380)"
+          },
+          "properties": {
+            "acceptedUntil": "2026-12-16",
+            "image": "dependencytrack/apiserver:4.14.7"
+          }
+        },
+        {
           "ruleId": "CVE-2026-118380/ghcr.io/nextcloud-releases/aio-talk",
           "level": "error",
           "message": {
@@ -8488,17 +8972,6 @@
           "properties": {
             "acceptedUntil": "2026-12-12",
             "image": "makeplane/plane-backend:v1.4.3"
-          }
-        },
-        {
-          "ruleId": "CVE-2026-118380/postgres",
-          "level": "error",
-          "message": {
-            "text": "Package: krb5-libs\nInstalled Version: 1.22.2-r1\nVulnerability CVE-2026-118380\nSeverity: HIGH\nFixed Version: 1.22.3-r0\nLink: [CVE-2026-118380](https://avd.aquasec.com/nvd/cve-2026-118380)"
-          },
-          "properties": {
-            "acceptedUntil": "2026-12-12",
-            "image": "postgres:18.6-alpine"
           }
         },
         {
@@ -8612,6 +9085,50 @@
           }
         },
         {
+          "ruleId": "CVE-2026-119079/dependencytrack/apiserver",
+          "level": "error",
+          "message": {
+            "text": "Package: libgssapi-krb5-2\nInstalled Version: 1.21.3-5+deb13u1\nVulnerability CVE-2026-119079\nSeverity: HIGH\nFixed Version: 1.21.3-5+deb13u2\nLink: [CVE-2026-119079](https://avd.aquasec.com/nvd/cve-2026-119079)"
+          },
+          "properties": {
+            "acceptedUntil": "2026-12-16",
+            "image": "dependencytrack/apiserver:4.14.7"
+          }
+        },
+        {
+          "ruleId": "CVE-2026-119079/dependencytrack/apiserver",
+          "level": "error",
+          "message": {
+            "text": "Package: libk5crypto3\nInstalled Version: 1.21.3-5+deb13u1\nVulnerability CVE-2026-119079\nSeverity: HIGH\nFixed Version: 1.21.3-5+deb13u2\nLink: [CVE-2026-119079](https://avd.aquasec.com/nvd/cve-2026-119079)"
+          },
+          "properties": {
+            "acceptedUntil": "2026-12-16",
+            "image": "dependencytrack/apiserver:4.14.7"
+          }
+        },
+        {
+          "ruleId": "CVE-2026-119079/dependencytrack/apiserver",
+          "level": "error",
+          "message": {
+            "text": "Package: libkrb5-3\nInstalled Version: 1.21.3-5+deb13u1\nVulnerability CVE-2026-119079\nSeverity: HIGH\nFixed Version: 1.21.3-5+deb13u2\nLink: [CVE-2026-119079](https://avd.aquasec.com/nvd/cve-2026-119079)"
+          },
+          "properties": {
+            "acceptedUntil": "2026-12-16",
+            "image": "dependencytrack/apiserver:4.14.7"
+          }
+        },
+        {
+          "ruleId": "CVE-2026-119079/dependencytrack/apiserver",
+          "level": "error",
+          "message": {
+            "text": "Package: libkrb5support0\nInstalled Version: 1.21.3-5+deb13u1\nVulnerability CVE-2026-119079\nSeverity: HIGH\nFixed Version: 1.21.3-5+deb13u2\nLink: [CVE-2026-119079](https://avd.aquasec.com/nvd/cve-2026-119079)"
+          },
+          "properties": {
+            "acceptedUntil": "2026-12-16",
+            "image": "dependencytrack/apiserver:4.14.7"
+          }
+        },
+        {
           "ruleId": "CVE-2026-119079/ghcr.io/nextcloud-releases/aio-talk",
           "level": "error",
           "message": {
@@ -8642,17 +9159,6 @@
           "properties": {
             "acceptedUntil": "2026-12-12",
             "image": "makeplane/plane-backend:v1.4.3"
-          }
-        },
-        {
-          "ruleId": "CVE-2026-119079/postgres",
-          "level": "error",
-          "message": {
-            "text": "Package: krb5-libs\nInstalled Version: 1.22.2-r1\nVulnerability CVE-2026-119079\nSeverity: HIGH\nFixed Version: 1.22.3-r0\nLink: [CVE-2026-119079](https://avd.aquasec.com/nvd/cve-2026-119079)"
-          },
-          "properties": {
-            "acceptedUntil": "2026-12-12",
-            "image": "postgres:18.6-alpine"
           }
         },
         {
@@ -9228,6 +9734,17 @@
           }
         },
         {
+          "ruleId": "CVE-2026-11979/postgres",
+          "level": "error",
+          "message": {
+            "text": "Package: libxml2\nInstalled Version: 2.13.9-r2\nVulnerability CVE-2026-11979\nSeverity: HIGH\nFixed Version: 2.13.9-r5\nLink: [CVE-2026-11979](https://avd.aquasec.com/nvd/cve-2026-11979)"
+          },
+          "properties": {
+            "acceptedUntil": "2026-12-16",
+            "image": "postgres:18.7-alpine"
+          }
+        },
+        {
           "ruleId": "CVE-2026-12064/awesometechnologies/synapse-admin",
           "level": "error",
           "message": {
@@ -9412,6 +9929,61 @@
           "properties": {
             "acceptedUntil": "2026-12-12",
             "image": "n8nio/n8n:3.2.0"
+          }
+        },
+        {
+          "ruleId": "CVE-2026-124709/dependencytrack/frontend",
+          "level": "error",
+          "message": {
+            "text": "Package: libcrypto3\nInstalled Version: 3.5.9-r0\nVulnerability CVE-2026-124709\nSeverity: HIGH\nFixed Version: 3.5.9-r2\nLink: [CVE-2026-124709](https://avd.aquasec.com/nvd/cve-2026-124709)"
+          },
+          "properties": {
+            "acceptedUntil": "2026-12-16",
+            "image": "dependencytrack/frontend:4.14.7"
+          }
+        },
+        {
+          "ruleId": "CVE-2026-124709/dependencytrack/frontend",
+          "level": "error",
+          "message": {
+            "text": "Package: libssl3\nInstalled Version: 3.5.9-r0\nVulnerability CVE-2026-124709\nSeverity: HIGH\nFixed Version: 3.5.9-r2\nLink: [CVE-2026-124709](https://avd.aquasec.com/nvd/cve-2026-124709)"
+          },
+          "properties": {
+            "acceptedUntil": "2026-12-16",
+            "image": "dependencytrack/frontend:4.14.7"
+          }
+        },
+        {
+          "ruleId": "CVE-2026-124709/postgres",
+          "level": "error",
+          "message": {
+            "text": "Package: libcrypto3\nInstalled Version: 3.5.9-r0\nVulnerability CVE-2026-124709\nSeverity: HIGH\nFixed Version: 3.5.9-r2\nLink: [CVE-2026-124709](https://avd.aquasec.com/nvd/cve-2026-124709)"
+          },
+          "properties": {
+            "acceptedUntil": "2026-12-16",
+            "image": "postgres:18.7-alpine"
+          }
+        },
+        {
+          "ruleId": "CVE-2026-124709/postgres",
+          "level": "error",
+          "message": {
+            "text": "Package: libssl3\nInstalled Version: 3.5.9-r0\nVulnerability CVE-2026-124709\nSeverity: HIGH\nFixed Version: 3.5.9-r2\nLink: [CVE-2026-124709](https://avd.aquasec.com/nvd/cve-2026-124709)"
+          },
+          "properties": {
+            "acceptedUntil": "2026-12-16",
+            "image": "postgres:18.7-alpine"
+          }
+        },
+        {
+          "ruleId": "CVE-2026-124851/dependencytrack/apiserver",
+          "level": "error",
+          "message": {
+            "text": "Package: libzstd1\nInstalled Version: 1.5.7+dfsg-1\nVulnerability CVE-2026-124851\nSeverity: HIGH\nFixed Version: 1.5.7+dfsg-1+deb13u1\nLink: [CVE-2026-124851](https://avd.aquasec.com/nvd/cve-2026-124851)"
+          },
+          "properties": {
+            "acceptedUntil": "2026-12-16",
+            "image": "dependencytrack/apiserver:4.14.7"
           }
         },
         {
@@ -16235,17 +16807,6 @@
           }
         },
         {
-          "ruleId": "CVE-2026-40355/postgres",
-          "level": "error",
-          "message": {
-            "text": "Package: krb5-libs\nInstalled Version: 1.22.2-r1\nVulnerability CVE-2026-40355\nSeverity: HIGH\nFixed Version: 1.22.3-r0\nLink: [CVE-2026-40355](https://avd.aquasec.com/nvd/cve-2026-40355)"
-          },
-          "properties": {
-            "acceptedUntil": "2026-12-12",
-            "image": "postgres:18.6-alpine"
-          }
-        },
-        {
           "ruleId": "CVE-2026-40356/coturn/coturn",
           "level": "error",
           "message": {
@@ -16331,17 +16892,6 @@
           "properties": {
             "acceptedUntil": "2026-12-12",
             "image": "makeplane/plane-backend:v1.4.3"
-          }
-        },
-        {
-          "ruleId": "CVE-2026-40356/postgres",
-          "level": "error",
-          "message": {
-            "text": "Package: krb5-libs\nInstalled Version: 1.22.2-r1\nVulnerability CVE-2026-40356\nSeverity: HIGH\nFixed Version: 1.22.3-r0\nLink: [CVE-2026-40356](https://avd.aquasec.com/nvd/cve-2026-40356)"
-          },
-          "properties": {
-            "acceptedUntil": "2026-12-12",
-            "image": "postgres:18.6-alpine"
           }
         },
         {
@@ -23792,6 +24342,50 @@
           }
         },
         {
+          "ruleId": "CVE-2026-71199/dependencytrack/apiserver",
+          "level": "error",
+          "message": {
+            "text": "Package: libgssapi-krb5-2\nInstalled Version: 1.21.3-5+deb13u1\nVulnerability CVE-2026-71199\nSeverity: HIGH\nFixed Version: 1.21.3-5+deb13u2\nLink: [CVE-2026-71199](https://avd.aquasec.com/nvd/cve-2026-71199)"
+          },
+          "properties": {
+            "acceptedUntil": "2026-12-16",
+            "image": "dependencytrack/apiserver:4.14.7"
+          }
+        },
+        {
+          "ruleId": "CVE-2026-71199/dependencytrack/apiserver",
+          "level": "error",
+          "message": {
+            "text": "Package: libk5crypto3\nInstalled Version: 1.21.3-5+deb13u1\nVulnerability CVE-2026-71199\nSeverity: HIGH\nFixed Version: 1.21.3-5+deb13u2\nLink: [CVE-2026-71199](https://avd.aquasec.com/nvd/cve-2026-71199)"
+          },
+          "properties": {
+            "acceptedUntil": "2026-12-16",
+            "image": "dependencytrack/apiserver:4.14.7"
+          }
+        },
+        {
+          "ruleId": "CVE-2026-71199/dependencytrack/apiserver",
+          "level": "error",
+          "message": {
+            "text": "Package: libkrb5-3\nInstalled Version: 1.21.3-5+deb13u1\nVulnerability CVE-2026-71199\nSeverity: HIGH\nFixed Version: 1.21.3-5+deb13u2\nLink: [CVE-2026-71199](https://avd.aquasec.com/nvd/cve-2026-71199)"
+          },
+          "properties": {
+            "acceptedUntil": "2026-12-16",
+            "image": "dependencytrack/apiserver:4.14.7"
+          }
+        },
+        {
+          "ruleId": "CVE-2026-71199/dependencytrack/apiserver",
+          "level": "error",
+          "message": {
+            "text": "Package: libkrb5support0\nInstalled Version: 1.21.3-5+deb13u1\nVulnerability CVE-2026-71199\nSeverity: HIGH\nFixed Version: 1.21.3-5+deb13u2\nLink: [CVE-2026-71199](https://avd.aquasec.com/nvd/cve-2026-71199)"
+          },
+          "properties": {
+            "acceptedUntil": "2026-12-16",
+            "image": "dependencytrack/apiserver:4.14.7"
+          }
+        },
+        {
           "ruleId": "CVE-2026-71199/ghcr.io/nextcloud-releases/aio-talk",
           "level": "error",
           "message": {
@@ -23825,17 +24419,6 @@
           }
         },
         {
-          "ruleId": "CVE-2026-71199/postgres",
-          "level": "error",
-          "message": {
-            "text": "Package: krb5-libs\nInstalled Version: 1.22.2-r1\nVulnerability CVE-2026-71199\nSeverity: HIGH\nFixed Version: 1.22.3-r0\nLink: [CVE-2026-71199](https://avd.aquasec.com/nvd/cve-2026-71199)"
-          },
-          "properties": {
-            "acceptedUntil": "2026-12-12",
-            "image": "postgres:18.6-alpine"
-          }
-        },
-        {
           "ruleId": "CVE-2026-71200/coturn/coturn",
           "level": "error",
           "message": {
@@ -23844,6 +24427,50 @@
           "properties": {
             "acceptedUntil": "2026-12-12",
             "image": "coturn/coturn:4.18.0-alpine"
+          }
+        },
+        {
+          "ruleId": "CVE-2026-71200/dependencytrack/apiserver",
+          "level": "error",
+          "message": {
+            "text": "Package: libgssapi-krb5-2\nInstalled Version: 1.21.3-5+deb13u1\nVulnerability CVE-2026-71200\nSeverity: HIGH\nFixed Version: 1.21.3-5+deb13u2\nLink: [CVE-2026-71200](https://avd.aquasec.com/nvd/cve-2026-71200)"
+          },
+          "properties": {
+            "acceptedUntil": "2026-12-16",
+            "image": "dependencytrack/apiserver:4.14.7"
+          }
+        },
+        {
+          "ruleId": "CVE-2026-71200/dependencytrack/apiserver",
+          "level": "error",
+          "message": {
+            "text": "Package: libk5crypto3\nInstalled Version: 1.21.3-5+deb13u1\nVulnerability CVE-2026-71200\nSeverity: HIGH\nFixed Version: 1.21.3-5+deb13u2\nLink: [CVE-2026-71200](https://avd.aquasec.com/nvd/cve-2026-71200)"
+          },
+          "properties": {
+            "acceptedUntil": "2026-12-16",
+            "image": "dependencytrack/apiserver:4.14.7"
+          }
+        },
+        {
+          "ruleId": "CVE-2026-71200/dependencytrack/apiserver",
+          "level": "error",
+          "message": {
+            "text": "Package: libkrb5-3\nInstalled Version: 1.21.3-5+deb13u1\nVulnerability CVE-2026-71200\nSeverity: HIGH\nFixed Version: 1.21.3-5+deb13u2\nLink: [CVE-2026-71200](https://avd.aquasec.com/nvd/cve-2026-71200)"
+          },
+          "properties": {
+            "acceptedUntil": "2026-12-16",
+            "image": "dependencytrack/apiserver:4.14.7"
+          }
+        },
+        {
+          "ruleId": "CVE-2026-71200/dependencytrack/apiserver",
+          "level": "error",
+          "message": {
+            "text": "Package: libkrb5support0\nInstalled Version: 1.21.3-5+deb13u1\nVulnerability CVE-2026-71200\nSeverity: HIGH\nFixed Version: 1.21.3-5+deb13u2\nLink: [CVE-2026-71200](https://avd.aquasec.com/nvd/cve-2026-71200)"
+          },
+          "properties": {
+            "acceptedUntil": "2026-12-16",
+            "image": "dependencytrack/apiserver:4.14.7"
           }
         },
         {
@@ -23877,17 +24504,6 @@
           "properties": {
             "acceptedUntil": "2026-12-12",
             "image": "makeplane/plane-backend:v1.4.3"
-          }
-        },
-        {
-          "ruleId": "CVE-2026-71200/postgres",
-          "level": "error",
-          "message": {
-            "text": "Package: krb5-libs\nInstalled Version: 1.22.2-r1\nVulnerability CVE-2026-71200\nSeverity: HIGH\nFixed Version: 1.22.3-r0\nLink: [CVE-2026-71200](https://avd.aquasec.com/nvd/cve-2026-71200)"
-          },
-          "properties": {
-            "acceptedUntil": "2026-12-12",
-            "image": "postgres:18.6-alpine"
           }
         },
         {
@@ -27587,6 +28203,17 @@
           }
         },
         {
+          "ruleId": "CVE-2026-85091/dependencytrack/apiserver",
+          "level": "error",
+          "message": {
+            "text": "Package: zlib1g\nInstalled Version: 1:1.3.dfsg+really1.3.1-1+b1\nVulnerability CVE-2026-85091\nSeverity: HIGH\nFixed Version: 1:1.3.dfsg+really1.3.1-1+deb13u1\nLink: [CVE-2026-85091](https://avd.aquasec.com/nvd/cve-2026-85091)"
+          },
+          "properties": {
+            "acceptedUntil": "2026-12-16",
+            "image": "dependencytrack/apiserver:4.14.6"
+          }
+        },
+        {
           "ruleId": "CVE-2026-85091/ghcr.io/catenahq/erpnext-helpdesk",
           "level": "error",
           "message": {
@@ -27749,6 +28376,72 @@
           "properties": {
             "acceptedUntil": "2027-01-17",
             "image": "twentycrm/twenty:v2.39.5"
+          }
+        },
+        {
+          "ruleId": "CVE-2026-86138/postgres",
+          "level": "error",
+          "message": {
+            "text": "Package: libxml2\nInstalled Version: 2.13.9-r2\nVulnerability CVE-2026-86138\nSeverity: HIGH\nFixed Version: 2.13.9-r4\nLink: [CVE-2026-86138](https://avd.aquasec.com/nvd/cve-2026-86138)"
+          },
+          "properties": {
+            "acceptedUntil": "2026-12-16",
+            "image": "postgres:18.7-alpine"
+          }
+        },
+        {
+          "ruleId": "CVE-2026-86139/postgres",
+          "level": "error",
+          "message": {
+            "text": "Package: libxml2\nInstalled Version: 2.13.9-r2\nVulnerability CVE-2026-86139\nSeverity: HIGH\nFixed Version: 2.13.9-r4\nLink: [CVE-2026-86139](https://avd.aquasec.com/nvd/cve-2026-86139)"
+          },
+          "properties": {
+            "acceptedUntil": "2026-12-16",
+            "image": "postgres:18.7-alpine"
+          }
+        },
+        {
+          "ruleId": "CVE-2026-86140/postgres",
+          "level": "error",
+          "message": {
+            "text": "Package: libxml2\nInstalled Version: 2.13.9-r2\nVulnerability CVE-2026-86140\nSeverity: HIGH\nFixed Version: 2.13.9-r4\nLink: [CVE-2026-86140](https://avd.aquasec.com/nvd/cve-2026-86140)"
+          },
+          "properties": {
+            "acceptedUntil": "2026-12-16",
+            "image": "postgres:18.7-alpine"
+          }
+        },
+        {
+          "ruleId": "CVE-2026-86142/postgres",
+          "level": "error",
+          "message": {
+            "text": "Package: libxml2\nInstalled Version: 2.13.9-r2\nVulnerability CVE-2026-86142\nSeverity: HIGH\nFixed Version: 2.13.9-r4\nLink: [CVE-2026-86142](https://avd.aquasec.com/nvd/cve-2026-86142)"
+          },
+          "properties": {
+            "acceptedUntil": "2026-12-16",
+            "image": "postgres:18.7-alpine"
+          }
+        },
+        {
+          "ruleId": "CVE-2026-86143/postgres",
+          "level": "error",
+          "message": {
+            "text": "Package: libxml2\nInstalled Version: 2.13.9-r2\nVulnerability CVE-2026-86143\nSeverity: HIGH\nFixed Version: 2.13.9-r4\nLink: [CVE-2026-86143](https://avd.aquasec.com/nvd/cve-2026-86143)"
+          },
+          "properties": {
+            "acceptedUntil": "2026-12-16",
+            "image": "postgres:18.7-alpine"
+          }
+        },
+        {
+          "ruleId": "CVE-2026-86144/postgres",
+          "level": "error",
+          "message": {
+            "text": "Package: libxml2\nInstalled Version: 2.13.9-r2\nVulnerability CVE-2026-86144\nSeverity: HIGH\nFixed Version: 2.13.9-r3\nLink: [CVE-2026-86144](https://avd.aquasec.com/nvd/cve-2026-86144)"
+          },
+          "properties": {
+            "acceptedUntil": "2026-12-16",
+            "image": "postgres:18.7-alpine"
           }
         },
         {
@@ -28134,17 +28827,6 @@
           "properties": {
             "acceptedUntil": "2026-12-12",
             "image": "nginx:1.31.8-alpine"
-          }
-        },
-        {
-          "ruleId": "CVE-2026-87636/postgres",
-          "level": "error",
-          "message": {
-            "text": "Package: libxslt\nInstalled Version: 1.1.43-r3\nVulnerability CVE-2026-87636\nSeverity: HIGH\nFixed Version: 1.1.43-r4\nLink: [CVE-2026-87636](https://avd.aquasec.com/nvd/cve-2026-87636)"
-          },
-          "properties": {
-            "acceptedUntil": "2026-12-12",
-            "image": "postgres:18.6-alpine"
           }
         },
         {
@@ -30169,17 +30851,6 @@
           "properties": {
             "acceptedUntil": "2026-12-12",
             "image": "nginx:1.31.8-alpine"
-          }
-        },
-        {
-          "ruleId": "CVE-2026-9947/postgres",
-          "level": "error",
-          "message": {
-            "text": "Package: libxslt\nInstalled Version: 1.1.43-r3\nVulnerability CVE-2026-9947\nSeverity: HIGH\nFixed Version: 1.1.43-r4\nLink: [CVE-2026-9947](https://avd.aquasec.com/nvd/cve-2026-9947)"
-          },
-          "properties": {
-            "acceptedUntil": "2026-12-12",
-            "image": "postgres:18.6-alpine"
           }
         },
         {
