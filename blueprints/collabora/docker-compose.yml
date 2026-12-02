@@ -1,6 +1,6 @@
 x-catena:
   schema: 2
-  requires_catena: 0.12.2
+  requires_catena: 0.13.4
   env:
     DOMAIN_HOST:
       managed: {expr: "office.{{ cloudflare_zone }}"}
@@ -8,6 +8,8 @@ x-catena:
       managed: {expr: "collabora"}
     OFFICE_URL:
       managed: {expr: "https://office.{{ cloudflare_zone }}"}
+    WOPI_HOST:
+      managed: {expr: 'nextcloud\.{{ cloudflare_zone | regex_escape }}'}
     UPDATE_LEVEL:
       setting: {default: "major", label: {en: "Automatic updates: major, minor, patch or off", fr: "Mises à jour automatiques : major, minor, patch ou off"}}
   provides:
@@ -34,10 +36,10 @@ services:
       restart_policy:
         condition: any
     environment:
-      # Regex of WOPI hosts allowed to use this CODE instance. The
-      # `nextcloud\..*` pattern matches any `nextcloud.<zone>` FQDN;
-      # one Nextcloud per VPS makes this precise enough.
-      domain: 'nextcloud\..*'
+      # The one WOPI host allowed to use this CODE instance. WOPI_HOST is the
+      # Nextcloud address with its dots escaped (a managed key), so the alias
+      # group matches that host alone, over HTTPS on 443.
+      aliasgroup1: "https://${WOPI_HOST}:443"
       # Traefik (Cloudflare Tunnel upstream) terminates TLS; coolwsd
       # speaks plain HTTP on 9980 inside the catena-network. The
       # ssl.termination flag tells coolwsd to emit https:// URLs in
