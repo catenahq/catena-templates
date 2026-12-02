@@ -6,7 +6,7 @@
 # callbackUrl answers {"status": "<name>"} and, before any connection to the callback,
 # answers WopiHostNotAllowed for a host outside the alias groups. The helper shares the
 # network of the collabora container and asks 127.0.0.1:9980. The deployed Nextcloud host
-# is the editor's own host with "office." replaced by "nextcloud.", the address WOPI_HOST
+# is the editor's own host with "office." swapped for "nextcloud.", the address WOPI_HOST
 # holds. The isolated editor has no Nextcloud behind that name, so the allowed host gets
 # any answer but WopiHostNotAllowed (a later connection error is not a denial); every
 # other host must get WopiHostNotAllowed. An unrelated host is probed before and after the
