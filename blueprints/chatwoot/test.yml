@@ -10,7 +10,9 @@
 # contact live in the database and the file in the volume, so the assert runs the same
 # way and counts exactly one account of that name, one contact in it and reads the
 # attachment back through Active Storage, which must hold fixture-<run>. A failed
-# check exits 3, which ends the retries.
+# check exits 3, which ends the retries. A second assert asks the address over HTTP: GET /
+# does not redirect to the onboarding page, and the super admin the first start makes from
+# the block's generated credentials (read from the container environment) signs in.
 #
 # {{ run_id }} is supplied by the bench at execution time and each
 # {{ container_* }} is resolved from `docker ps` before invoking.
@@ -96,3 +98,54 @@ assert:
         done
     expect_stdout_contains: "account ok: catena-{{ run_id }} with its contact catena-{{ run_id }}@catena.test"
     timeout_s: 1200
+
+  # The address of a fresh install offers no onboarding page, and the super admin the first
+  # start makes from the block's generated credentials signs in. The credentials are read from
+  # the container's own environment inside the Ruby process, so none reaches a command line.
+  - name: no_onboarding_and_super_admin_signs_in
+    type: docker_exec
+    container: "{{ container_rails }}"
+    command:
+      - sh
+      - -c
+      - |
+        set -eu
+        cat > /tmp/catena-signin.rb <<'RUBY'
+        require "net/http"
+        require "json"
+        def call(request)
+          request["X-Forwarded-Proto"] = "https"
+          tries = 0
+          begin
+            Net::HTTP.start("127.0.0.1", 3000, open_timeout: 10, read_timeout: 30) { |http| http.request(request) }
+          rescue Errno::ECONNREFUSED, Timeout::Error
+            tries += 1
+            raise if tries >= 20
+            sleep 5
+            retry
+          end
+        end
+        root = call(Net::HTTP::Get.new("/"))
+        where = root["location"].to_s
+        if where.include?("onboarding") || root.body.to_s.include?("installation/onboarding")
+          warn "GET / of the installation offers the onboarding page (#{root.code} #{where})"
+          exit 3
+        end
+        email = ENV.fetch("CHATWOOT_ADMIN_EMAIL")
+        login = Net::HTTP::Post.new("/auth/sign_in", "Content-Type" => "application/json")
+        login.body = JSON.generate(email: email, password: ENV.fetch("CHATWOOT_ADMIN_PASSWORD"))
+        answer = call(login)
+        data = begin
+          JSON.parse(answer.body)["data"] || {}
+        rescue JSON::ParserError
+          {}
+        end
+        if answer.code != "200" || data["email"].to_s.downcase != email.downcase
+          warn "the super admin #{email} does not sign in (#{answer.code})"
+          exit 3
+        end
+        puts "onboarding absent and super admin signed in: #{email}"
+        RUBY
+        bundle exec rails runner /tmp/catena-signin.rb
+    expect_stdout_contains: "onboarding absent and super admin signed in:"
+    timeout_s: 600
