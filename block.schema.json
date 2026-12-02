@@ -384,7 +384,7 @@
       "type": "object",
       "additionalProperties": false,
       "required": ["service"],
-      "description": "How the boot probe checks the application: it starts service alone, with no environment, capped at memory, and runs check in it until it exits 0 or timeout_seconds pass. Without check, lifecycle.ready answers, which then names the same service. A block holds no $ and names no image of its file.",
+      "description": "How the boot probe checks the application: it starts service alone, with no environment unless env_file is set, capped at memory, and runs check in it until it exits 0 or timeout_seconds pass. Without check, lifecycle.ready answers, which then names the same service. A block holds no $ and names no image of its file.",
       "properties": {
         "service": { "type": "string", "minLength": 1, "description": "Compose service the probe starts." },
         "user": { "type": "string", "description": "User to exec the check as." },
@@ -402,6 +402,10 @@
         "check": {
           "$ref": "#/$defs/argv",
           "description": "A command, run through docker exec with no shell, that exits 0 once the application came up."
+        },
+        "env_file": {
+          "type": "boolean",
+          "description": "Start the probe service with its environment from the restored .env, secrets included, through a file docker reads; never by an argument."
         }
       }
     },
