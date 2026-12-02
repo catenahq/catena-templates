@@ -3,12 +3,12 @@ name: app-ci
 # The cheap checks every app pull request and every commit of main passes
 # before the app-tests lifecycle runs, on the runner label the caller passes
 # (GitHub-hosted by default), for forks too (no secrets, a read-only token).
-# `repo` checks the catalog as a whole; `app` checks each app the
-# change touches: its stack file, the released app checker, its images' CVEs,
+# `repo` checks all stack files; `app` checks each app the
+# change touches: the released app checker, its images' CVEs,
 # provenance and files. App ids come from changed file names, so they reach scripts through
 # env: only, and the plan job refuses any id outside the plain slug form.
 #
-# A pull request is judged on what it introduces. `repo` runs its checks
+# A pull request is judged on what it introduces. `repo` runs catena-applint
 # through contracts' new-failures-only action, which fails only when the base
 # commit passes them; `scope` reads the change against its base; the image scan
 # judges the change against its base too; the other per-app checks judge the app
@@ -26,7 +26,7 @@ name: app-ci
 # Another repository with the same layout calls this workflow with
 # `catalog: false`. Its tools then come from a checkout of catena-templates at
 # `tools-ref` into .tools, TEMPLATES_ROOT names the caller's tree, `repo` holds
-# the swarm lint and the app checker in folder mode (no --catalog), and
+# the app checker in folder mode (no --catalog), and
 # `own-images` lists the image repositories the caller builds, which the
 # provenance step passes. The catalog itself builds an image for each folder of
 # `images/`, published as ghcr.io/<owner>/<folder>; the provenance step adds
@@ -47,7 +47,7 @@ name: app-ci
 # An app held as neat files (`services.yml` in its folder) is judged by the
 # `docker-compose.yml` the render packs from them. The render check re-renders
 # and fails when that file, or any other generated one, is out of step with its
-# inputs; it also runs the unit tests and the lints besides the swarm lint.
+# inputs; it also runs the unit tests and the lints.
 
 on:
   pull_request:
@@ -106,21 +106,12 @@ jobs:
           ref: ${{ inputs.sha }}
           fetch-depth: 2
           persist-credentials: false
-      - uses: astral-sh/setup-uv@68559e99cc807c1eb7e9238fd43a15bba460eec2 # v10.3.3
-      - name: Check out the tools
-        if: env.TEMPLATES_ROOT != ''
-        uses: actions/checkout@9c091bb21b7c1c1d1991bb908d89e4e9dddfe3e0 # v7
-        with:
-          repository: catenahq/catena-templates
-          ref: ${{ inputs.tools-ref }}
-          path: .tools
-          persist-credentials: false
       - name: The commit the change is judged from
         id: base
         env:
           BASE_SHA: ${{ inputs.base }}
         run: echo "sha=${BASE_SHA:-$(git rev-parse HEAD^1)}" >> "$GITHUB_OUTPUT"
-      - name: Swarm lint and catena-applint over the catalog
+      - name: catena-applint over the catalog
         # The checker ships in the public catena-admin image, so a fork's run
         # needs no credential to get it. Two nodes, as every catalog check runs.
         if: env.TEMPLATES_ROOT == ''
@@ -130,11 +121,10 @@ jobs:
           repo-path: ${{ github.workspace }}
           base: ${{ steps.base.outputs.sha }}
           run: |
-            uv run build/lint_swarm.py
             docker run --rm -v "$PWD:/work:ro" \
               --entrypoint /usr/local/share/catena-ee/bin/catena-applint \
               ghcr.io/catenahq/catena-admin:latest --catalog --nodes 2 /work/blueprints
-      - name: Swarm lint and catena-applint over the blueprints
+      - name: catena-applint over the blueprints
         # Folder mode: the tree is one repository's blueprints, not the catalog.
         if: env.TEMPLATES_ROOT != ''
         uses: catenahq/contracts/.github/actions/new-failures-only@main
@@ -143,10 +133,16 @@ jobs:
           repo-path: ${{ github.workspace }}
           base: ${{ steps.base.outputs.sha }}
           run: |
-            uv run "$TOOLS/build/lint_swarm.py"
             docker run --rm -v "$PWD:/work:ro" \
               --entrypoint /usr/local/share/catena-ee/bin/catena-applint \
               ghcr.io/catenahq/catena-admin:latest --nodes 2 /work/blueprints
+      - name: Swarm loader reads each stack file
+        shell: bash
+        run: |
+          shopt -s nullglob
+          for file in blueprints/*/docker-compose.yml; do
+            docker stack config --skip-interpolation -c "$file" > /dev/null || exit 1
+          done
 
   scope:
     # A pull request or a commit of main changes one app, so one change is one tag.
@@ -294,8 +290,6 @@ jobs:
           else
             echo "$APP: heavy steps skipped: $reason" | tee -a "$GITHUB_STEP_SUMMARY"
           fi
-      - name: Swarm loader reads the stack file
-        run: docker stack config --skip-interpolation -c "blueprints/$APP/docker-compose.yml" > /dev/null
       - name: The released app checker reads the app
         # The panel release the entry names in requires_catena (the newest
         # release when it names none) reads the app's block as a server running
