@@ -1,6 +1,6 @@
 services:
   frontend:
-    image: dependencytrack/frontend:4.14.6
+    image: dependencytrack/frontend:4.14.7
     deploy:
       restart_policy:
         condition: any
@@ -33,7 +33,7 @@ services:
       default: {}
 
   apiserver:
-    image: dependencytrack/apiserver:4.14.6
+    image: dependencytrack/apiserver:4.14.7
     deploy:
       restart_policy:
         condition: any
