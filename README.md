@@ -43,7 +43,6 @@ lib/                     # the build library
   render.py              # inputs -> the generated blueprint files; the catalog document
                          # and the preview page
   logo.py                # a project's logo -> a square PNG (build/logo.py)
-  swarm_lint.py          # the swarm-stack-file compatibility gate
   quiesce_lint.py        # security lint over what a host acts on
                          # unattended: quiesce + lifecycle commands,
                          # sign-in labels
@@ -61,7 +60,7 @@ lib/                     # the build library
 
 build/                   # thin entrypoints
   render.py  catalog.py  preview.py  validate.py  lint_quiesce.py  lint_postgres_pins.py
-  lint_swarm.py  import_registry.py  app_check.py  versions.py  adopt.py  pack.py
+  import_registry.py  app_check.py  versions.py  adopt.py  pack.py
 
 catalog-meta.json        # hand-edited; the template order + sizing header
 catalog-aliases.json     # optional; the importer's aliases
@@ -499,8 +498,8 @@ input of its `workflow_call` sets another label) for every pull
 request, forks included (no secret, a read-only token). The app-tests lifecycle
 runs later and elsewhere. One job covers the catalog:
 
-- The swarm lint (`build/lint_swarm.py`) and `catena-applint --catalog --nodes 2` over
-  `blueprints/`, run from the public catena-admin image. The unit tests, the other
+- `catena-applint --catalog --nodes 2` over `blueprints/`, run from the public
+  catena-admin image, then `docker stack config` over each packed compose. The unit tests, the
   lints and the render drift check (the render packs each app held as neat files,
   and the committed `docker-compose.yml` must equal that render) run in
   the checks of `.github/checks.yml` only (`bash ci/run render`, `schema` and
@@ -508,7 +507,6 @@ runs later and elsewhere. One job covers the catalog:
 
 Then one job per app the change touches (`blueprints/<id>/**`), each running:
 
-- `docker stack config` on the app's compose file.
 - `catena-applint` from the catena-admin image of the release the entry's
   compose block's `requires_catena` names (the newest release when it names none) over
   the blueprints: an `error` finding in the app's own compose file fails the
@@ -545,7 +543,7 @@ Then one job per app the change touches (`blueprints/<id>/**`), each running:
   reason above it) passes; any other content of that path is scanned.
 
 The first step of the job reads the change's classes (see "Change classes"). The
-stack config and the released app checker always run. The image pulls,
+released app checker always runs. The image pulls,
 provenance, scanctl and ClamAV, the heavy steps, run when the change touches the
 runtime. A change of verification or presentation alone skips them when the
 app's last runtime change at or before the change's base has an `app-ci` status of
@@ -594,8 +592,8 @@ refuses a called workflow that asks for more than its caller grants. A repositor
 every time. `app-dispatch.yml` and `app-tag.yml` take the
 secrets `RENOVATE_APP_CLIENT_ID` and `RENOVATE_APP_PRIVATE_KEY`. With `catalog`
 false a called workflow checks out catena-templates at `tools-ref` into
-`.tools` and sets `TEMPLATES_ROOT` to the caller's tree. It runs the swarm lint
-and `catena-applint --nodes 2 blueprints` (no `--catalog`);
+`.tools` and sets `TEMPLATES_ROOT` to the caller's tree. It runs
+`catena-applint --nodes 2 blueprints` (no `--catalog`) and `docker stack config`;
 `own-images` reaches the provenance step as `PROVENANCE_OWN_IMAGES`. With
 `catalog` true every step runs as written above, under the names `app-checks`
 and `scope`.

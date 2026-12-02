@@ -210,7 +210,7 @@ The client host runs a single-node swarm carrying the catena services, and
 every template deploys onto it. `docker stack
 deploy` reads these files, not `docker compose up`, and the two loaders
 differ in ways that are not symmetric. Four rules follow, all enforced by
-`make lint` (`lib/swarm_lint.py`):
+`catena-applint` (run by app-ci from the catena-admin image):
 
 - **There is no start ordering.** `depends_on` is accepted by the loader,
   dropped by the deploy, and reported by nothing -- so it is banned outright
@@ -240,8 +240,7 @@ file has no inline content form, and its `configs.file` reads a path beside
 the compose that a host does not have: it adds the compose byte for byte.
 `docker stack config` cannot see the problem, because it resolves the path
 against this repository, where the file does sit next to the compose. Config
-files a template needs are written by the service's own entrypoint, and the
-lint offers every inline script to the interpreter it names.
+files a template needs are written by the service's own entrypoint.
 
 ## Naming and identity
 
@@ -306,10 +305,8 @@ it. The stop form (`quiesce: {stop: true}`) names no service.
    values the host's settings sync writes), an imported entry's pending
    findings (no app checker error, and no record that the checker did not
    run), the Postgres pin check (a partial pin declares its `partial_line`
-   rule in the block), and the
-   swarm-compatibility gate above (which also offers each file to the real
-   `docker stack config` loader when docker is on PATH, because the ban list
-   was written against one docker version and the loader is the authority).
+   rule in the block). The swarm-compatibility gate above is `catena-applint`,
+   and app-ci also offers each packed compose to `docker stack config`.
 
 ## Add a new template
 
