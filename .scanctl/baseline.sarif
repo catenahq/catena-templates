@@ -4454,6 +4454,72 @@
           }
         },
         {
+          "ruleId": "CVE-2026-140044/dependencytrack/frontend",
+          "level": "error",
+          "message": {
+            "text": "Package: busybox\nInstalled Version: 1.37.0-r31\nVulnerability CVE-2026-140044\nSeverity: HIGH\nFixed Version: 1.37.0-r32\nLink: [CVE-2026-140044](https://avd.aquasec.com/nvd/cve-2026-140044)"
+          },
+          "properties": {
+            "acceptedUntil": "2026-12-16",
+            "image": "dependencytrack/frontend:4.14.7"
+          }
+        },
+        {
+          "ruleId": "CVE-2026-140044/dependencytrack/frontend",
+          "level": "error",
+          "message": {
+            "text": "Package: busybox-binsh\nInstalled Version: 1.37.0-r31\nVulnerability CVE-2026-140044\nSeverity: HIGH\nFixed Version: 1.37.0-r32\nLink: [CVE-2026-140044](https://avd.aquasec.com/nvd/cve-2026-140044)"
+          },
+          "properties": {
+            "acceptedUntil": "2026-12-16",
+            "image": "dependencytrack/frontend:4.14.7"
+          }
+        },
+        {
+          "ruleId": "CVE-2026-140044/dependencytrack/frontend",
+          "level": "error",
+          "message": {
+            "text": "Package: ssl_client\nInstalled Version: 1.37.0-r31\nVulnerability CVE-2026-140044\nSeverity: HIGH\nFixed Version: 1.37.0-r32\nLink: [CVE-2026-140044](https://avd.aquasec.com/nvd/cve-2026-140044)"
+          },
+          "properties": {
+            "acceptedUntil": "2026-12-16",
+            "image": "dependencytrack/frontend:4.14.7"
+          }
+        },
+        {
+          "ruleId": "CVE-2026-140044/postgres",
+          "level": "error",
+          "message": {
+            "text": "Package: busybox\nInstalled Version: 1.37.0-r31\nVulnerability CVE-2026-140044\nSeverity: HIGH\nFixed Version: 1.37.0-r32\nLink: [CVE-2026-140044](https://avd.aquasec.com/nvd/cve-2026-140044)"
+          },
+          "properties": {
+            "acceptedUntil": "2026-12-16",
+            "image": "postgres:18.7-alpine"
+          }
+        },
+        {
+          "ruleId": "CVE-2026-140044/postgres",
+          "level": "error",
+          "message": {
+            "text": "Package: busybox-binsh\nInstalled Version: 1.37.0-r31\nVulnerability CVE-2026-140044\nSeverity: HIGH\nFixed Version: 1.37.0-r32\nLink: [CVE-2026-140044](https://avd.aquasec.com/nvd/cve-2026-140044)"
+          },
+          "properties": {
+            "acceptedUntil": "2026-12-16",
+            "image": "postgres:18.7-alpine"
+          }
+        },
+        {
+          "ruleId": "CVE-2026-140044/postgres",
+          "level": "error",
+          "message": {
+            "text": "Package: ssl_client\nInstalled Version: 1.37.0-r31\nVulnerability CVE-2026-140044\nSeverity: HIGH\nFixed Version: 1.37.0-r32\nLink: [CVE-2026-140044](https://avd.aquasec.com/nvd/cve-2026-140044)"
+          },
+          "properties": {
+            "acceptedUntil": "2026-12-16",
+            "image": "postgres:18.7-alpine"
+          }
+        },
+        {
           "ruleId": "CVE-2026-107891/awesometechnologies/synapse-admin",
           "level": "error",
           "message": {
