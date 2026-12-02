@@ -20,8 +20,8 @@ Image findings accepted for 30 days sit in `.scanctl/baseline.sarif`; `scanctl a
 
 ## dependency-track
 
-- `dependencytrack/apiserver:4.14.6`: no fixed upstream image: it is the newest release tag (2026-10-25) and carries jackson-core and jackson-databind 2.22.0 (fixed in 2.22.3), micrometer-core 1.16.4 (fixed in 1.16.6), zlib1g 1:1.3.dfsg+really1.3.1-1+b1 (fixed in 1:1.3.dfsg+really1.3.1-1+deb13u1) and apt 3.0.3 (fixed in 3.0.4).
-- `dependencytrack/frontend:4.14.6`: no fixed upstream image: it is the newest release tag (2026-10-25) and carries brotli-libs 1.2.0-r1 (fixed in 1.2.1-r0), curl 8.22.0-r0 (fixed in 8.23.0-r0), libexpat 2.8.5-r0 (fixed in 2.10.0-r0), libxslt 1.1.43-r3 (fixed in 1.1.43-r4) and musl 1.2.6-r2 (fixed in 1.2.6-r3).
+- `dependencytrack/apiserver:4.14.7`: no fixed upstream image: it is the newest release tag (2026-11-12) and carries libc 2.41-12+deb13u4 (fixed in 2.41-12+deb13u5) and libkrb5 1.21.3-5+deb13u1 (fixed in 1.21.3-5+deb13u2).
+- `dependencytrack/frontend:4.14.7`: no fixed upstream image: it is the newest release tag (2026-11-12) and carries brotli-libs 1.2.0-r1 (fixed in 1.2.1-r0), curl 8.22.0-r0 (fixed in 8.23.0-r0), libexpat 2.8.5-r0 (fixed in 2.10.0-r0), libxslt 1.1.43-r3 (fixed in 1.1.43-r4) and musl 1.2.6-r2 (fixed in 1.2.6-r3).
 
 ## easyappointments
 
@@ -136,4 +136,4 @@ Image findings accepted for 30 days sit in `.scanctl/baseline.sarif`; `scanctl a
 - `mariadb:12.3.3`: no fixed upstream image: it is the newest 12.3 tag of its line (2026-11-12) and carries apt 2.8.3 (fixed in 2.8.4ubuntu0.1) and stdlib v1.24.6 (fixed in 1.26.10). Pinned by espocrm, kimai, mautic, wordpress.
 - `mariadb:13.0.2`: no fixed upstream image: it is the newest 13.0 tag of its line (2026-11-12) and carries apt 3.2.0 (fixed in 3.2.1ubuntu0.1) and stdlib v1.24.6 (fixed in 1.26.10). Pinned by easyappointments, invoiceninja.
 - `nginx:1.31.8-alpine`: no fixed upstream image: it is the newest tag of its line (2026-11-12) and carries libxslt 1.1.43-r3 (fixed in 1.1.43-r4). Pinned by invoiceninja, mailserver, wordpress.
-- `postgres:18.6-alpine`: no fixed upstream image: it is the newest 18 tag of its line (2026-11-12) and carries stdlib v1.24.6 (fixed in 1.26.10) and krb5-libs 1.22.2-r1 (fixed in 1.22.3-r0). Pinned by docuseal, element, n8n, nextcloud, outline, plane, postiz, twenty, umami, windshift, zammad.
+- `postgres:18.7-alpine`: no fixed upstream image: it is the newest 18 tag of its line (2026-11-12) and carries stdlib v1.24.6 (fixed in 1.26.10) and krb5-libs 1.22.2-r1 (fixed in 1.22.3-r0). Pinned by docuseal, element, n8n, nextcloud, outline, plane, postiz, twenty, umami, windshift, zammad.
