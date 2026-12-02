@@ -1,9 +1,21 @@
-# Test for the collabora template: the editor keeps no data, so the check is its
-# image's own health probe, run after the install, the restore and each update.
+# Test for the collabora template: the editor keeps no data, so the checks are its
+# image's own health probe and the WOPI host restriction, run after the install, the
+# restore and each update.
+#
+# The restriction is asked of the server itself. POST /hosting/wopiAccessCheck with a
+# callbackUrl answers {"status": "<name>"} and, before any connection to the callback,
+# answers WopiHostNotAllowed for a host outside the alias groups. The helper shares the
+# network of the collabora container and asks 127.0.0.1:9980. The deployed Nextcloud host
+# is the editor's own host with "office." replaced by "nextcloud.", the address WOPI_HOST
+# holds. The isolated editor has no Nextcloud behind that name, so the allowed host gets
+# any answer but WopiHostNotAllowed (a later connection error is not a denial); every
+# other host must get WopiHostNotAllowed. An unrelated host is probed before and after the
+# allowed one, since a server that learns the first host to connect admits the second.
 
 id: collabora
 description: >-
-  coolwsd answers its own probe.
+  coolwsd answers its own probe, and refuses WOPI requests from every host but the
+  deployed Nextcloud.
 
 assert:
   - name: coolwsd_answers_its_probe
@@ -14,3 +26,54 @@ assert:
       - --probe
       - --use-env-vars
     timeout_s: 30
+
+  - name: only_the_deployed_nextcloud_is_a_wopi_host
+    type: docker_exec
+    container: "{{ helper_collabora }}"
+    command:
+      - python3
+      - -c
+      - |
+        import json, sys, urllib.error, urllib.request
+        def fail(message):
+            sys.stderr.write(message + "\n")
+            sys.exit(1)
+        def check(host):
+            body = json.dumps({"callbackUrl": "https://" + host + "/wopi/files/1"}).encode()
+            req = urllib.request.Request("http://127.0.0.1:9980/hosting/wopiAccessCheck", data=body,
+                                         method="POST", headers={"Content-Type": "application/json"})
+            try:
+                text = urllib.request.urlopen(req, timeout=30).read().decode("utf-8", "replace")
+            except (urllib.error.URLError, OSError) as e:
+                fail("wopiAccessCheck for %s gave no decision: %s" % (host, e))
+            try:
+                status = json.loads(text)["status"]
+            except (ValueError, KeyError, TypeError):
+                fail("wopiAccessCheck for %s answered no status: %.200s" % (host, text))
+            return status
+        office = "{{ route_host_collabora }}"
+        if not office.startswith("office."):
+            fail("the editor's host %s does not start with office." % office)
+        zone = office[len("office."):]
+        allowed = "nextcloud." + zone
+        zone_dots = zone.replace(".", "x")
+        denied = [
+            "untrusted.example.net",
+            "nextcloud.other-zone.example.net",
+            "nextcloudx" + zone,
+            "nextcloud." + zone_dots,
+            "evil-" + allowed,
+            allowed + ".example.net",
+        ]
+        for host in denied:
+            if check(host) != "WopiHostNotAllowed":
+                fail("%s is not refused as a WOPI host" % host)
+        status = check(allowed)
+        if status == "WopiHostNotAllowed":
+            fail("the deployed Nextcloud host %s is refused as a WOPI host" % allowed)
+        for host in denied:
+            if check(host) != "WopiHostNotAllowed":
+                fail("%s is admitted as a WOPI host once %s connected" % (host, allowed))
+        print("wopi hosts restricted to " + allowed)
+    expect_stdout_contains: "wopi hosts restricted to nextcloud."
+    timeout_s: 120
