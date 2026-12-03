@@ -16,9 +16,14 @@ name: app-main
 # its last change) from the last change's parent, and `verdict` and `dispatch`
 # post and send as for a push.
 #
-# This workflow serves catena-templates alone; other repositories call app-ci,
-# app-dispatch and app-tag directly. The commits of a push are all processed:
-# no concurrency group cancels a run.
+# Another repository with the same layout, whose `main` takes direct pushes,
+# calls this workflow from its own push trigger with `catalog: false`: its tools
+# then come from a checkout of catena-templates at `tools-ref` into .tools and
+# TEMPLATES_ROOT names the caller's tree. app-tag holds back a tag in that
+# repository too until the app's last change has the `app-ci` success this
+# workflow posts. The caller grants `contents: read`, `actions: read` and
+# `statuses: write`. The commits of a push are all processed: no concurrency
+# group cancels a run.
 
 on:
   push:
@@ -29,18 +34,43 @@ on:
         description: comma-separated app ids whose last change on main is judged again
         type: string
         required: true
+  workflow_call:
+    inputs:
+      catalog:
+        description: true for the catalog itself, false for another repository's tree
+        type: boolean
+        default: true
+      tools-ref:
+        description: the catena-templates ref the tools are checked out at when catalog is false
+        type: string
+        default: main
+      own-images:
+        description: comma-separated image repositories (no tag) the caller builds itself
+        type: string
+        default: ''
+      runner:
+        description: runs-on label of every job
+        type: string
+        default: ubuntu-26.04
+    secrets:
+      RENOVATE_APP_CLIENT_ID:
+        required: true
+      RENOVATE_APP_PRIVATE_KEY:
+        required: true
 
 permissions:
   contents: read
 
+env:
+  TEMPLATES_ROOT: ${{ format('{0}', inputs.catalog) == 'false' && github.workspace || '' }}
+  TOOLS: ${{ format('{0}', inputs.catalog) == 'false' && '.tools' || '.' }}
+
 jobs:
   list:
-    runs-on: ubuntu-26.04
+    runs-on: ${{ inputs.runner || 'ubuntu-26.04' }}
     permissions:
       contents: read
       actions: read
-    env:
-      TOOLS: .
     outputs:
       commits: ${{ steps.split.outputs.commits }}
       shas: ${{ steps.split.outputs.shas }}
@@ -50,6 +80,14 @@ jobs:
       - uses: actions/checkout@9c091bb21b7c1c1d1991bb908d89e4e9dddfe3e0 # v7
         with:
           fetch-depth: 0
+          persist-credentials: false
+      - name: Check out the tools
+        if: env.TEMPLATES_ROOT != ''
+        uses: actions/checkout@9c091bb21b7c1c1d1991bb908d89e4e9dddfe3e0 # v7
+        with:
+          repository: catenahq/catena-templates
+          ref: ${{ inputs.tools-ref }}
+          path: .tools
           persist-credentials: false
       - uses: astral-sh/setup-uv@68559e99cc807c1eb7e9238fd43a15bba460eec2 # v10.3.3
       - name: The commits of the push, or the last changes of the named apps
@@ -146,8 +184,13 @@ jobs:
       fail-fast: false
       matrix:
         commit: ${{ fromJSON(needs.list.outputs.commits) }}
-    uses: ./.github/workflows/app-ci.yml
+    # The absolute form resolves the same for a caller in another repository.
+    uses: catenahq/catena-templates/.github/workflows/app-ci.yml@main
     with:
+      catalog: ${{ format('{0}', inputs.catalog) != 'false' }}
+      tools-ref: ${{ inputs.tools-ref || 'main' }}
+      own-images: ${{ inputs.own-images }}
+      runner: ${{ inputs.runner || 'ubuntu-26.04' }}
       sha: ${{ matrix.commit.check }}
       base: ${{ matrix.commit.parent }}
       apps: ${{ matrix.commit.apps }}
@@ -159,7 +202,7 @@ jobs:
   verdict:
     needs: [list, checks]
     if: always() && needs.list.result == 'success' && (needs.list.outputs.shas != '' || needs.list.outputs.reused != '')
-    runs-on: ubuntu-26.04
+    runs-on: ${{ inputs.runner || 'ubuntu-26.04' }}
     permissions:
       actions: read
       statuses: write
@@ -255,8 +298,12 @@ jobs:
   dispatch:
     needs: verdict
     if: ${{ !cancelled() && needs.verdict.result == 'success' && needs.verdict.outputs.passed != '' }}
-    uses: ./.github/workflows/app-dispatch.yml
+    uses: catenahq/catena-templates/.github/workflows/app-dispatch.yml@main
     with:
+      catalog: ${{ format('{0}', inputs.catalog) != 'false' }}
+      tools-ref: ${{ inputs.tools-ref || 'main' }}
+      own-images: ${{ inputs.own-images }}
+      runner: ${{ inputs.runner || 'ubuntu-26.04' }}
       commits: ${{ needs.verdict.outputs.passed }}
     secrets:
       RENOVATE_APP_CLIENT_ID: ${{ secrets.RENOVATE_APP_CLIENT_ID }}
