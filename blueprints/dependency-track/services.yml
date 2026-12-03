@@ -1,6 +1,6 @@
 services:
   frontend:
-    image: dependencytrack/frontend:4.14.7
+    image: dependencytrack/frontend:5.2.2
     deploy:
       restart_policy:
         condition: any
