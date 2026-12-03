@@ -40,6 +40,11 @@ name: app-tag
 # with the same App. Runs are not queued behind each other, which would drop all
 # but the newest waiting event: a run whose new tag another run created first
 # reads the tags again and plans that app once more.
+# For each app it tags, the artifact `app-tests-<app>` of the run is read with a
+# token limited to `actions: read` on ops; `build/sizing_proposal.py` turns the
+# figures the run measured into a commit on the branch `sizing/<app>` that
+# changes `blueprints/<app>/app.json` alone, and the one open pull request of
+# that branch is opened or updated.
 #
 # Another repository with the same layout calls this workflow with
 # `catalog: false`: its tools come from a checkout of catena-templates at
@@ -195,4 +200,66 @@ jobs:
                   read -r action tag from <<< "$plan" ;;
               esac
             done
+          done 3< "$RUNNER_TEMP/plan.txt"
+      # The sizing an app-tests run measured goes to a pull request, never to main:
+      # the run's artifact lives in the ops repository, read with its own token.
+      - name: Mint a token that reads the app-tests run
+        id: run-token
+        uses: actions/create-github-app-token@f418cff399f7aef4c2f0ad47e25ca7a6abbdd6fc # v3.4.0
+        with:
+          client-id: ${{ secrets.RENOVATE_APP_CLIENT_ID }}
+          private-key: ${{ secrets.RENOVATE_APP_PRIVATE_KEY }}
+          owner: ${{ github.repository_owner }}
+          repositories: ops
+          permission-actions: read
+      - name: Mint a token that opens the sizing pull request
+        id: pr-token
+        uses: actions/create-github-app-token@f418cff399f7aef4c2f0ad47e25ca7a6abbdd6fc # v3.4.0
+        with:
+          client-id: ${{ secrets.RENOVATE_APP_CLIENT_ID }}
+          private-key: ${{ secrets.RENOVATE_APP_PRIVATE_KEY }}
+          owner: ${{ github.repository_owner }}
+          repositories: ${{ github.event.repository.name }}
+          permission-contents: write
+          permission-pull-requests: write
+      - name: Open or update the sizing pull request of each tagged app
+        env:
+          RUN_TOKEN: ${{ steps.run-token.outputs.token }}
+          PR_TOKEN: ${{ steps.pr-token.outputs.token }}
+          REPO: ${{ github.repository }}
+          DEFAULT_BRANCH: ${{ github.event.repository.default_branch }}
+        run: |
+          set -euo pipefail
+          run_id="${RUN##*/}"
+          base="$(git rev-parse HEAD)"
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          while read -r app action tag from <&3; do
+            [ "$action" = create ] || continue
+            dir="$RUNNER_TEMP/sizing-$app"
+            rm -rf "$dir"
+            if ! GH_TOKEN="$RUN_TOKEN" gh run download "$run_id" --repo "$OWNER/ops" -n "app-tests-$app" -D "$dir"; then
+              echo "::warning::$app: run $run_id has no artifact app-tests-$app"; continue
+            fi
+            figures="$(uv run "$TOOLS/build/sizing_proposal.py" check "$app" "$dir/$app/result.json")"
+            [ -n "$figures" ] || { echo "$app: the run proposes no sizing"; continue; }
+            branch="sizing/$app"
+            git checkout -q -B "$branch" "$base"
+            uv run "$TOOLS/build/sizing_proposal.py" apply "$app" "$dir/$app/result.json" > /dev/null
+            if git diff --quiet -- "blueprints/$app/app.json"; then
+              echo "$app: sizing already holds $figures"; git checkout -q --detach "$base"; continue
+            fi
+            git add "blueprints/$app/app.json"
+            git commit -q -m "chore($app): sizing measured by app-tests" -m "$figures, from $RUN"
+            git push -q --force "https://x-access-token:$PR_TOKEN@github.com/$REPO.git" "$branch"
+            git checkout -q --detach "$base"
+            body="The app-tests run $RUN measured $figures for $app."
+            open="$(GH_TOKEN="$PR_TOKEN" gh pr list --repo "$REPO" --head "$branch" --state open --json number --jq '.[0].number // empty')"
+            if [ -n "$open" ]; then
+              GH_TOKEN="$PR_TOKEN" gh pr edit "$open" --repo "$REPO" --body "$body"
+              echo "$app: updated sizing pull request #$open"
+            else
+              GH_TOKEN="$PR_TOKEN" gh pr create --repo "$REPO" --head "$branch" --base "$DEFAULT_BRANCH" \
+                --title "chore($app): sizing measured by app-tests" --body "$body"
+            fi
           done 3< "$RUNNER_TEMP/plan.txt"
