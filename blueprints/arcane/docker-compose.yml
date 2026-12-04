@@ -13,9 +13,6 @@ x-catena:
       setting: {default: "admin-only", label: {en: "Access: public, private or admin-only", fr: "Accès : public, private ou admin-only"}}
     UPDATE_LEVEL:
       setting: {default: "major", label: {en: "Automatic updates: major, minor, patch or off", fr: "Mises à jour automatiques : major, minor, patch ou off"}}
-  # The backup stops the server: arcane-data holds the SQLite database and the
-  # projects folder (/app/data/projects) in one volume, and a live copy would tear them.
-  quiesce: {stop: true}
   # The image has no shell, curl or wget. verify runs Arcane's own health
   # command, which asks the running server for /api/health over the loopback.
   hooks:
@@ -31,7 +28,7 @@ x-catena:
 
 services:
   arcane:
-    image: ghcr.io/getarcaneapp/manager:v3.1.1
+    image: ghcr.io/getarcaneapp/manager:v3.2.0
     deploy:
       restart_policy:
         condition: any
