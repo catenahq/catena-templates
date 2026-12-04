@@ -35,11 +35,6 @@ lifecycle:
   service: "roundcube"
   ready: ["php", "-r", "exit(@fsockopen('127.0.0.1', 80) ? 0 : 1);"]
   timeout_seconds: 300
-# The mail daemons write mail-data, mail-state and mail-logs the whole time, so
-# a still copy needs every service stopped for the backup. Mail is refused while
-# it runs and the sending server retries.
-quiesce:
-  stop: true
 # The certificate of the mail host is issued into mail-certs before each
 # deploy and renewed there. The mail host's address and the MTA-STS and
 # TLS-RPT records are published in the zones of the mail host and the mail
