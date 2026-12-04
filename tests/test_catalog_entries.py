@@ -70,14 +70,12 @@ def test_an_alias_named_after_its_app_is_that_apps_alone():
         assert holders == [], (alias, holders)
 
 
-def test_actual_budget_is_stopped_for_the_backup():
+def test_actual_budget_keeps_its_data_volume_versioned():
     """Actual Budget's server writes its SQLite files and the budget files in
-    actual-data with no export the backup could take, so the backup copies the
-    volume. The block declares the stop form: the server is scaled to zero for
-    the backup, so the copy holds every file at one instant. actual-data stays
+    actual-data with no export the backup could take. actual-data stays
     versioned, copied before an update."""
     block = _entry("actualbudget").block
-    assert block["quiesce"] == {"stop": True}
+    assert "quiesce" not in block
     assert block["lifecycle"]["versioned_volumes"] == ["actual-data"]
     assert "unversioned_volumes" not in block
 
