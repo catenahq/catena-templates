@@ -1,0 +1,24 @@
+name: App request
+description: Ask for an app to be added to the Catena catalog
+title: "App request: "
+body:
+  - type: input
+    id: app-name
+    attributes:
+      label: App name
+    validations:
+      required: true
+  - type: input
+    id: project-link
+    attributes:
+      label: Link to the project
+      description: The project's website or source repository.
+    validations:
+      required: true
+  - type: textarea
+    id: use
+    attributes:
+      label: What you use it for
+      description: What the app does for your business, and who uses it.
+    validations:
+      required: true
