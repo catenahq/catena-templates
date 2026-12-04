@@ -80,12 +80,10 @@ def test_actual_budget_keeps_its_data_volume_versioned():
     assert "unversioned_volumes" not in block
 
 
-def test_the_mail_server_is_stopped_whole_for_the_backup():
+def test_the_mail_server_declares_no_backup_commands():
     """The mail daemons write mail-data, mail-state and mail-logs the whole
-    time, so a held webmail alone leaves the backup's change detector a
-    changed volume. The block declares the stop form: every service but a
-    database server is scaled to zero for the backup, and no command runs."""
-    assert _entry("mailserver").quiesce == {"stop": True}
+    time, so no command of the block could hold them."""
+    assert _entry("mailserver").quiesce is None
     roundcube = _service("mailserver", "roundcube")
     assert "init" not in roundcube
     assert "State:" not in roundcube["healthcheck"]["test"][1]
