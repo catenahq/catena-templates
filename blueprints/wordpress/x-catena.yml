@@ -28,7 +28,6 @@ env:
   UPDATE_LEVEL:
     setting: {default: "major", label: {en: "Automatic updates: major, minor, patch or off", fr: "Mises à jour automatiques : major, minor, patch ou off"}}
 secrets: [smtp_password]
-quiesce: {stop: true}
 # configure runs after every deploy (add, settings, start, update, rollback,
 # restore) once the install wizard has been run: it installs and activates
 # the curated plugins that are missing, enables the Redis object cache, seeds
