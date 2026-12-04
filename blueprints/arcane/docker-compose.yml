@@ -31,7 +31,7 @@ x-catena:
 
 services:
   arcane:
-    image: ghcr.io/getarcaneapp/manager:v3.1.1
+    image: ghcr.io/getarcaneapp/manager:v3.2.0
     deploy:
       restart_policy:
         condition: any
