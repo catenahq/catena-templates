@@ -21,10 +21,6 @@ lifecycle:
   migrate:
     - ["node", "node_modules/.bin/sequelize", "db:migrate", "--env", "production-ssl-disabled"]
   timeout_seconds: 900
-# The uploads in outline-data are named by rows of the database, so the backup stops the app to copy
-# both from one moment.
-quiesce:
-  stop: true
 images:
   db:
     rule: {kind: partial_line}

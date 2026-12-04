@@ -13,7 +13,6 @@ env:
     setting: {default: "public", label: {en: "Access: public, private or admin-only", fr: "Accès : public, private ou admin-only"}}
   UPDATE_LEVEL:
     setting: {default: "major", label: {en: "Automatic updates: major, minor, patch or off", fr: "Mises à jour automatiques : major, minor, patch ou off"}}
-quiesce: {stop: true}
 images:
   windshift:
     rule: {kind: semver, registry: ghcr.io, repo: windshiftapp/windshift, stops: ['v0.8.5']}
