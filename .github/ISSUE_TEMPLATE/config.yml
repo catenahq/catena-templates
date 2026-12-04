@@ -1,0 +1,5 @@
+blank_issues_enabled: true
+contact_links:
+  - name: No GitHub account? Write to us
+    url: https://catena.run/en/contact/
+    about: Ask for an app or report a problem without a GitHub account.
