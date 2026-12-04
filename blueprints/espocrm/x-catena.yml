@@ -25,7 +25,6 @@ lifecycle:
     - ["php", "rebuild.php"]
   versioned_volumes: ["custom", "client-custom"]
   timeout_seconds: 900
-quiesce: {stop: true}
 # verify asks Apache for the start page and for the REST API, which answers 401 to a request with no sign-in.
 hooks:
   service: espocrm
