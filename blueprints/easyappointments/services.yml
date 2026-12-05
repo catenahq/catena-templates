@@ -1,12 +1,6 @@
 services:
   easyappointments:
     image: alextselegidis/easyappointments:1.6.1
-    deploy:
-      restart_policy:
-        condition: any
-      placement:
-        constraints:
-          - node.labels.catena.role==data
     environment:
       BASE_URL: https://${EASYAPPOINTMENTS_HOSTNAME}
       DB_HOST: db
@@ -27,20 +21,12 @@ services:
       - "vps.route.port=80"
       - "vps.auth.mode=${AUTH_MODE:-public}"
       - "vps.auto-update=${UPDATE_LEVEL:-major}"
-    cap_drop:
-      - NET_RAW
     networks:
       catena-network: {}
       default: {}
 
   db:
     image: mariadb:13.0.2
-    deploy:
-      restart_policy:
-        condition: any
-      placement:
-        constraints:
-          - node.labels.catena.role==data
     environment:
       MARIADB_ROOT_PASSWORD: ${DB_ROOT_PASSWORD}
       MARIADB_DATABASE: easyappointments
