@@ -12,9 +12,6 @@ env:
     setting: {default: "public", label: {en: "Access: public, private or admin-only", fr: "Accès : public, private ou admin-only"}}
   UPDATE_LEVEL:
     setting: {default: "major", label: {en: "Automatic updates: major, minor, patch or off", fr: "Mises à jour automatiques : major, minor, patch ou off"}}
-images:
-  db:
-    rule: {kind: partial_line}
 # verify asks the API server, which starts only once its database answers, for its
 # version (a public call). The server image holds curl.
 hooks:
