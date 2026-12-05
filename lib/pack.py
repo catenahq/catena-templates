@@ -40,6 +40,7 @@ from pathlib import Path
 
 import yaml
 
+from . import swarm_defaults
 from .model import BLUEPRINTS, HOOK_PLACES, STEP_PLACES
 
 COMPOSE = "docker-compose.yml"
@@ -334,6 +335,7 @@ def pack_texts(neat: dict[str, str], hooks: dict[str, str], prefix: str = "",
         if found == BLOCK_KEY or found in ORDER:
             raise PackError(f"{prefix}{SERVICES}:{at + 1}: {found} is a key of the block; "
                             f"it belongs in {BLOCK_FILE}, not here")
+    services = swarm_defaults.fill(neat[SERVICES])[:-1].split("\n")
     if BLOCK_FILE not in neat:
         raise PackError(f"{prefix}{BLOCK_FILE}: missing")
     return _pack_block(neat[BLOCK_FILE], services, hooks, prefix, index, included)
@@ -519,6 +521,7 @@ def unpack(app: str, root: Path | None = None) -> list[Path]:
     neat, files = _cut(text, where, _snippet_index(snippets))
     if pack_texts(neat, files, f"blueprints/{app}/", snippets) != text:
         raise PackError(f"{where}: does not pack back to the same bytes")
+    neat[SERVICES] = swarm_defaults.strip(neat[SERVICES])
     written = []
     for name, body in {**neat, **files}.items():
         target = folder / name

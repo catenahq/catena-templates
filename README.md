@@ -52,6 +52,7 @@ lib/                     # the build library
   app_checks.py          # the per-app app-ci checks' commands
   versions.py            # app version tags and the one-app scope check
   pack.py                # an app's neat files -> its docker-compose.yml (and back: unpack)
+  swarm_defaults.py      # the swarm settings pack fills in and unpack leaves out
   plain.py               # an app -> a folder bare Docker starts (unpack --plain)
   adopt.py               # a fork's one-app pull request -> branch adopt/<pr>
   importers/             # the registry importer: pipeline.py, dedup.py,
@@ -102,7 +103,12 @@ repository is (a folder of another tree without it keeps a hand-edited
 `docker-compose.yml`). The render (`lib/pack.py`) writes its `docker-compose.yml` from
 `services.yml`, `x-catena.yml` and the script files, committed beside them and
 drift-checked: `x-catena:`, every line of `x-catena.yml` indented two spaces (an empty
-line stays empty), one empty line, then `services.yml` as written.
+line stays empty), one empty line, then `services.yml` with the swarm settings it leaves out
+written in (`lib/swarm_defaults.py`): `deploy.restart_policy: {condition: any}` on every
+service, the data-node placement constraint on a service that mounts a named volume or a
+host path, and `cap_drop: [NET_RAW]` on a service labelled `vps.route.host`. A key that is
+written keeps its value; `unpack` leaves out a default that packing writes back where it was,
+and keeps one a comment introduces.
 
 `x-catena.yml` holds every key of the block at the top level of the file, `schema: 2`
 first, each key once and in the order of `ORDER`; a comment travels with the key below
