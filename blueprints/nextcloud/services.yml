@@ -228,8 +228,6 @@ services:
       # status.php answers 200 before the install and in maintenance; the body says which.
       - "vps.health.path=/status.php"
       - 'vps.health.expect="installed":true,"maintenance":false'
-    cap_drop:
-      - NET_RAW
     networks:
       catena-network: {}
       default: {}
@@ -240,12 +238,6 @@ services:
 
   db:
     image: postgres:18.7-alpine
-    deploy:
-      restart_policy:
-        condition: any
-      placement:
-        constraints:
-          - node.labels.catena.role==data
     environment:
       POSTGRES_DB: nextcloud
       POSTGRES_USER: nextcloud
@@ -502,8 +494,6 @@ services:
       - "vps.auth.mode=public"
       - "vps.health.path=/api/v1/welcome"
       - "vps.auto-update=${UPDATE_LEVEL:-major}"
-    cap_drop:
-      - NET_RAW
     networks:
       catena-network:
         aliases:
