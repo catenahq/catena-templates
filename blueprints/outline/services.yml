@@ -31,7 +31,7 @@ services:
       DATABASE_URL: postgres://outline:${DB_PASSWORD}@db:5432/outline
       PGSSLMODE: disable
       REDIS_URL: redis://redis:6379
-      URL: https://${OUTLINE_HOSTNAME}
+      URL: https://${DOMAIN_HOST}
       PORT: "3000"
       FILE_STORAGE: local
       FILE_STORAGE_LOCAL_ROOT_DIR: /var/lib/outline/data
@@ -59,7 +59,7 @@ services:
       - "vps.auth.mode=${AUTH_MODE:-public}"
       - "vps.auth.oidc=true"
       - "vps.auth.groups=staff"
-      - "vps.auth.oidc.redirect_uris=https://${OUTLINE_HOSTNAME}/auth/oidc.callback"
+      - "vps.auth.oidc.redirect_uris=https://${DOMAIN_HOST}/auth/oidc.callback"
       - "vps.auto-update=${UPDATE_LEVEL:-major}"
     cap_drop:
       - NET_RAW
