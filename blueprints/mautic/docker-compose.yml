@@ -4,8 +4,6 @@ x-catena:
   env:
     DOMAIN_HOST:
       setting: {default: "marketing.{{ cloudflare_zone }}"}
-    MAUTIC_HOSTNAME:
-      setting: {default: "marketing.{{ cloudflare_zone }}"}
     DB_PASSWORD:
       generated: {length: 32, alphabet: alnum}
     DB_ROOT_PASSWORD:
