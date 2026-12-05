@@ -26,9 +26,6 @@ x-catena:
       setting: {default: "public", label: {en: "Access: public, private or admin-only", fr: "Accès : public, private ou admin-only"}}
     UPDATE_LEVEL:
       setting: {default: "major", label: {en: "Automatic updates: major, minor, patch or off", fr: "Mises à jour automatiques : major, minor, patch ou off"}}
-  images:
-    db:
-      rule: {kind: partial_line}
   # verify asks the running Rails server for /up and for its web manifest, which names the product.
   # X-Forwarded-Proto keeps FORCE_SSL from redirecting the loopback request.
   hooks:
