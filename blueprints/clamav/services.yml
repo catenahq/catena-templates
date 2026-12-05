@@ -6,9 +6,6 @@ services:
       restart_policy:
         condition: any
         delay: 30s
-      placement:
-        constraints:
-          - node.labels.catena.role==data
     environment:
       CLAMAV_NO_CLAMD: "false"
       CLAMAV_NO_FRESHCLAMD: "false"
