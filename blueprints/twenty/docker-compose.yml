@@ -4,8 +4,6 @@ x-catena:
   env:
     DOMAIN_HOST:
       setting: {default: "twenty.{{ cloudflare_zone }}"}
-    TWENTY_HOSTNAME:
-      setting: {default: "twenty.{{ cloudflare_zone }}"}
     TWENTY_APP_SECRET:
       generated: {length: 64, alphabet: alnum}
     DB_PASSWORD:
@@ -66,7 +64,7 @@ services:
       NODE_ENV: production
       PG_DATABASE_URL: postgres://postgres:${DB_PASSWORD}@db:5432/default
       REDIS_URL: redis://redis:6379
-      SERVER_URL: https://${TWENTY_HOSTNAME}
+      SERVER_URL: https://${DOMAIN_HOST}
       STORAGE_TYPE: local
       STORAGE_LOCAL_PATH: /app/.local-storage
       APP_SECRET: ${TWENTY_APP_SECRET}
@@ -96,7 +94,7 @@ services:
       NODE_ENV: production
       PG_DATABASE_URL: postgres://postgres:${DB_PASSWORD}@db:5432/default
       REDIS_URL: redis://redis:6379
-      SERVER_URL: https://${TWENTY_HOSTNAME}
+      SERVER_URL: https://${DOMAIN_HOST}
       STORAGE_TYPE: local
       STORAGE_LOCAL_PATH: /app/.local-storage
       APP_SECRET: ${TWENTY_APP_SECRET}
