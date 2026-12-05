@@ -17,8 +17,6 @@ services:
       - "vps.auth.mode=${AUTH_MODE:-admin-only}"
       - "vps.auth.protected=true"
       - "vps.auto-update=${UPDATE_LEVEL:-major}"
-    cap_drop:
-      - NET_RAW
     networks:
       catena-network: {}
       default: {}
