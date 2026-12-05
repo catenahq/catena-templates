@@ -1,12 +1,6 @@
 services:
   kimai:
     image: kimai/kimai2:2.74.0
-    deploy:
-      restart_policy:
-        condition: any
-      placement:
-        constraints:
-          - node.labels.catena.role==data
     environment:
       DATABASE_URL: "mysql://kimai:${DB_PASSWORD}@db:3306/kimai?charset=utf8mb4&serverVersion=11.8.6-MariaDB"
       APP_SECRET: ${KIMAI_APP_SECRET}
@@ -33,20 +27,12 @@ services:
       - "vps.route.port=8001"
       - "vps.auth.mode=${AUTH_MODE:-public}"
       - "vps.auto-update=${UPDATE_LEVEL:-major}"
-    cap_drop:
-      - NET_RAW
     networks:
       catena-network: {}
       default: {}
 
   db:
     image: mariadb:12.3.3
-    deploy:
-      restart_policy:
-        condition: any
-      placement:
-        constraints:
-          - node.labels.catena.role==data
     environment:
       MARIADB_ROOT_PASSWORD: ${DB_ROOT_PASSWORD}
       MARIADB_DATABASE: kimai
