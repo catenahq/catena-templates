@@ -4,8 +4,6 @@ x-catena:
   env:
     DOMAIN_HOST:
       setting: {default: "support.{{ cloudflare_zone }}"}
-    CHATWOOT_HOSTNAME:
-      setting: {default: "support.{{ cloudflare_zone }}"}
     CHATWOOT_ADMIN_EMAIL:
       setting: {default: "admin@{{ cloudflare_zone }}"}
     CHATWOOT_ADMIN_PASSWORD:
@@ -93,7 +91,7 @@ services:
       RAILS_ENV: production
       NODE_ENV: production
       SECRET_KEY_BASE: ${SECRET_KEY_BASE}
-      FRONTEND_URL: https://${CHATWOOT_HOSTNAME}
+      FRONTEND_URL: https://${DOMAIN_HOST}
       DEFAULT_LOCALE: en
       FORCE_SSL: "true"
       INSTALLATION_NAME: "Chatwoot"
@@ -132,7 +130,7 @@ services:
       RAILS_ENV: production
       NODE_ENV: production
       SECRET_KEY_BASE: ${SECRET_KEY_BASE}
-      FRONTEND_URL: https://${CHATWOOT_HOSTNAME}
+      FRONTEND_URL: https://${DOMAIN_HOST}
       POSTGRES_HOST: db
       POSTGRES_DATABASE: chatwoot
       POSTGRES_USERNAME: chatwoot
