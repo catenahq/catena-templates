@@ -20,12 +20,6 @@ services:
   # images/erpnext-helpdesk.
   backend:
     image: ghcr.io/catenahq/erpnext-helpdesk:v16.55.0-1
-    deploy:
-      restart_policy:
-        condition: any
-      placement:
-        constraints:
-          - node.labels.catena.role==data
     command:
       - bash
       - -c
@@ -70,12 +64,6 @@ services:
 
   frontend:
     image: ghcr.io/catenahq/erpnext-helpdesk:v16.55.0-1
-    deploy:
-      restart_policy:
-        condition: any
-      placement:
-        constraints:
-          - node.labels.catena.role==data
     command: ["nginx-entrypoint.sh"]
     environment:
       BACKEND: backend:8000
@@ -99,20 +87,12 @@ services:
       - "vps.auth.groups=staff,client"
       - "vps.auth.oidc.redirect_uris=https://${ERPNEXT_HOSTNAME}/api/method/frappe.integrations.oauth2_logins.custom/keycloak"
       - "vps.auto-update=${UPDATE_LEVEL:-major}"
-    cap_drop:
-      - NET_RAW
     networks:
       catena-network: {}
       default: {}
 
   websocket:
     image: ghcr.io/catenahq/erpnext-helpdesk:v16.55.0-1
-    deploy:
-      restart_policy:
-        condition: any
-      placement:
-        constraints:
-          - node.labels.catena.role==data
     command: ["node", "/home/frappe/frappe-bench/apps/frappe/socketio.js"]
     environment: *frappe-env
     volumes:
@@ -125,12 +105,6 @@ services:
 
   queue-default:
     image: ghcr.io/catenahq/erpnext-helpdesk:v16.55.0-1
-    deploy:
-      restart_policy:
-        condition: any
-      placement:
-        constraints:
-          - node.labels.catena.role==data
     command: ["bench", "worker", "--queue", "default"]
     environment: *frappe-env
     volumes:
@@ -143,12 +117,6 @@ services:
 
   queue-short:
     image: ghcr.io/catenahq/erpnext-helpdesk:v16.55.0-1
-    deploy:
-      restart_policy:
-        condition: any
-      placement:
-        constraints:
-          - node.labels.catena.role==data
     command: ["bench", "worker", "--queue", "short,default"]
     environment: *frappe-env
     volumes:
@@ -161,12 +129,6 @@ services:
 
   queue-long:
     image: ghcr.io/catenahq/erpnext-helpdesk:v16.55.0-1
-    deploy:
-      restart_policy:
-        condition: any
-      placement:
-        constraints:
-          - node.labels.catena.role==data
     command: ["bench", "worker", "--queue", "long,default,short"]
     environment: *frappe-env
     volumes:
@@ -187,12 +149,6 @@ services:
   # environment before the scheduler runs.
   scheduler:
     image: ghcr.io/catenahq/erpnext-helpdesk:v16.55.0-1
-    deploy:
-      restart_policy:
-        condition: any
-      placement:
-        constraints:
-          - node.labels.catena.role==data
     command:
       - bash
       - -c
@@ -302,12 +258,6 @@ services:
   # The MariaDB line Frappe v16 is tested on; its patch label keeps it there.
   db:
     image: mariadb:11.8.9
-    deploy:
-      restart_policy:
-        condition: any
-      placement:
-        constraints:
-          - node.labels.catena.role==data
     command:
       - --character-set-server=utf8mb4
       - --collation-server=utf8mb4_unicode_ci
@@ -329,9 +279,6 @@ services:
 
   redis-cache:
     image: redis:8.6.9-alpine3.23
-    deploy:
-      restart_policy:
-        condition: any
     labels:
       - "vps.auto-update=patch"
     networks:
@@ -339,12 +286,6 @@ services:
 
   redis-queue:
     image: redis:8.6.9-alpine3.23
-    deploy:
-      restart_policy:
-        condition: any
-      placement:
-        constraints:
-          - node.labels.catena.role==data
     volumes:
       - redis-queue-data:/data
     labels:
