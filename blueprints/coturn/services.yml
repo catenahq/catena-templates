@@ -4,11 +4,6 @@ services:
     # One relay per node that holds the certificates.
     deploy:
       mode: global
-      restart_policy:
-        condition: any
-      placement:
-        constraints:
-          - node.labels.catena.role==data
     # The image runs turnserver as nobody. The script writes the configuration
     # from the environment when the container starts, into a file only nobody
     # reads: no value of the environment reaches the service's arguments, and
