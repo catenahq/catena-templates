@@ -24,7 +24,7 @@ services:
       - "vps.auth.oidc=true"
       - "vps.auth.oidc.public=true"
       - "vps.auth.groups=staff"
-      - "vps.auth.oidc.redirect_uris=https://${DTRACK_HOSTNAME}/static/oidc-callback.html"
+      - "vps.auth.oidc.redirect_uris=https://${DOMAIN_HOST}/static/oidc-callback.html"
       - "vps.auto-update=${UPDATE_LEVEL:-major}"
     cap_drop:
       - NET_RAW
@@ -71,7 +71,7 @@ services:
       ALPINE_DATABASE_PASSWORD: ${DB_PASSWORD}
       # The browser loads the frontend from another address and calls this one.
       ALPINE_CORS_ENABLED: "true"
-      ALPINE_CORS_ALLOW_ORIGIN: https://${DTRACK_HOSTNAME}
+      ALPINE_CORS_ALLOW_ORIGIN: https://${DOMAIN_HOST}
       # Heap bound: the server's default takes most of the host's memory.
       EXTRA_JAVA_OPTIONS: -Xmx2g
 
