@@ -18,8 +18,6 @@ x-catena:
   # an update deploys that revision before the next. 2.25.3 is the revision that pinned 1.32.2.
   stops: ["2.25.3"]
   images:
-    db:
-      rule: {kind: partial_line}
     temporal:
       rule: {kind: pattern, tag_pattern: '(\d+)\.(\d+)\.(\d+)(?:\.(\d+))?'}
     temporal-setup:
