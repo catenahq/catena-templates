@@ -1,12 +1,6 @@
 services:
   espocrm:
     image: espocrm/espocrm:10.1.5
-    deploy:
-      restart_policy:
-        condition: any
-      placement:
-        constraints:
-          - node.labels.catena.role==data
     environment:
       ESPOCRM_DATABASE_PLATFORM: Mysql
       ESPOCRM_DATABASE_HOST: db
@@ -53,20 +47,12 @@ services:
       - "vps.auth.groups=staff"
       - "vps.auth.oidc.redirect_uris=https://${ESPOCRM_HOSTNAME}/oauth-callback.php"
       - "vps.auto-update=${UPDATE_LEVEL:-major}"
-    cap_drop:
-      - NET_RAW
     networks:
       catena-network: {}
       default: {}
 
   cron:
     image: espocrm/espocrm:10.1.5
-    deploy:
-      restart_policy:
-        condition: any
-      placement:
-        constraints:
-          - node.labels.catena.role==data
     # The image's job runner: it exits until the espocrm service has
     # installed the application, then runs EspoCRM's daemon.php.
     entrypoint: docker-daemon.sh
@@ -88,12 +74,6 @@ services:
 
   db:
     image: mariadb:12.3.3
-    deploy:
-      restart_policy:
-        condition: any
-      placement:
-        constraints:
-          - node.labels.catena.role==data
     environment:
       MARIADB_ROOT_PASSWORD: ${DB_ROOT_PASSWORD}
       MARIADB_DATABASE: espocrm
