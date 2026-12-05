@@ -3,8 +3,6 @@ requires_catena: 0.14.0
 env:
   DOMAIN_HOST:
     setting: {default: "projects.{{ cloudflare_zone }}"}
-  PLANE_HOSTNAME:
-    setting: {default: "projects.{{ cloudflare_zone }}"}
   PLANE_SECRET_KEY:
     generated: {length: 64, alphabet: alnum}
   PLANE_LIVE_SECRET_KEY:
