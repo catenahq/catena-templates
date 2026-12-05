@@ -782,7 +782,7 @@ def write_entry(slug: str, card: dict[str, Any], compose: str) -> None:
     app_dir = model.BLUEPRINTS / slug
     app_dir.mkdir(parents=True)
     (app_dir / model.COMPOSE_NAME).write_text(compose)
-    pack.unpack(slug, model.BLUEPRINTS.parent)
+    pack.unpack(slug, model.BLUEPRINTS.parent, fill_defaults=True)
     (app_dir / model.CARD_NAME).write_text(json.dumps(card, indent=2) + "\n")
 
 

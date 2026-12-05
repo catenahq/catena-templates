@@ -320,10 +320,12 @@ def _pack_block(text: str, services: list[str], files: dict[str, str], prefix: s
 
 
 def pack_texts(neat: dict[str, str], hooks: dict[str, str], prefix: str = "",
-               snippets: dict[str, str] | None = None, included: set[str] | None = None) -> str:
+               snippets: dict[str, str] | None = None, included: set[str] | None = None,
+               fill: bool = True) -> str:
     """The packed compose of an app's neat files (`neat`: file name to text, `hooks`:
     `hooks/<name>` to text, `snippets`: `snippets/<name>/<n>.<ext>` to text); `prefix`
-    opens the paths of error messages; the snippet files the app includes join `included`."""
+    opens the paths of error messages; the snippet files the app includes join `included`;
+    `fill` writes in the swarm settings `services.yml` leaves out."""
     index = _snippet_index(snippets or {})
     included = set() if included is None else included
     if SERVICES not in neat:
@@ -335,7 +337,8 @@ def pack_texts(neat: dict[str, str], hooks: dict[str, str], prefix: str = "",
         if found == BLOCK_KEY or found in ORDER:
             raise PackError(f"{prefix}{SERVICES}:{at + 1}: {found} is a key of the block; "
                             f"it belongs in {BLOCK_FILE}, not here")
-    services = swarm_defaults.fill(neat[SERVICES])[:-1].split("\n")
+    if fill:
+        services = swarm_defaults.fill(neat[SERVICES])[:-1].split("\n")
     if BLOCK_FILE not in neat:
         raise PackError(f"{prefix}{BLOCK_FILE}: missing")
     return _pack_block(neat[BLOCK_FILE], services, hooks, prefix, index, included)
@@ -509,9 +512,10 @@ def _extract_scripts(block: list[str], where: str, index: dict[str, _Snippet]) -
     return out, files
 
 
-def unpack(app: str, root: Path | None = None) -> list[Path]:
+def unpack(app: str, root: Path | None = None, fill_defaults: bool = False) -> list[Path]:
     """Write the neat files of the app's packed compose; the files written. Nothing is
-    written unless packing them gives the compose back byte for byte."""
+    written unless packing them gives the compose back byte for byte. With `fill_defaults`
+    a compose that only lacks the swarm settings pack fills in is rewritten with them."""
     folder = ((root / "blueprints") if root else BLUEPRINTS) / app
     where = f"blueprints/{app}/{COMPOSE}"
     if (folder / SERVICES).exists() or (folder / BLOCK_FILE).exists():
@@ -519,8 +523,11 @@ def unpack(app: str, root: Path | None = None) -> list[Path]:
     text = _read(folder / COMPOSE)
     snippets = _read_snippets(folder.parent.parent)
     neat, files = _cut(text, where, _snippet_index(snippets))
-    if pack_texts(neat, files, f"blueprints/{app}/", snippets) != text:
-        raise PackError(f"{where}: does not pack back to the same bytes")
+    packed = pack_texts(neat, files, f"blueprints/{app}/", snippets)
+    if packed != text:
+        if not fill_defaults or pack_texts(neat, files, f"blueprints/{app}/", snippets, fill=False) != text:
+            raise PackError(f"{where}: does not pack back to the same bytes")
+        (folder / COMPOSE).write_text(packed, encoding="utf-8", newline="")
     neat[SERVICES] = swarm_defaults.strip(neat[SERVICES])
     written = []
     for name, body in {**neat, **files}.items():

@@ -184,7 +184,7 @@ def _candidates(text: str, lines: list[str]) -> list[set[int]]:
 
 def strip(text: str) -> str:
     """`text` with each key whose value is a default left out, as far as `fill` writes it
-    back where it was; a `deploy` left with no key goes."""
+    back at the same place; a `deploy` left with no key goes."""
     lines = text.split("\n")
     drop: set[int] = set()
     want = fill(text)
