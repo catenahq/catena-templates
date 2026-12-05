@@ -4,8 +4,6 @@ x-catena:
   env:
     DOMAIN_HOST:
       setting: {default: "automate.{{ cloudflare_zone }}"}
-    N8N_HOSTNAME:
-      setting: {default: "automate.{{ cloudflare_zone }}"}
     N8N_TIMEZONE:
       setting: {default: "UTC"}
     N8N_ENCRYPTION_KEY:
@@ -76,9 +74,9 @@ services:
         constraints:
           - node.labels.catena.role==data
     environment:
-      N8N_HOST: ${N8N_HOSTNAME}
-      WEBHOOK_URL: https://${N8N_HOSTNAME}/
-      N8N_EDITOR_BASE_URL: https://${N8N_HOSTNAME}/
+      N8N_HOST: ${DOMAIN_HOST}
+      WEBHOOK_URL: https://${DOMAIN_HOST}/
+      N8N_EDITOR_BASE_URL: https://${DOMAIN_HOST}/
       N8N_PROTOCOL: https
       N8N_PORT: "5678"
       N8N_ENCRYPTION_KEY: ${N8N_ENCRYPTION_KEY}

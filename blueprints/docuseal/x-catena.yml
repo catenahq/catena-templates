@@ -3,8 +3,6 @@ requires_catena: 0.14.0
 env:
   DOMAIN_HOST:
     setting: {default: "sign.{{ cloudflare_zone }}"}
-  DOCUSEAL_HOSTNAME:
-    setting: {default: "sign.{{ cloudflare_zone }}"}
   SECRET_KEY_BASE:
     generated: {length: 128, alphabet: hex}
   DB_PASSWORD:

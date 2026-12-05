@@ -2,8 +2,6 @@ schema: 2
 env:
   DOMAIN_HOST:
     setting: {default: "dtrack.{{ cloudflare_zone }}"}
-  DTRACK_HOSTNAME:
-    setting: {default: "dtrack.{{ cloudflare_zone }}"}
   DTRACK_API_HOSTNAME:
     setting: {default: "dtrack-api.{{ cloudflare_zone }}"}
   DB_PASSWORD:
