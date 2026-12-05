@@ -1,9 +1,6 @@
 services:
   web:
     image: makeplane/plane-frontend:v1.4.3
-    deploy:
-      restart_policy:
-        condition: any
     environment:
       NEXT_PUBLIC_API_BASE_URL: ""
     labels:
@@ -13,9 +10,6 @@ services:
 
   space:
     image: makeplane/plane-space:v1.5.1
-    deploy:
-      restart_policy:
-        condition: any
     environment:
       NEXT_PUBLIC_API_BASE_URL: ""
     labels:
@@ -25,9 +19,6 @@ services:
 
   admin:
     image: makeplane/plane-admin:v1.4.3
-    deploy:
-      restart_policy:
-        condition: any
     environment:
       NEXT_PUBLIC_API_BASE_URL: ""
     labels:
@@ -37,9 +28,6 @@ services:
 
   api:
     image: makeplane/plane-backend:v1.5.1
-    deploy:
-      restart_policy:
-        condition: any
     # The migrator script waits for the database and runs the migrations; the api entrypoint only waits for
     # them. Running both here keeps every service of the stack up, and the worker and beat-worker, which
     # also wait for the migrations, start working once this one has migrated.
@@ -82,9 +70,6 @@ services:
 
   worker:
     image: makeplane/plane-backend:v1.5.1
-    deploy:
-      restart_policy:
-        condition: any
     command: ./bin/docker-entrypoint-worker.sh
     environment: *backend-env
     labels:
@@ -94,9 +79,6 @@ services:
 
   beat-worker:
     image: makeplane/plane-backend:v1.5.1
-    deploy:
-      restart_policy:
-        condition: any
     command: ./bin/docker-entrypoint-beat.sh
     environment: *backend-env
     labels:
@@ -106,9 +88,6 @@ services:
 
   live:
     image: makeplane/plane-live:v1.5.1
-    deploy:
-      restart_policy:
-        condition: any
     environment:
       API_BASE_URL: http://api:8000
       LIVE_SERVER_SECRET_KEY: ${PLANE_LIVE_SECRET_KEY}
@@ -120,9 +99,6 @@ services:
 
   proxy:
     image: makeplane/plane-proxy:v1.5.1
-    deploy:
-      restart_policy:
-        condition: any
     environment:
       SITE_ADDRESS: ":80"
       FILE_SIZE_LIMIT: "5242880"
@@ -132,20 +108,12 @@ services:
       - "vps.route.port=80"
       - "vps.auth.mode=${AUTH_MODE:-public}"
       - "vps.auto-update=${UPDATE_LEVEL:-major}"
-    cap_drop:
-      - NET_RAW
     networks:
       catena-network: {}
       default: {}
 
   db:
     image: postgres:18.7-alpine
-    deploy:
-      restart_policy:
-        condition: any
-      placement:
-        constraints:
-          - node.labels.catena.role==data
     environment:
       POSTGRES_USER: plane
       POSTGRES_PASSWORD: ${DB_PASSWORD}
@@ -166,12 +134,6 @@ services:
 
   redis:
     image: redis:8.10.4-alpine3.23
-    deploy:
-      restart_policy:
-        condition: any
-      placement:
-        constraints:
-          - node.labels.catena.role==data
     volumes:
       - redis-data:/data
     labels:
@@ -182,12 +144,6 @@ services:
   # The Celery broker: the api queues background jobs here and the worker and beat-worker take them.
   mq:
     image: rabbitmq:4.3.8-alpine
-    deploy:
-      restart_policy:
-        condition: any
-      placement:
-        constraints:
-          - node.labels.catena.role==data
     environment:
       # The node name keys the stored state, and a task's hostname changes at every restart.
       RABBITMQ_NODENAME: rabbit@localhost
@@ -205,12 +161,6 @@ services:
 
   minio:
     image: pgsty/silo:RELEASE.2026-09-16T00-00-00Z
-    deploy:
-      restart_policy:
-        condition: any
-      placement:
-        constraints:
-          - node.labels.catena.role==data
     # The store is served from /data, the image's own VOLUME, so the named volume covers it.
     command: server /data --console-address ":9090"
     environment:
