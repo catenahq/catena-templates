@@ -549,7 +549,8 @@ def test_a_commit_of_neat_files_that_packs_to_the_same_bytes_has_no_class(repo):
     folder = versions.ROOT / "blueprints" / "web"
     (folder / "docker-compose.yml").write_text(
         "x-catena:\n  schema: 2\n  hooks:\n    service: web\n    verify:\n      - - sh\n        - -c\n"
-        "        - |\n          echo $$HOME\n\nservices:\n  web:\n    image: web:1.2.0\n")
+        "        - |\n          echo $$HOME\n\nservices:\n  web:\n    image: web:1.2.0\n"
+        "    deploy:\n      restart_policy:\n        condition: any\n")
     packed = _put(git)
     assert _classes(before, packed) == {RUNTIME}
     git("tag", "-a", "web/1.2.0-2", "-m", f"{versions.PASSED} at {'b' * 40}: https://x")

@@ -399,7 +399,11 @@ def test_the_render_packs_an_app_held_as_neat_files_before_it_reads_the_block(tm
     assert "packed 1 compose file(s)" in done.stdout
     assert (folder / "docker-compose.yml").read_text() == (
         "x-catena:\n  schema: 2\n  requires_catena: 0.11.5\n  env:\n    DOMAIN_HOST:\n"
-        "      setting: {default: x.example.com}\n\n" + (folder / "services.yml").read_text())
+        "      setting: {default: x.example.com}\n\n"
+        "services:\n  app:\n    image: example/app:1.2.3\n"
+        "    deploy:\n      restart_policy:\n        condition: any\n"
+        "    labels:\n      - vps.route.host=${DOMAIN_HOST}\n      - vps.route.port=8080\n"
+        "    cap_drop:\n      - NET_RAW\n")
     entry = json.loads(_printed(tmp_path).stdout)["templates"][0]
     assert (entry["domain_host"], entry["domain_service"], entry["requires_catena"]) == (
         "x.example.com", "app", "0.11.5")
