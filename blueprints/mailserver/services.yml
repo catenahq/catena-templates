@@ -5,9 +5,6 @@ services:
     deploy:
       restart_policy:
         condition: any
-      placement:
-        constraints:
-          - node.labels.catena.role==data
     # docker-mailserver shuts down after 120 s without a mailbox, and with
     # SSL_TYPE=manual it needs the certificate of mail-certs at start. This
     # script runs before the image's own start and leaves what it needs in the
@@ -353,9 +350,6 @@ services:
     deploy:
       restart_policy:
         condition: any
-      placement:
-        constraints:
-          - node.labels.catena.role==data
     environment:
       # IMAP/SMTP target = the dms service (implicit TLS).
       ROUNDCUBEMAIL_DEFAULT_HOST: ssl://dms
@@ -389,8 +383,6 @@ services:
       - "vps.auth.groups=staff,client"
       - "vps.auth.oidc.redirect_uris=https://${DOMAIN_HOST}/index.php/login/oauth"
       - "vps.auto-update=${UPDATE_LEVEL:-major}"
-    cap_drop:
-      - NET_RAW
     networks:
       catena-network:
         aliases:
@@ -403,9 +395,6 @@ services:
   # The policy is baked from MAIL_HOSTNAME at container start.
   mta-sts:
     image: nginx:1.31.10-alpine
-    deploy:
-      restart_policy:
-        condition: any
     entrypoint:
       - /bin/sh
       - -ec
@@ -447,8 +436,6 @@ services:
       - "vps.health.path=/.well-known/mta-sts.txt"
       - "vps.health.expect=STSv1"
       - "vps.auto-update=${UPDATE_LEVEL:-major}"
-    cap_drop:
-      - NET_RAW
     networks:
       catena-network:
         aliases:
