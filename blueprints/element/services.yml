@@ -4,12 +4,6 @@ x-synapse-image: &synapse_image
 services:
   postgres:
     image: postgres:18.7-alpine
-    deploy:
-      restart_policy:
-        condition: any
-      placement:
-        constraints:
-          - node.labels.catena.role==data
     environment:
       POSTGRES_DB: synapse
       POSTGRES_USER: synapse
@@ -38,9 +32,6 @@ services:
     deploy:
       restart_policy:
         condition: any
-      placement:
-        constraints:
-          - node.labels.catena.role==data
     # Custom entrypoint: write homeserver.yaml + the log config, then exec
     # synapse. Matrix-org's stock start.py only templates a fixed subset of
     # env vars (SERVER_NAME, REPORT_STATS, postgres) -- not OIDC, TURN,
@@ -245,8 +236,6 @@ services:
       - "vps.auth.mode=public"
       - "vps.health.path=/health"
       - "vps.auto-update=${UPDATE_LEVEL:-major}"
-    cap_drop:
-      - NET_RAW
     networks:
       catena-network:
         aliases:
@@ -255,9 +244,6 @@ services:
 
   element-web:
     image: vectorim/element-web:v1.12.36
-    deploy:
-      restart_policy:
-        condition: any
     environment:
       ELEMENT_WEB_PORT: "80"
     # Element's runtime config. Points the client at our Synapse homeserver,
@@ -343,8 +329,6 @@ services:
       - "vps.auth.groups=staff"
       - "vps.auth.oidc.redirect_uris=https://${MATRIX_HOSTNAME}/_synapse/client/oidc/callback"
       - "vps.auto-update=${UPDATE_LEVEL:-major}"
-    cap_drop:
-      - NET_RAW
     networks:
       catena-network:
         aliases:
@@ -353,9 +337,6 @@ services:
 
   synapse-admin:
     image: awesometechnologies/synapse-admin:0.11.4
-    deploy:
-      restart_policy:
-        condition: any
     environment:
       # Restricts the admin UI to managing THIS homeserver only.
       REACT_APP_SERVER: https://${MATRIX_HOSTNAME}
@@ -365,8 +346,6 @@ services:
       # The admin console manages every account on the homeserver.
       - "vps.auth.mode=admin-only"
       - "vps.auto-update=${UPDATE_LEVEL:-major}"
-    cap_drop:
-      - NET_RAW
     networks:
       catena-network:
         aliases:
@@ -388,9 +367,6 @@ services:
 
   prosody:
     image: jitsi/prosody:stable-11031
-    deploy:
-      restart_policy:
-        condition: any
     volumes:
       - type: tmpfs
         target: /config
@@ -450,9 +426,6 @@ services:
 
   jicofo:
     image: jitsi/jicofo:stable-11031
-    deploy:
-      restart_policy:
-        condition: any
     volumes:
       - type: tmpfs
         target: /config
@@ -478,9 +451,6 @@ services:
 
   jvb:
     image: jitsi/jvb:stable-11031
-    deploy:
-      restart_policy:
-        condition: any
     volumes:
       - type: tmpfs
         target: /config
@@ -521,9 +491,6 @@ services:
 
   jitsi-web:
     image: jitsi/web:stable-11031
-    deploy:
-      restart_policy:
-        condition: any
     volumes:
       - type: tmpfs
         target: /config
@@ -552,8 +519,6 @@ services:
       # Calls open in an embedded widget of the Element client.
       - "vps.auth.mode=public"
       - "vps.auto-update=${UPDATE_LEVEL:-major}"
-    cap_drop:
-      - NET_RAW
     networks:
       catena-network:
         aliases:
@@ -562,9 +527,6 @@ services:
 
   jigasi:
     image: jitsi/jigasi:stable-11031
-    deploy:
-      restart_policy:
-        condition: any
     volumes:
       - type: tmpfs
         target: /config
