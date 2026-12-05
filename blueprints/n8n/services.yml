@@ -1,6 +1,12 @@
 services:
   n8n:
     image: n8nio/n8n:3.3.0
+    deploy:
+      restart_policy:
+        condition: any
+      placement:
+        constraints:
+          - node.labels.catena.role==data
     environment:
       N8N_HOST: ${N8N_HOSTNAME}
       WEBHOOK_URL: https://${N8N_HOSTNAME}/
@@ -26,12 +32,20 @@ services:
       - "vps.route.port=5678"
       - "vps.auth.mode=${AUTH_MODE:-public}"
       - "vps.auto-update=${UPDATE_LEVEL:-major}"
+    cap_drop:
+      - NET_RAW
     networks:
       catena-network: {}
       default: {}
 
   db:
     image: postgres:18.7-alpine
+    deploy:
+      restart_policy:
+        condition: any
+      placement:
+        constraints:
+          - node.labels.catena.role==data
     environment:
       POSTGRES_USER: n8n
       POSTGRES_PASSWORD: ${DB_PASSWORD}

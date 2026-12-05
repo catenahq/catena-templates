@@ -1,6 +1,12 @@
 services:
   mautic_web:
     image: mautic/mautic:7.2.3-apache
+    deploy:
+      restart_policy:
+        condition: any
+      placement:
+        constraints:
+          - node.labels.catena.role==data
     environment:
       MAUTIC_DB_HOST: db
       MAUTIC_DB_PORT: "3306"
@@ -37,12 +43,20 @@ services:
       - "vps.route.port=80"
       - "vps.auth.mode=${AUTH_MODE:-public}"
       - "vps.auto-update=${UPDATE_LEVEL:-major}"
+    cap_drop:
+      - NET_RAW
     networks:
       catena-network: {}
       default: {}
 
   mautic_worker:
     image: mautic/mautic:7.2.3-apache
+    deploy:
+      restart_policy:
+        condition: any
+      placement:
+        constraints:
+          - node.labels.catena.role==data
     environment:
       DOCKER_MAUTIC_ROLE: mautic_worker
       MAUTIC_DB_HOST: db
@@ -64,6 +78,12 @@ services:
 
   mautic_cron:
     image: mautic/mautic:7.2.3-apache
+    deploy:
+      restart_policy:
+        condition: any
+      placement:
+        constraints:
+          - node.labels.catena.role==data
     environment:
       DOCKER_MAUTIC_ROLE: mautic_cron
       MAUTIC_DB_HOST: db
@@ -83,6 +103,12 @@ services:
 
   db:
     image: mariadb:12.3.3
+    deploy:
+      restart_policy:
+        condition: any
+      placement:
+        constraints:
+          - node.labels.catena.role==data
     environment:
       MARIADB_ROOT_PASSWORD: ${DB_ROOT_PASSWORD}
       MARIADB_DATABASE: mautic

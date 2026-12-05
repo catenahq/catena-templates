@@ -1,6 +1,12 @@
 services:
   actual:
     image: actualbudget/actual-server:26.12.0-alpine
+    deploy:
+      restart_policy:
+        condition: any
+      placement:
+        constraints:
+          - node.labels.catena.role==data
     environment:
       ACTUAL_HTTPS: "false"               # TLS terminated by Traefik
       ACTUAL_TRUST_PROXY: "true"
@@ -12,6 +18,8 @@ services:
       - "vps.route.port=5006"
       - "vps.auth.mode=${AUTH_MODE:-public}"
       - "vps.auto-update=${UPDATE_LEVEL:-major}"
+    cap_drop:
+      - NET_RAW
     networks:
       catena-network: {}
       default: {}

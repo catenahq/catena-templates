@@ -1,6 +1,12 @@
 services:
   app:
     image: invoiceninja/invoiceninja-debian:5.14.1
+    deploy:
+      restart_policy:
+        condition: any
+      placement:
+        constraints:
+          - node.labels.catena.role==data
     environment:
       APP_ENV: production
       APP_DEBUG: "false"
@@ -61,6 +67,12 @@ services:
 
   nginx:
     image: nginx:1.31.10-alpine
+    deploy:
+      restart_policy:
+        condition: any
+      placement:
+        constraints:
+          - node.labels.catena.role==data
     volumes:
       - app_public:/var/www/html/public:ro
       - app_storage:/var/www/html/storage:ro
@@ -148,12 +160,20 @@ services:
       - "vps.route.port=80"
       - "vps.auth.mode=${AUTH_MODE:-public}"
       - "vps.auto-update=${UPDATE_LEVEL:-major}"
+    cap_drop:
+      - NET_RAW
     networks:
       catena-network: {}
       default: {}
 
   db:
     image: mariadb:13.0.2
+    deploy:
+      restart_policy:
+        condition: any
+      placement:
+        constraints:
+          - node.labels.catena.role==data
     environment:
       MARIADB_ROOT_PASSWORD: ${DB_ROOT_PASSWORD}
       MARIADB_DATABASE: invoiceninja
@@ -174,6 +194,12 @@ services:
 
   redis:
     image: redis:8.10.4-alpine
+    deploy:
+      restart_policy:
+        condition: any
+      placement:
+        constraints:
+          - node.labels.catena.role==data
     volumes:
       - redis-data:/data
     healthcheck:

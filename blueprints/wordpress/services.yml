@@ -1,6 +1,12 @@
 services:
   wp:
     image: wordpress:7.1.5-fpm-alpine
+    deploy:
+      restart_policy:
+        condition: any
+      placement:
+        constraints:
+          - node.labels.catena.role==data
     environment:
       WORDPRESS_DB_HOST: db:3306
       WORDPRESS_DB_USER: wordpress
@@ -48,6 +54,12 @@ services:
 
   nginx:
     image: nginx:1.31.10-alpine
+    deploy:
+      restart_policy:
+        condition: any
+      placement:
+        constraints:
+          - node.labels.catena.role==data
     # Add www-data uid 82 (matches php-fpm-alpine) before starting nginx
     # so workers can read/write the FastCGI cache that NPP unlinks from
     # php-fpm. Ensure the cache dir is owned by www-data on first boot.
@@ -210,12 +222,20 @@ services:
       - "vps.route.port=80"
       - "vps.auth.mode=${AUTH_MODE:-public}"
       - "vps.auto-update=${UPDATE_LEVEL:-major}"
+    cap_drop:
+      - NET_RAW
     networks:
       catena-network: {}
       default: {}
 
   db:
     image: mariadb:12.3.3
+    deploy:
+      restart_policy:
+        condition: any
+      placement:
+        constraints:
+          - node.labels.catena.role==data
     environment:
       MARIADB_DATABASE: wordpress
       MARIADB_USER: wordpress
@@ -236,6 +256,9 @@ services:
 
   redis:
     image: redis:8.10.3-alpine
+    deploy:
+      restart_policy:
+        condition: any
     healthcheck:
       test: ["CMD", "redis-cli", "ping"]
       interval: 10s

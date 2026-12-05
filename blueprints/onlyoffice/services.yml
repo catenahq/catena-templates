@@ -1,6 +1,12 @@
 services:
   documentserver:
     image: onlyoffice/documentserver:10.0.0.1
+    deploy:
+      restart_policy:
+        condition: any
+      placement:
+        constraints:
+          - node.labels.catena.role==data
     environment:
       JWT_ENABLED: "true"
       JWT_SECRET: ${JWT_SECRET}
@@ -22,6 +28,8 @@ services:
       # Keycloak login page instead of the document.
       - "vps.auth.mode=public"
       - "vps.auto-update=${UPDATE_LEVEL:-major}"
+    cap_drop:
+      - NET_RAW
     networks:
       catena-network: {}
       default: {}

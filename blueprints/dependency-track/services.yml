@@ -1,6 +1,9 @@
 services:
   frontend:
     image: dependencytrack/frontend:4.14.7
+    deploy:
+      restart_policy:
+        condition: any
     environment:
       # The browser calls the API server at its own address, so the frontend only
       # carries that address and its sign-in settings into the page it serves.
@@ -23,12 +26,20 @@ services:
       - "vps.auth.groups=staff"
       - "vps.auth.oidc.redirect_uris=https://${DTRACK_HOSTNAME}/static/oidc-callback.html"
       - "vps.auto-update=${UPDATE_LEVEL:-major}"
+    cap_drop:
+      - NET_RAW
     networks:
       catena-network: {}
       default: {}
 
   apiserver:
     image: dependencytrack/apiserver:4.14.7
+    deploy:
+      restart_policy:
+        condition: any
+      placement:
+        constraints:
+          - node.labels.catena.role==data
     # The image's own start command, with one step before it: the server reads the
     # sign-in issuer's discovery document over TLS and trusts only the JVM's own store,
     # so a certificate authority placed in /data/extra-ca.pem is added to a copy of that
@@ -78,12 +89,20 @@ services:
       # token, so one access level for the whole address cannot sit in front of it.
       - "vps.auth.mode=public"
       - "vps.auto-update=${UPDATE_LEVEL:-major}"
+    cap_drop:
+      - NET_RAW
     networks:
       catena-network: {}
       default: {}
 
   db:
     image: postgres:18.7-alpine
+    deploy:
+      restart_policy:
+        condition: any
+      placement:
+        constraints:
+          - node.labels.catena.role==data
     environment:
       POSTGRES_USER: dtrack
       POSTGRES_PASSWORD: ${DB_PASSWORD}

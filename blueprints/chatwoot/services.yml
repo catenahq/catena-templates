@@ -1,6 +1,12 @@
 services:
   rails:
     image: chatwoot/chatwoot:v4.20.3-ce
+    deploy:
+      restart_policy:
+        condition: any
+      placement:
+        constraints:
+          - node.labels.catena.role==data
     entrypoint: docker/entrypoints/rails.sh
     # db:chatwoot_prepare loads the schema into an empty database, else runs the pending migrations.
     # The runner then creates the super admin from the generated credentials when the installation has
@@ -48,12 +54,20 @@ services:
       - "vps.route.port=3000"
       - "vps.auth.mode=${AUTH_MODE:-public}"
       - "vps.auto-update=${UPDATE_LEVEL:-major}"
+    cap_drop:
+      - NET_RAW
     networks:
       catena-network: {}
       default: {}
 
   sidekiq:
     image: chatwoot/chatwoot:v4.20.3-ce
+    deploy:
+      restart_policy:
+        condition: any
+      placement:
+        constraints:
+          - node.labels.catena.role==data
     command: ["bundle", "exec", "sidekiq", "-C", "config/sidekiq.yml"]
     environment:
       RAILS_ENV: production
@@ -76,6 +90,12 @@ services:
   # Chatwoot's schema enables the vector extension, which the pgvector build of Postgres carries.
   db:
     image: pgvector/pgvector:0.8.7-pg18-trixie
+    deploy:
+      restart_policy:
+        condition: any
+      placement:
+        constraints:
+          - node.labels.catena.role==data
     environment:
       POSTGRES_USER: chatwoot
       POSTGRES_PASSWORD: ${DB_PASSWORD}
@@ -96,6 +116,9 @@ services:
 
   redis:
     image: redis:8.6.9-alpine3.23
+    deploy:
+      restart_policy:
+        condition: any
     labels:
       - "vps.auto-update=patch"
     networks:
