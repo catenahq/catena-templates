@@ -5,9 +5,6 @@ services:
   # a password someone set alone.
   umami:
     image: ghcr.io/umami-software/umami:3.5.1
-    deploy:
-      restart_policy:
-        condition: any
     command: ["sh", "-c", "node -e \"$$UMAMI_ADMIN_JS\" & exec sh scripts/start-docker.sh"]
     environment:
       DATABASE_URL: postgresql://umami:${DB_PASSWORD}@db:5432/umami
@@ -65,20 +62,12 @@ services:
       - "vps.health.path=/api/heartbeat"
       - "vps.health.expect=ok"
       - "vps.auto-update=${UPDATE_LEVEL:-major}"
-    cap_drop:
-      - NET_RAW
     networks:
       catena-network: {}
       default: {}
 
   db:
     image: postgres:18.7-alpine
-    deploy:
-      restart_policy:
-        condition: any
-      placement:
-        constraints:
-          - node.labels.catena.role==data
     environment:
       POSTGRES_USER: umami
       POSTGRES_PASSWORD: ${DB_PASSWORD}
