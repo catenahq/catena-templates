@@ -19,9 +19,6 @@ services:
     deploy:
       restart_policy:
         condition: any
-      placement:
-        constraints:
-          - node.labels.catena.role==data
     environment:
       NOT_SECURED: "false"
       IS_GENERAL: "true"
@@ -48,20 +45,12 @@ services:
       - "vps.route.port=5000"
       - "vps.auth.mode=${AUTH_MODE:-public}"
       - "vps.auto-update=${UPDATE_LEVEL:-major}"
-    cap_drop:
-      - NET_RAW
     networks:
       catena-network: {}
       default: {}
 
   db:
     image: postgres:18.7-alpine
-    deploy:
-      restart_policy:
-        condition: any
-      placement:
-        constraints:
-          - node.labels.catena.role==data
     environment:
       POSTGRES_USER: postiz
       POSTGRES_PASSWORD: ${DB_PASSWORD}
@@ -82,9 +71,6 @@ services:
 
   redis:
     image: redis:8.10.3-alpine3.23
-    deploy:
-      restart_policy:
-        condition: any
     labels:
       - "vps.auto-update=patch"
     networks:
@@ -92,9 +78,6 @@ services:
 
   temporal:
     image: temporalio/server:1.32.2
-    deploy:
-      restart_policy:
-        condition: any
     environment:
       DB: postgres12
       DB_PORT: "5432"
@@ -122,9 +105,6 @@ services:
   # is already done as it is; a step that fails exits and swarm starts the task again; TERM ends the wait at once.
   temporal-setup:
     image: temporalio/admin-tools:1.32.2
-    deploy:
-      restart_policy:
-        condition: any
     command:
       - sh
       - -c
