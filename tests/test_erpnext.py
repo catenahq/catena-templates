@@ -39,7 +39,7 @@ GROUPS = {"erpnext": "staff", "erpnext-helpdesk": "staff,client"}
 SIGN_UPS = {"erpnext": "Deny", "erpnext-helpdesk": "Allow"}
 HOOKS = {"erpnext": {"verify", "users"}, "erpnext-helpdesk": {"verify"}}
 OIDC_KEYS = {"OIDC_CLIENT_ID", "OIDC_CLIENT_SECRET", "OIDC_ISSUER_URL"}
-RETURN_ADDRESS = ("vps.auth.oidc.redirect_uris=https://${ERPNEXT_HOSTNAME}"
+RETURN_ADDRESS = ("vps.auth.oidc.redirect_uris=https://${DOMAIN_HOST}"
                   "/api/method/frappe.integrations.oauth2_logins.custom/keycloak")
 
 each_app = pytest.mark.parametrize("slug", SLUGS)
@@ -197,7 +197,6 @@ def test_migrate_runs_in_the_backend_after_the_site_is_up(slug):
 def test_the_app_answers_on_the_address_its_source_names(slug):
     default = _entry(slug).block["env"]["DOMAIN_HOST"]["setting"]["default"]
     assert default == _entry(slug).catena["domain"]["host"]
-    assert _entry(slug).block["env"]["ERPNEXT_HOSTNAME"]["setting"]["default"] == default
 
 
 def test_the_two_apps_default_to_different_addresses():
@@ -268,8 +267,7 @@ def _without_the_differences(slug: str) -> dict:
     block["env"].pop("FRAPPE_APPS", None)
     block["env"].pop("ERPNEXT_WEB_FORMS", None)
     block["env"].pop("AUTH_MODE", None)
-    for key in ("DOMAIN_HOST", "ERPNEXT_HOSTNAME"):
-        block["env"][key] = "address"
+    block["env"]["DOMAIN_HOST"] = "address"
     for service in compose["services"].values():
         service["image"] = "image"
     backend = compose["services"]["backend"]
