@@ -21,12 +21,6 @@ services:
   # exits, and swarm starts the task again; TERM ends the wait at once.
   zammad-init:
     image: zammad/zammad:7.3.0-0015
-    deploy:
-      restart_policy:
-        condition: any
-      placement:
-        constraints:
-          - node.labels.catena.role==data
     command:
       - bash
       - -c
@@ -69,12 +63,6 @@ services:
 
   zammad-railsserver:
     image: zammad/zammad:7.3.0-0015
-    deploy:
-      restart_policy:
-        condition: any
-      placement:
-        constraints:
-          - node.labels.catena.role==data
     command: ["zammad-railsserver"]
     environment: *zammad-env
     volumes:
@@ -86,9 +74,6 @@ services:
 
   zammad-websocket:
     image: zammad/zammad:7.3.0-0015
-    deploy:
-      restart_policy:
-        condition: any
     command: ["zammad-websocket"]
     environment: *zammad-env
     labels:
@@ -98,12 +83,6 @@ services:
 
   zammad-scheduler:
     image: zammad/zammad:7.3.0-0015
-    deploy:
-      restart_policy:
-        condition: any
-      placement:
-        constraints:
-          - node.labels.catena.role==data
     command: ["zammad-scheduler"]
     environment: *zammad-env
     volumes:
@@ -116,9 +95,6 @@ services:
   # Public-facing: fronts railsserver + websocket under a single vhost.
   zammad-nginx:
     image: zammad/zammad:7.3.0-0015
-    deploy:
-      restart_policy:
-        condition: any
     command: ["zammad-nginx"]
     environment:
       <<: *zammad-env
@@ -136,20 +112,12 @@ services:
       - "vps.auth.groups=staff"
       - "vps.auth.oidc.redirect_uris=https://${ZAMMAD_HOSTNAME}/auth/openid_connect/callback"
       - "vps.auto-update=${UPDATE_LEVEL:-major}"
-    cap_drop:
-      - NET_RAW
     networks:
       catena-network: {}
       default: {}
 
   db:
     image: postgres:18.7-alpine
-    deploy:
-      restart_policy:
-        condition: any
-      placement:
-        constraints:
-          - node.labels.catena.role==data
     environment:
       POSTGRES_USER: zammad
       POSTGRES_PASSWORD: ${DB_PASSWORD}
@@ -170,9 +138,6 @@ services:
 
   redis:
     image: redis:8.6.8-alpine3.23
-    deploy:
-      restart_policy:
-        condition: any
     labels:
       - "vps.auto-update=patch"
     networks:
@@ -180,9 +145,6 @@ services:
 
   memcached:
     image: memcached:1.6.42-alpine3.23
-    deploy:
-      restart_policy:
-        condition: any
     command: ["memcached", "-m", "256"]
     labels:
       - "vps.auto-update=patch"
@@ -191,12 +153,6 @@ services:
 
   elasticsearch:
     image: docker.elastic.co/elasticsearch/elasticsearch:8.19.25
-    deploy:
-      restart_policy:
-        condition: any
-      placement:
-        constraints:
-          - node.labels.catena.role==data
     environment:
       discovery.type: single-node
       xpack.security.enabled: "false"
