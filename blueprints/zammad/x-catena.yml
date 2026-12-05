@@ -22,8 +22,6 @@ images:
     rule: {kind: build_suffix, tag_pattern: '\d+\.\d+\.\d+-\d+'}
   zammad-nginx:
     rule: {kind: build_suffix, tag_pattern: '\d+\.\d+\.\d+-\d+'}
-  db:
-    rule: {kind: partial_line}
   elasticsearch:
     rule: {kind: semver, registry: docker.io, repo: library/elasticsearch, tag_pattern: '\d+\.\d+\.\d+'}
 # verify asks the nginx of the stack for the sign-in state, a public call that nginx hands to the Rails
