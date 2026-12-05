@@ -22,8 +22,6 @@ env:
   UPDATE_LEVEL:
     setting: {default: "major", label: {en: "Automatic updates: major, minor, patch or off", fr: "Mises à jour automatiques : major, minor, patch ou off"}}
 images:
-  db:
-    rule: {kind: partial_line}
   minio:
     rule: {kind: pattern, tag_pattern: 'RELEASE\.(\d{4})-(\d{2})-(\d{2})T(\d{2})-(\d{2})-(\d{2})Z', flat: true}
 # verify asks the API for the instance record, which reads the database, and, with the bundled object
