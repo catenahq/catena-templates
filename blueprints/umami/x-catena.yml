@@ -25,9 +25,6 @@ lifecycle:
   migrate:
     - ["node", "node_modules/prisma/build/index.js", "migrate", "deploy"]
   timeout_seconds: 900
-images:
-  db:
-    rule: {kind: partial_line}
 # verify asks the running server for its heartbeat, its tracking script and the default sign-in, which a database that
 # answers refuses.
 hooks:
