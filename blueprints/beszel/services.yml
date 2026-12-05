@@ -61,9 +61,6 @@ services:
       restart_policy:
         condition: any
         delay: 5s
-      placement:
-        constraints:
-          - node.labels.catena.role==data
     environment:
       DISABLE_SSH: "true"
       HUB_URL: http://127.0.0.1:18190
@@ -96,9 +93,6 @@ services:
       restart_policy:
         condition: any
         delay: 5s
-      placement:
-        constraints:
-          - node.labels.catena.role==data
     command:
       - sleep
       - "2147483647"
