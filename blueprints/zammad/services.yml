@@ -122,7 +122,7 @@ services:
     command: ["zammad-nginx"]
     environment:
       <<: *zammad-env
-      NGINX_SERVER_NAME: ${ZAMMAD_HOSTNAME}
+      NGINX_SERVER_NAME: ${DOMAIN_HOST}
       NGINX_CLIENT_MAX_BODY_SIZE: 50M
       # The edge serves the app over HTTPS and hands nginx plain HTTP: nginx tells Rails the
       # request came over HTTPS, without which Zammad keeps no browser session.
@@ -134,7 +134,7 @@ services:
       - "vps.auth.oidc=true"
       - "vps.auth.oidc.public=true"
       - "vps.auth.groups=staff"
-      - "vps.auth.oidc.redirect_uris=https://${ZAMMAD_HOSTNAME}/auth/openid_connect/callback"
+      - "vps.auth.oidc.redirect_uris=https://${DOMAIN_HOST}/auth/openid_connect/callback"
       - "vps.auto-update=${UPDATE_LEVEL:-major}"
     cap_drop:
       - NET_RAW
