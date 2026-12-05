@@ -46,7 +46,6 @@ lib/                     # the build library
   quiesce_lint.py        # security lint over what a host acts on
                          # unattended: quiesce + lifecycle commands,
                          # sign-in labels
-  postgres_pins.py       # each Postgres pin is one the update engine can order
   changes.py             # changed paths -> the app ids they touch
   provenance.py          # an image's project: age, releases (app-ci check)
   app_checks.py          # the per-app app-ci checks' commands
@@ -59,7 +58,7 @@ lib/                     # the build library
                          # format
 
 build/                   # thin entrypoints
-  render.py  catalog.py  preview.py  validate.py  lint_quiesce.py  lint_postgres_pins.py
+  render.py  catalog.py  preview.py  validate.py  lint_quiesce.py
   import_registry.py  app_check.py  versions.py  adopt.py  pack.py
 
 catalog-meta.json        # hand-edited; the template order + sizing header
