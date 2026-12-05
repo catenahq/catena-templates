@@ -628,7 +628,7 @@ def compose(image: str, *argv: str) -> None:
     """docker compose over the smoke stack, running `image`, with the values
     the template's backend reads. It installs FRAPPE_APPS in order, and
     apps.json's order puts each app after the apps it requires."""
-    env = {**os.environ, "IMG": image, "ERPNEXT_HOSTNAME": SITE,
+    env = {**os.environ, "IMG": image, "DOMAIN_HOST": SITE,
            "ERPNEXT_ADMIN_PASSWORD": "admin", "DB_ROOT_PASSWORD": "admin",
            "FRAPPE_APPS": ",".join(a["name"] for a in SPEC["apps"])}
     argv = ("docker", "compose", "-p", "erpnext-smoke",
