@@ -1,12 +1,6 @@
 services:
   docuseal:
     image: docuseal/docuseal:3.4.1
-    deploy:
-      restart_policy:
-        condition: any
-      placement:
-        constraints:
-          - node.labels.catena.role==data
     environment:
       HOST: https://${DOCUSEAL_HOSTNAME}
       FORCE_SSL: "true"
@@ -29,20 +23,12 @@ services:
       - "vps.route.port=3000"
       - "vps.auth.mode=${AUTH_MODE:-public}"
       - "vps.auto-update=${UPDATE_LEVEL:-major}"
-    cap_drop:
-      - NET_RAW
     networks:
       catena-network: {}
       default: {}
 
   db:
     image: postgres:18.7-alpine
-    deploy:
-      restart_policy:
-        condition: any
-      placement:
-        constraints:
-          - node.labels.catena.role==data
     environment:
       POSTGRES_USER: docuseal
       POSTGRES_PASSWORD: ${DB_PASSWORD}
