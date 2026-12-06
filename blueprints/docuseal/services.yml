@@ -8,7 +8,7 @@ services:
         constraints:
           - node.labels.catena.role==data
     environment:
-      HOST: https://${DOCUSEAL_HOSTNAME}
+      HOST: https://${DOMAIN_HOST}
       FORCE_SSL: "true"
       DATABASE_URL: postgres://docuseal:${DB_PASSWORD}@db:5432/docuseal
       SECRET_KEY_BASE: ${SECRET_KEY_BASE}

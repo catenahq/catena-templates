@@ -3,8 +3,6 @@ requires_catena: 0.14.0
 env:
   DOMAIN_HOST:
     setting: {default: "crm.{{ cloudflare_zone }}"}
-  ESPOCRM_HOSTNAME:
-    setting: {default: "crm.{{ cloudflare_zone }}"}
   ESPOCRM_ADMIN_USERNAME:
     setting: {default: "admin"}
   ESPOCRM_ADMIN_PASSWORD:
