@@ -3,8 +3,6 @@ requires_catena: 0.14.0
 env:
   DOMAIN_HOST:
     setting: {default: "element.{{ cloudflare_zone }}"}
-  ELEMENT_HOSTNAME:
-    setting: {default: "element.{{ cloudflare_zone }}"}
   MATRIX_HOSTNAME:
     setting: {default: "matrix.{{ cloudflare_zone }}"}
   ELEMENT_JITSI_HOSTNAME:
