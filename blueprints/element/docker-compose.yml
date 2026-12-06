@@ -4,8 +4,6 @@ x-catena:
   env:
     DOMAIN_HOST:
       setting: {default: "element.{{ cloudflare_zone }}"}
-    ELEMENT_HOSTNAME:
-      setting: {default: "element.{{ cloudflare_zone }}"}
     MATRIX_HOSTNAME:
       setting: {default: "matrix.{{ cloudflare_zone }}"}
     ELEMENT_JITSI_HOSTNAME:
@@ -326,7 +324,7 @@ services:
       SYNAPSE_SERVER_NAME: ${MATRIX_HOSTNAME}
       SYNAPSE_REPORT_STATS: "no"
       MATRIX_HOSTNAME: ${MATRIX_HOSTNAME}
-      ELEMENT_HOSTNAME: ${ELEMENT_HOSTNAME}
+      ELEMENT_HOSTNAME: ${DOMAIN_HOST}
       DB_PASSWORD: ${DB_PASSWORD}
       SYNAPSE_REGISTRATION_SHARED_SECRET: ${SYNAPSE_REGISTRATION_SHARED_SECRET}
       SYNAPSE_MACAROON_SECRET: ${SYNAPSE_MACAROON_SECRET}
