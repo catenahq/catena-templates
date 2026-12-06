@@ -4,8 +4,6 @@ x-catena:
   env:
     DOMAIN_HOST:
       setting: {default: "time.{{ cloudflare_zone }}"}
-    KIMAI_HOSTNAME:
-      setting: {default: "time.{{ cloudflare_zone }}"}
     KIMAI_ADMIN_EMAIL:
       setting: {default: "admin@{{ cloudflare_zone }}"}
     KIMAI_ADMIN_PASSWORD:
@@ -62,7 +60,7 @@ services:
       ADMINPASS: ${KIMAI_ADMIN_PASSWORD}
       TRUSTED_PROXIES: "0.0.0.0/0"
       # Kimai splits this list on "|"; the image's own healthcheck asks 127.0.0.1.
-      TRUSTED_HOSTS: "localhost|127.0.0.1|${KIMAI_HOSTNAME}"
+      TRUSTED_HOSTS: "localhost|127.0.0.1|${DOMAIN_HOST}"
       MAILER_FROM: ${KIMAI_MAIL_FROM}
       MAILER_URL: ${KIMAI_MAIL_URL}
       memory_limit: "512M"
