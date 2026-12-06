@@ -3,8 +3,6 @@ requires_catena: 0.14.0
 env:
   DOMAIN_HOST:
     setting: {default: "automate.{{ cloudflare_zone }}"}
-  N8N_HOSTNAME:
-    setting: {default: "automate.{{ cloudflare_zone }}"}
   N8N_TIMEZONE:
     setting: {default: "UTC"}
   N8N_ENCRYPTION_KEY:
