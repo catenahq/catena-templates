@@ -3,8 +3,6 @@ requires_catena: 0.14.0
 env:
   DOMAIN_HOST:
     setting: {default: "wiki.{{ cloudflare_zone }}"}
-  OUTLINE_HOSTNAME:
-    setting: {default: "wiki.{{ cloudflare_zone }}"}
   OUTLINE_SECRET_KEY:
     generated: {length: 64, alphabet: hex}
   OUTLINE_UTILS_SECRET:

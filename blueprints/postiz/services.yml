@@ -28,9 +28,9 @@ services:
       STORAGE_PROVIDER: local
       UPLOAD_DIRECTORY: /uploads
       NEXT_PUBLIC_UPLOAD_DIRECTORY: /uploads
-      MAIN_URL: https://${POSTIZ_HOSTNAME}
-      FRONTEND_URL: https://${POSTIZ_HOSTNAME}
-      NEXT_PUBLIC_BACKEND_URL: https://${POSTIZ_HOSTNAME}/api
+      MAIN_URL: https://${DOMAIN_HOST}
+      FRONTEND_URL: https://${DOMAIN_HOST}
+      NEXT_PUBLIC_BACKEND_URL: https://${DOMAIN_HOST}/api
       BACKEND_INTERNAL_URL: http://localhost:3000
       DATABASE_URL: postgres://postiz:${DB_PASSWORD}@db:5432/postiz
       REDIS_URL: redis://redis:6379

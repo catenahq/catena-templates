@@ -4,8 +4,6 @@ version_from: app
 env:
   DOMAIN_HOST:
     setting: {default: "invoice.{{ cloudflare_zone }}"}
-  INVOICENINJA_HOSTNAME:
-    setting: {default: "invoice.{{ cloudflare_zone }}"}
   INVOICENINJA_APP_KEY:
     setting: {default: ""}
   INVOICENINJA_ADMIN_EMAIL:
