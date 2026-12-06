@@ -87,7 +87,7 @@ def test_the_lifecycle_migrates_in_the_umami_service():
     block = _entry().block
     assert block["lifecycle"]["service"] == "umami"
     assert block["lifecycle"]["migrate"] == [["node", "node_modules/prisma/build/index.js", "migrate", "deploy"]]
-    assert block["images"]["db"]["rule"] == {"kind": "partial_line"}
+    assert "images" not in block
 
 
 def test_the_hook_runs_in_the_umami_service():
