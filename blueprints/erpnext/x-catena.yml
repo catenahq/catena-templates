@@ -31,7 +31,6 @@ lifecycle:
     - ["bench", "set-maintenance-mode", "off"]
     - snippets/frappe-wait-ping/1.js
   timeout_seconds: 3600
-quiesce: {stop: true}
 # Once its start has finished, the scheduler's process is the container's first
 # process, so an exec into it proves it runs; while the start waits for the
 # backend the first process is bash. From there the check asks the app server
