@@ -11,7 +11,7 @@ services:
       APP_ENV: production
       APP_DEBUG: "false"
       APP_KEY: ${INVOICENINJA_APP_KEY}
-      APP_URL: https://${INVOICENINJA_HOSTNAME}
+      APP_URL: https://${DOMAIN_HOST}
       REQUIRE_HTTPS: "true"
       TRUSTED_PROXIES: "*"
       DB_CONNECTION: mysql

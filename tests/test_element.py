@@ -18,7 +18,7 @@ COMPOSE = ROOT / "blueprints" / "element" / "docker-compose.yml"
 
 # What Docker reads from the stack's environment when it deploys the file.
 STACK = {
-    "MATRIX_HOSTNAME": "matrix.example.test", "ELEMENT_HOSTNAME": "element.example.test",
+    "MATRIX_HOSTNAME": "matrix.example.test", "DOMAIN_HOST": "element.example.test",
     "DB_PASSWORD": "db-pass", "ALLOW_PUBLIC_REGISTRATION": "false", "FEDERATION_DOMAIN_WHITELIST": "",
     "SYNAPSE_REGISTRATION_SHARED_SECRET": "reg", "SYNAPSE_MACAROON_SECRET": "mac", "SYNAPSE_FORM_SECRET": "form",
 }
