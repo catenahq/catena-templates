@@ -22,7 +22,7 @@
       "name": "telephony",
       "repo": "https://github.com/frappe/telephony",
       "branch": "develop",
-      "sha": "9447577500a25d242088398157b72c654fa34b20"
+      "sha": "99c0c3b2cbd70246ed33295ebe8548e2ddded17d"
     },
     {
       "name": "helpdesk",
