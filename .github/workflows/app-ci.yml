@@ -115,7 +115,7 @@ jobs:
         # The checker ships in the public catena-admin image, so a fork's run
         # needs no credential to get it. Two nodes, as every catalog check runs.
         if: env.TEMPLATES_ROOT == ''
-        uses: catenahq/contracts/.github/actions/new-failures-only@main
+        uses: catenahq/contracts/.github/actions/new-failures-only@633e17fb565a0fbc29239827410b1cc412468167 # main
         with:
           working-directory: ${{ github.workspace }}
           repo-path: ${{ github.workspace }}
@@ -127,7 +127,7 @@ jobs:
       - name: catena-applint over the blueprints
         # Folder mode: the tree is one repository's blueprints, not the catalog.
         if: env.TEMPLATES_ROOT != ''
-        uses: catenahq/contracts/.github/actions/new-failures-only@main
+        uses: catenahq/contracts/.github/actions/new-failures-only@633e17fb565a0fbc29239827410b1cc412468167 # main
         with:
           working-directory: ${{ github.workspace }}
           repo-path: ${{ github.workspace }}
