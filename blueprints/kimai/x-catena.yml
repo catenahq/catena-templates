@@ -3,8 +3,6 @@ requires_catena: 0.14.0
 env:
   DOMAIN_HOST:
     setting: {default: "time.{{ cloudflare_zone }}"}
-  KIMAI_HOSTNAME:
-    setting: {default: "time.{{ cloudflare_zone }}"}
   KIMAI_ADMIN_EMAIL:
     setting: {default: "admin@{{ cloudflare_zone }}"}
   KIMAI_ADMIN_PASSWORD:
