@@ -516,7 +516,8 @@ Then one job per app the change touches (`blueprints/<id>/**`), each running:
   compose block's `requires_catena` names (the newest release when it names none) over
   the blueprints: an `error` finding in the app's own compose file fails the
   job, inherited ones included, and an unpublished release fails it too.
-- scanctl on the app's images, judged from the change's base (the first
+- scanctl on the app's images (built at the commit `.github/catenahq.lock` names
+  for `catenahq/scanctl`), judged from the change's base (the first
   parent of the pull request's merge commit, which is `main` as the pull request
   merges into it now, or the commit's parent on `main`): a vulnerability at high or
   above that has a fixed version, or a secret in an image, fails when the change

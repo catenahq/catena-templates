@@ -522,13 +522,32 @@ def _scan(scratch, base):
                        'printf "%s" "${GITHUB_ACTIONS-unset}" > "$RUNNER_TEMP/actions.txt"\n')
     scanctl.chmod(0o755)
     go = runner.parent / "bin" / "go"
-    go.write_text('#!/bin/bash\n[ "$1 $2" = "env GOPATH" ] && echo "' + str(gopath) + '"\nexit 0\n')
+    go.write_text('#!/bin/bash\n[ "$1 $2" = "env GOPATH" ] && echo "' + str(gopath) + '"\n'
+                  '[ "$1" = install ] && echo "$2" > "$RUNNER_TEMP/install.txt"\nexit 0\n')
     go.chmod(0o755)
     step = _step("app-ci.yml", "app", "scanctl on the app")
     done, _ = run(step["run"], APP="web", BASE_SHA=base, GITHUB_ACTIONS="true")
     assert done.returncode == 0, done.stderr
     return ((runner / "args.txt").read_text(), (runner / "actions.txt").read_text(),
             (runner / "scanctl-app.yml").read_text())
+
+
+def test_the_image_scan_installs_scanctl_at_the_commit_of_the_lock(scratch):
+    _scan(scratch, "b" * 40)
+    lock = (ROOT / ".github" / "catenahq.lock").read_text().splitlines()
+    sha = next(line.split()[1] for line in lock if line.startswith("catenahq/scanctl "))
+    install = (scratch[3] / "install.txt").read_text().strip()
+    assert install == f"github.com/catenahq/scanctl/cmd/scanctl@{sha}"
+    assert re.fullmatch(r"[0-9a-f]{40}", sha) and "@latest" not in install
+
+
+def test_the_image_scan_fails_when_the_lock_has_no_scanctl_line(scratch, tmp_path):
+    run = scratch[0]
+    (tmp_path / "tools" / ".github").mkdir(parents=True)
+    (tmp_path / "tools" / ".github" / "catenahq.lock").write_text("catenahq/contracts abc # main\n")
+    step = _step("app-ci.yml", "app", "scanctl on the app")
+    done, _ = run(step["run"], APP="web", BASE_SHA="b" * 40, TOOLS=str(tmp_path / "tools"))
+    assert done.returncode != 0 and "no catenahq/scanctl line" in done.stdout
 
 
 def test_the_image_scan_is_judged_from_the_changes_base_over_the_apps_compose(scratch):
