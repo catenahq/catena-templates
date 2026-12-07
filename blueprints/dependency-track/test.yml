@@ -50,36 +50,6 @@ setup:
     expect_stdout_contains: "account admin"
     timeout_s: 1200
 
-  # The server trusts only the JVM's own store when it reads the sign-in issuer, so the test
-  # edge's certificate authority goes into /data/extra-ca.pem, which the start command adds to
-  # a copy of that store, and the server is stopped so that swarm starts it again with it. A
-  # host with no test edge gives an empty stdin and nothing changes.
-  - name: server_trusts_the_edge_ca
-    type: docker_exec
-    container: "{{ container_apiserver }}"
-    stdin: edge_ca
-    command:
-      - sh
-      - -c
-      - |
-        set -eu
-        cat > /data/extra-ca.pem.new
-        if [ ! -s /data/extra-ca.pem.new ]; then
-          rm -f /data/extra-ca.pem.new
-          echo "server trust: no edge CA on this host"
-          exit 0
-        fi
-        if cmp -s /data/extra-ca.pem.new /data/extra-ca.pem; then
-          rm -f /data/extra-ca.pem.new
-          echo "server trust: the edge CA is already trusted"
-          exit 0
-        fi
-        mv /data/extra-ca.pem.new /data/extra-ca.pem
-        echo "server trust: the edge CA, restarting the server"
-        kill -TERM 1
-    expect_stdout_contains: "server trust:"
-    timeout_s: 60
-
 seed:
   - name: project
     type: docker_exec

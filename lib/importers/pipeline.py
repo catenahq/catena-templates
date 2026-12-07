@@ -28,7 +28,7 @@ An adapter reads one registry format into Candidates. For each, in order:
             catalog's minted value, unless the adapter gives it one.
   checker   catena-applint --fix (catena-admin payload/cmd/catena-applint)
             corrects the file. What it leaves, and what the catalog's swarm
-            lint and Postgres pin rule refuse, is recorded on the entry.
+            lint refuses, is recorded on the entry.
 
 Each entry is written as blueprints/<id>/app.json and blueprints/<id>/docker-compose.yml, held
 as neat files beside it (services.yml, x-catena.yml), with
@@ -56,7 +56,7 @@ from typing import Any, Callable
 
 import yaml
 
-from .. import model, pack, postgres_pins, render
+from .. import model, pack, render
 
 GITHUB_API = "https://api.github.com"
 RAW_GITHUB = "https://raw.githubusercontent.com"
@@ -782,7 +782,7 @@ def write_entry(slug: str, card: dict[str, Any], compose: str) -> None:
     app_dir = model.BLUEPRINTS / slug
     app_dir.mkdir(parents=True)
     (app_dir / model.COMPOSE_NAME).write_text(compose)
-    pack.unpack(slug, model.BLUEPRINTS.parent)
+    pack.unpack(slug, model.BLUEPRINTS.parent, fill_defaults=True)
     (app_dir / model.CARD_NAME).write_text(json.dumps(card, indent=2) + "\n")
 
 
@@ -1005,8 +1005,6 @@ class Importer:
         findings = [_finding(f) for f in checked or []]
         if checked is None:
             findings.append(f"{CHECKER_NOT_RUN}name catena-applint with --applint or {APPLINT_ENV}")
-        _, pins = postgres_pins.pin_errors(slug, compose)
-        findings += [f"catalog lint: {e}" for e in pins]
 
         secrets = [name for name, value in env if render.LOOKUP_PASSWORD_RE.search(value)]
         images = ", ".join(f"{svc.get('image', '?')} (service {name})"

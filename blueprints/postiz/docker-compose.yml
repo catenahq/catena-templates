@@ -4,8 +4,6 @@ x-catena:
   env:
     DOMAIN_HOST:
       setting: {default: "social.{{ cloudflare_zone }}"}
-    POSTIZ_HOSTNAME:
-      setting: {default: "social.{{ cloudflare_zone }}"}
     JWT_SECRET:
       generated: {length: 64, alphabet: alnum}
     DB_PASSWORD:
@@ -18,8 +16,6 @@ x-catena:
   # an update deploys that revision before the next. 2.25.3 is the revision that pinned 1.32.2.
   stops: ["2.25.3"]
   images:
-    db:
-      rule: {kind: partial_line}
     temporal:
       rule: {kind: pattern, tag_pattern: '(\d+)\.(\d+)\.(\d+)(?:\.(\d+))?'}
     temporal-setup:
@@ -94,7 +90,7 @@ x-catena:
 
 services:
   postiz:
-    image: ghcr.io/gitroomhq/postiz-app:v2.26.1
+    image: ghcr.io/gitroomhq/postiz-app:v2.26.2
     # The orchestrator starts its Temporal workers only if Temporal answers when it boots and otherwise runs
     # without them, so the image's start runs once Temporal's default namespace answers. It is the image's
     # pm2-run script with the schema push run by the image's own prisma (a devDependency the image installs),
@@ -122,9 +118,9 @@ services:
       STORAGE_PROVIDER: local
       UPLOAD_DIRECTORY: /uploads
       NEXT_PUBLIC_UPLOAD_DIRECTORY: /uploads
-      MAIN_URL: https://${POSTIZ_HOSTNAME}
-      FRONTEND_URL: https://${POSTIZ_HOSTNAME}
-      NEXT_PUBLIC_BACKEND_URL: https://${POSTIZ_HOSTNAME}/api
+      MAIN_URL: https://${DOMAIN_HOST}
+      FRONTEND_URL: https://${DOMAIN_HOST}
+      NEXT_PUBLIC_BACKEND_URL: https://${DOMAIN_HOST}/api
       BACKEND_INTERNAL_URL: http://localhost:3000
       DATABASE_URL: postgres://postiz:${DB_PASSWORD}@db:5432/postiz
       REDIS_URL: redis://redis:6379
@@ -175,7 +171,7 @@ services:
       - default
 
   redis:
-    image: redis:8.10.3-alpine3.23
+    image: redis:8.10.4-alpine3.23
     deploy:
       restart_policy:
         condition: any

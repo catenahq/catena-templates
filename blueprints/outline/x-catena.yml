@@ -3,8 +3,6 @@ requires_catena: 0.14.0
 env:
   DOMAIN_HOST:
     setting: {default: "wiki.{{ cloudflare_zone }}"}
-  OUTLINE_HOSTNAME:
-    setting: {default: "wiki.{{ cloudflare_zone }}"}
   OUTLINE_SECRET_KEY:
     generated: {length: 64, alphabet: hex}
   OUTLINE_UTILS_SECRET:
@@ -21,9 +19,6 @@ lifecycle:
   migrate:
     - ["node", "node_modules/.bin/sequelize", "db:migrate", "--env", "production-ssl-disabled"]
   timeout_seconds: 900
-images:
-  db:
-    rule: {kind: partial_line}
 # verify asks the running server for its sign-in configuration (a public call that reads the database).
 # X-Forwarded-Proto keeps FORCE_HTTPS from redirecting the loopback request.
 hooks:

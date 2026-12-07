@@ -11,7 +11,7 @@
 # (called with the signature of the installed release: keywords to new, or to execute)
 # makes the administrator catena-admin@example.com with the password the harness gives as
 # CATENA_TEST_PASSWORD; then, when they differ, Service::System::SetSystemInformation sets
-# the system URL https://<ZAMMAD_HOSTNAME> (the address Zammad's sign-in sends Keycloak
+# the system URL https://<DOMAIN_HOST> (the address Zammad's sign-in sends Keycloak
 # back to) and the organization. The seed gets or creates the ticket catena-<run> in the
 # group Users, its article holding fixture-<run> and, when none is stored, the file
 # catena-<run>.txt holding fixture-<run> on the article through Store, which keeps it
@@ -35,7 +35,7 @@ setup:
   - name: getting_started
     type: docker_exec
     container: "{{ container_zammad_railsserver }}"
-    env: [ZAMMAD_HOSTNAME]
+    env: [DOMAIN_HOST]
     command:
       - sh
       - -c
@@ -56,7 +56,7 @@ setup:
           warn "Zammad's setup was done with another administrator than #{email}"
           exit 3
         end
-        host = ENV.fetch("ZAMMAD_HOSTNAME")
+        host = ENV.fetch("DOMAIN_HOST")
         if Setting.get("fqdn") != host || Setting.get("http_type") != "https"
           Service::System::SetSystemInformation.new(data: { url: "https://#{host}", organization: "Catena test" }).execute
         end

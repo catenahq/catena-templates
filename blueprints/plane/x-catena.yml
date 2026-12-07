@@ -3,8 +3,6 @@ requires_catena: 0.14.0
 env:
   DOMAIN_HOST:
     setting: {default: "projects.{{ cloudflare_zone }}"}
-  PLANE_HOSTNAME:
-    setting: {default: "projects.{{ cloudflare_zone }}"}
   PLANE_SECRET_KEY:
     generated: {length: 64, alphabet: alnum}
   PLANE_LIVE_SECRET_KEY:
@@ -22,8 +20,6 @@ env:
   UPDATE_LEVEL:
     setting: {default: "major", label: {en: "Automatic updates: major, minor, patch or off", fr: "Mises à jour automatiques : major, minor, patch ou off"}}
 images:
-  db:
-    rule: {kind: partial_line}
   minio:
     rule: {kind: pattern, tag_pattern: 'RELEASE\.(\d{4})-(\d{2})-(\d{2})T(\d{2})-(\d{2})-(\d{2})Z', flat: true}
 # verify asks the API for the instance record, which reads the database, and, with the bundled object

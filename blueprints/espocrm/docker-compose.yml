@@ -4,8 +4,6 @@ x-catena:
   env:
     DOMAIN_HOST:
       setting: {default: "crm.{{ cloudflare_zone }}"}
-    ESPOCRM_HOSTNAME:
-      setting: {default: "crm.{{ cloudflare_zone }}"}
     ESPOCRM_ADMIN_USERNAME:
       setting: {default: "admin"}
     ESPOCRM_ADMIN_PASSWORD:
@@ -77,7 +75,7 @@ services:
       ESPOCRM_DATABASE_PASSWORD: ${DB_PASSWORD}
       ESPOCRM_ADMIN_USERNAME: ${ESPOCRM_ADMIN_USERNAME}
       ESPOCRM_ADMIN_PASSWORD: ${ESPOCRM_ADMIN_PASSWORD}
-      ESPOCRM_SITE_URL: https://${ESPOCRM_HOSTNAME}
+      ESPOCRM_SITE_URL: https://${DOMAIN_HOST}
       ESPOCRM_CONFIG_USE_WEB_SOCKET: "false"
       # The image's entrypoint writes every ESPOCRM_CONFIG_<NAME> into
       # EspoCRM's config on each start, as the camelCase parameter
@@ -112,7 +110,7 @@ services:
       - "vps.auth.mode=${AUTH_MODE:-public}"
       - "vps.auth.oidc=true"
       - "vps.auth.groups=staff"
-      - "vps.auth.oidc.redirect_uris=https://${ESPOCRM_HOSTNAME}/oauth-callback.php"
+      - "vps.auth.oidc.redirect_uris=https://${DOMAIN_HOST}/oauth-callback.php"
       - "vps.auto-update=${UPDATE_LEVEL:-major}"
     cap_drop:
       - NET_RAW

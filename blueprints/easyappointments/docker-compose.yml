@@ -4,8 +4,6 @@ x-catena:
   env:
     DOMAIN_HOST:
       setting: {default: "book.{{ cloudflare_zone }}"}
-    EASYAPPOINTMENTS_HOSTNAME:
-      setting: {default: "book.{{ cloudflare_zone }}"}
     DB_PASSWORD:
       generated: {length: 32, alphabet: alnum}
     DB_ROOT_PASSWORD:
@@ -59,7 +57,7 @@ services:
         constraints:
           - node.labels.catena.role==data
     environment:
-      BASE_URL: https://${EASYAPPOINTMENTS_HOSTNAME}
+      BASE_URL: https://${DOMAIN_HOST}
       DB_HOST: db
       DB_NAME: easyappointments
       DB_USERNAME: easyappointments

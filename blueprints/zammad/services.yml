@@ -20,7 +20,7 @@ services:
   # on each request, so they need no restart for them. A step that fails
   # exits, and swarm starts the task again; TERM ends the wait at once.
   zammad-init:
-    image: zammad/zammad:7.3.0-0015
+    image: zammad/zammad:7.3.1-0029
     deploy:
       restart_policy:
         condition: any
@@ -68,7 +68,7 @@ services:
       - "vps.auto-update=${UPDATE_LEVEL:-major}"
 
   zammad-railsserver:
-    image: zammad/zammad:7.3.0-0015
+    image: zammad/zammad:7.3.1-0029
     deploy:
       restart_policy:
         condition: any
@@ -85,7 +85,7 @@ services:
       - default
 
   zammad-websocket:
-    image: zammad/zammad:7.3.0-0015
+    image: zammad/zammad:7.3.1-0029
     deploy:
       restart_policy:
         condition: any
@@ -97,7 +97,7 @@ services:
       - default
 
   zammad-scheduler:
-    image: zammad/zammad:7.3.0-0015
+    image: zammad/zammad:7.3.1-0029
     deploy:
       restart_policy:
         condition: any
@@ -115,14 +115,14 @@ services:
 
   # Public-facing: fronts railsserver + websocket under a single vhost.
   zammad-nginx:
-    image: zammad/zammad:7.3.0-0015
+    image: zammad/zammad:7.3.1-0029
     deploy:
       restart_policy:
         condition: any
     command: ["zammad-nginx"]
     environment:
       <<: *zammad-env
-      NGINX_SERVER_NAME: ${ZAMMAD_HOSTNAME}
+      NGINX_SERVER_NAME: ${DOMAIN_HOST}
       NGINX_CLIENT_MAX_BODY_SIZE: 50M
       # The edge serves the app over HTTPS and hands nginx plain HTTP: nginx tells Rails the
       # request came over HTTPS, without which Zammad keeps no browser session.
@@ -134,7 +134,7 @@ services:
       - "vps.auth.oidc=true"
       - "vps.auth.oidc.public=true"
       - "vps.auth.groups=staff"
-      - "vps.auth.oidc.redirect_uris=https://${ZAMMAD_HOSTNAME}/auth/openid_connect/callback"
+      - "vps.auth.oidc.redirect_uris=https://${DOMAIN_HOST}/auth/openid_connect/callback"
       - "vps.auto-update=${UPDATE_LEVEL:-major}"
     cap_drop:
       - NET_RAW
@@ -169,7 +169,7 @@ services:
       - default
 
   redis:
-    image: redis:8.6.8-alpine3.23
+    image: redis:8.6.9-alpine3.23
     deploy:
       restart_policy:
         condition: any
@@ -200,7 +200,7 @@ services:
     environment:
       discovery.type: single-node
       xpack.security.enabled: "false"
-      ES_JAVA_OPTS: "-Xms512m -Xmx1024m"
+      ES_JAVA_OPTS: "-Xms512m -Xmx512m"
     volumes:
       - es-data:/usr/share/elasticsearch/data
     healthcheck:
