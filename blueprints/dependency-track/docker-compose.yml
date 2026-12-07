@@ -13,9 +13,6 @@ x-catena:
       setting: {default: "public", label: {en: "Access: public, private or admin-only", fr: "Accès : public, private ou admin-only"}}
     UPDATE_LEVEL:
       setting: {default: "major", label: {en: "Automatic updates: major, minor, patch or off", fr: "Mises à jour automatiques : major, minor, patch ou off"}}
-  images:
-    db:
-      rule: {kind: partial_line}
   # verify asks the API server, which starts only once its database answers, for its
   # version (a public call). The server image holds curl.
   hooks:
@@ -39,7 +36,7 @@ x-catena:
 
 services:
   frontend:
-    image: dependencytrack/frontend:4.14.7
+    image: dependencytrack/frontend:5.2.2
     deploy:
       restart_policy:
         condition: any
@@ -80,18 +77,20 @@ services:
         constraints:
           - node.labels.catena.role==data
     # The image's own start command, with one step before it: the server reads the
-    # sign-in issuer's discovery document over TLS and trusts only the JVM's own store,
-    # so a certificate authority placed in /data/extra-ca.pem is added to a copy of that
-    # store for this start. With no such file the command is the image's.
+    # sign-in issuer's discovery document over TLS and trusts only the JVM's own store.
+    # When the environment names a CA bundle (REQUESTS_CA_BUNDLE), the bundle's last
+    # certificate, the one added to the system roots, is added to a copy of that store
+    # for this start. With no bundle the command is the image's.
     command:
       - /bin/sh
       - -c
       - |
         trust=
-        if [ -s /data/extra-ca.pem ]; then
+        if [ -s "$${REQUESTS_CA_BUNDLE:-}" ]; then
           store=/tmp/catena-cacerts
+          awk '/BEGIN CERTIFICATE/ {c=""} {c=c $$0 "\n"} END {printf "%s", c}' "$$REQUESTS_CA_BUNDLE" > /tmp/catena-extra-ca.pem
           if cp "$$JAVA_HOME/lib/security/cacerts" "$$store" && chmod u+w "$$store" &&
-            keytool -importcert -noprompt -keystore "$$store" -storepass changeit -alias catena-extra -file /data/extra-ca.pem >&2; then
+            keytool -importcert -noprompt -keystore "$$store" -storepass changeit -alias catena-extra -file /tmp/catena-extra-ca.pem >&2; then
             trust="-Djavax.net.ssl.trustStore=$$store -Djavax.net.ssl.trustStorePassword=changeit"
           fi
         fi

@@ -4,8 +4,6 @@ x-catena:
   env:
     DOMAIN_HOST:
       setting: {default: "element.{{ cloudflare_zone }}"}
-    ELEMENT_HOSTNAME:
-      setting: {default: "element.{{ cloudflare_zone }}"}
     MATRIX_HOSTNAME:
       setting: {default: "matrix.{{ cloudflare_zone }}"}
     ELEMENT_JITSI_HOSTNAME:
@@ -52,10 +50,7 @@ x-catena:
       setting: {default: "public", label: {en: "Access: public, private or admin-only", fr: "Accès : public, private ou admin-only"}}
     UPDATE_LEVEL:
       setting: {default: "major", label: {en: "Automatic updates: major, minor, patch or off", fr: "Mises à jour automatiques : major, minor, patch ou off"}}
-  quiesce: {stop: true}
   images:
-    postgres:
-      rule: {kind: partial_line}
     prosody:
       rule: {kind: pattern, tag_pattern: 'stable-(\d+)(?:-(\d+))?', migrate_from: 'unstable-(\d{4})-(\d{2})-(\d{2})'}
     jicofo:
@@ -327,7 +322,7 @@ services:
       SYNAPSE_SERVER_NAME: ${MATRIX_HOSTNAME}
       SYNAPSE_REPORT_STATS: "no"
       MATRIX_HOSTNAME: ${MATRIX_HOSTNAME}
-      ELEMENT_HOSTNAME: ${ELEMENT_HOSTNAME}
+      ELEMENT_HOSTNAME: ${DOMAIN_HOST}
       DB_PASSWORD: ${DB_PASSWORD}
       SYNAPSE_REGISTRATION_SHARED_SECRET: ${SYNAPSE_REGISTRATION_SHARED_SECRET}
       SYNAPSE_MACAROON_SECRET: ${SYNAPSE_MACAROON_SECRET}

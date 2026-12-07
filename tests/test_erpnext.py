@@ -39,8 +39,12 @@ GROUPS = {"erpnext": "staff", "erpnext-helpdesk": "staff,client"}
 SIGN_UPS = {"erpnext": "Deny", "erpnext-helpdesk": "Allow"}
 HOOKS = {"erpnext": {"verify", "users"}, "erpnext-helpdesk": {"verify"}}
 OIDC_KEYS = {"OIDC_CLIENT_ID", "OIDC_CLIENT_SECRET", "OIDC_ISSUER_URL"}
-RETURN_ADDRESS = ("vps.auth.oidc.redirect_uris=https://${ERPNEXT_HOSTNAME}"
-                  "/api/method/frappe.integrations.oauth2_logins.custom/keycloak")
+HOST_VARS = {"erpnext": "ERPNEXT_HOSTNAME", "erpnext-helpdesk": "DOMAIN_HOST"}
+
+
+def _return_address(slug):
+    return ("vps.auth.oidc.redirect_uris=https://${" + HOST_VARS[slug] + "}"
+            "/api/method/frappe.integrations.oauth2_logins.custom/keycloak")
 
 each_app = pytest.mark.parametrize("slug", SLUGS)
 each_signin_app = pytest.mark.parametrize("slug", SIGNIN_APPS)
@@ -197,7 +201,10 @@ def test_migrate_runs_in_the_backend_after_the_site_is_up(slug):
 def test_the_app_answers_on_the_address_its_source_names(slug):
     default = _entry(slug).block["env"]["DOMAIN_HOST"]["setting"]["default"]
     assert default == _entry(slug).catena["domain"]["host"]
-    assert _entry(slug).block["env"]["ERPNEXT_HOSTNAME"]["setting"]["default"] == default
+    if slug == "erpnext":
+        assert _entry(slug).block["env"]["ERPNEXT_HOSTNAME"]["setting"]["default"] == default
+    else:
+        assert "ERPNEXT_HOSTNAME" not in _entry(slug).block["env"]
 
 
 def test_the_two_apps_default_to_different_addresses():
@@ -268,8 +275,8 @@ def _without_the_differences(slug: str) -> dict:
     block["env"].pop("FRAPPE_APPS", None)
     block["env"].pop("ERPNEXT_WEB_FORMS", None)
     block["env"].pop("AUTH_MODE", None)
-    for key in ("DOMAIN_HOST", "ERPNEXT_HOSTNAME"):
-        block["env"][key] = "address"
+    block["env"].pop("ERPNEXT_HOSTNAME", None)
+    block["env"]["DOMAIN_HOST"] = "address"
     for service in compose["services"].values():
         service["image"] = "image"
     backend = compose["services"]["backend"]
@@ -277,7 +284,7 @@ def _without_the_differences(slug: str) -> dict:
     shell, flag, script = backend["command"]
     script = re.sub(r"if ! jq.*?\nfi\n", "", re.sub(r".*install-app.*", "install-app", script), flags=re.S)
     backend["command"] = [shell, flag, script]
-    return compose
+    return json.loads(json.dumps(compose).replace("${ERPNEXT_HOSTNAME}", "${DOMAIN_HOST}"))
 
 
 def test_the_two_composes_differ_only_where_the_apps_differ():
@@ -289,7 +296,7 @@ def test_the_two_composes_differ_only_where_the_apps_differ():
 @each_signin_app
 def test_the_main_address_asks_for_the_sign_in_entry_and_names_who_it_admits(slug):
     labels = _compose(slug)["services"]["frontend"]["labels"]
-    for label in ("vps.auth.oidc=true", "vps.auth.groups=" + GROUPS[slug], RETURN_ADDRESS):
+    for label in ("vps.auth.oidc=true", "vps.auth.groups=" + GROUPS[slug], _return_address(slug)):
         assert label in labels
     assert quiesce_lint.lint_signin(_entry(slug)) == []
 

@@ -304,8 +304,7 @@ it. The stop form (`quiesce: {stop: true}`) names no service.
    catalog default for the three `OIDC_*`
    values the host's settings sync writes), an imported entry's pending
    findings (no app checker error, and no record that the checker did not
-   run), the Postgres pin check (a partial pin declares its `partial_line`
-   rule in the block). The swarm-compatibility gate above is `catena-applint`,
+   run), The swarm-compatibility gate above is `catena-applint`,
    and app-ci also offers each packed compose to `docker stack config`.
 
 ## Add a new template

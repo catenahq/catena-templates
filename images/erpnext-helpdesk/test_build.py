@@ -63,17 +63,17 @@ def test_the_smoke_env_carries_what_the_templates_backend_reads(monkeypatch):
     assert argv[-2:] == ("up", "-d")
     env = kw["env"]
     names = set(re.findall(r"\$\{(\w+)", str(_blueprint_backend()["environment"])))
-    assert {"ERPNEXT_HOSTNAME", "DB_ROOT_PASSWORD"} <= names
+    assert {"DOMAIN_HOST", "DB_ROOT_PASSWORD"} <= names
     assert [name for name in sorted(names) if not env.get(name)] == []
     assert env["IMG"] == "img:1"
-    assert env["ERPNEXT_HOSTNAME"] == B.SITE
+    assert env["DOMAIN_HOST"] == B.SITE
     assert env["FRAPPE_APPS"] == ",".join(a["name"] for a in B.SPEC["apps"])
 
 
 def test_the_database_and_the_router_read_the_same_values():
     services = SMOKE["services"]
     assert services["db"]["environment"]["MARIADB_ROOT_PASSWORD"] == "${DB_ROOT_PASSWORD}"
-    assert services["frontend"]["environment"]["FRAPPE_SITE_NAME_HEADER"] == "${ERPNEXT_HOSTNAME}"
+    assert services["frontend"]["environment"]["FRAPPE_SITE_NAME_HEADER"] == "${DOMAIN_HOST}"
 
 
 # --- the order of the test --------------------------------------------------

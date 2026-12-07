@@ -3,8 +3,6 @@ requires_catena: 0.14.0
 env:
   DOMAIN_HOST:
     setting: {default: "book.{{ cloudflare_zone }}"}
-  EASYAPPOINTMENTS_HOSTNAME:
-    setting: {default: "book.{{ cloudflare_zone }}"}
   DB_PASSWORD:
     generated: {length: 32, alphabet: alnum}
   DB_ROOT_PASSWORD:
@@ -13,7 +11,6 @@ env:
     setting: {default: "public", label: {en: "Access: public, private or admin-only", fr: "Accès : public, private ou admin-only"}}
   UPDATE_LEVEL:
     setting: {default: "major", label: {en: "Automatic updates: major, minor, patch or off", fr: "Mises à jour automatiques : major, minor, patch ou off"}}
-quiesce: {stop: true}
 # verify asks Apache for the root page. Before its installation wizard has run, the application answers
 # with a redirect to /installation; after it, with the booking page, whose title names the product.
 hooks:

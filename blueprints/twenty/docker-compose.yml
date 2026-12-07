@@ -4,8 +4,6 @@ x-catena:
   env:
     DOMAIN_HOST:
       setting: {default: "twenty.{{ cloudflare_zone }}"}
-    TWENTY_HOSTNAME:
-      setting: {default: "twenty.{{ cloudflare_zone }}"}
     TWENTY_APP_SECRET:
       generated: {length: 64, alphabet: alnum}
     DB_PASSWORD:
@@ -15,9 +13,6 @@ x-catena:
     UPDATE_LEVEL:
       setting: {default: "major", label: {en: "Automatic updates: major, minor, patch or off", fr: "Mises à jour automatiques : major, minor, patch ou off"}}
   quiesce: {stop: true}
-  images:
-    db:
-      rule: {kind: partial_line}
   # verify asks the running server for /healthz, the request the image's own healthcheck makes. The server
   # is slow to listen after a deploy, so verify asks again every 4 seconds while the port refuses or the
   # answer is 502/503, for up to 150 seconds, then judges the last answer.
@@ -55,7 +50,7 @@ x-catena:
 
 services:
   server:
-    image: twentycrm/twenty:v2.61.0
+    image: twentycrm/twenty:v2.67.0
     deploy:
       restart_policy:
         condition: any
@@ -66,7 +61,7 @@ services:
       NODE_ENV: production
       PG_DATABASE_URL: postgres://postgres:${DB_PASSWORD}@db:5432/default
       REDIS_URL: redis://redis:6379
-      SERVER_URL: https://${TWENTY_HOSTNAME}
+      SERVER_URL: https://${DOMAIN_HOST}
       STORAGE_TYPE: local
       STORAGE_LOCAL_PATH: /app/.local-storage
       APP_SECRET: ${TWENTY_APP_SECRET}
@@ -84,7 +79,7 @@ services:
       default: {}
 
   worker:
-    image: twentycrm/twenty:v2.61.0
+    image: twentycrm/twenty:v2.67.0
     deploy:
       restart_policy:
         condition: any
@@ -96,7 +91,7 @@ services:
       NODE_ENV: production
       PG_DATABASE_URL: postgres://postgres:${DB_PASSWORD}@db:5432/default
       REDIS_URL: redis://redis:6379
-      SERVER_URL: https://${TWENTY_HOSTNAME}
+      SERVER_URL: https://${DOMAIN_HOST}
       STORAGE_TYPE: local
       STORAGE_LOCAL_PATH: /app/.local-storage
       APP_SECRET: ${TWENTY_APP_SECRET}
@@ -138,7 +133,7 @@ services:
       - default
 
   redis:
-    image: redis:8.6.8-alpine3.23
+    image: redis:8.6.9-alpine3.23
     deploy:
       restart_policy:
         condition: any

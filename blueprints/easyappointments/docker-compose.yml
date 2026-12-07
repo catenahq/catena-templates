@@ -4,8 +4,6 @@ x-catena:
   env:
     DOMAIN_HOST:
       setting: {default: "book.{{ cloudflare_zone }}"}
-    EASYAPPOINTMENTS_HOSTNAME:
-      setting: {default: "book.{{ cloudflare_zone }}"}
     DB_PASSWORD:
       generated: {length: 32, alphabet: alnum}
     DB_ROOT_PASSWORD:
@@ -14,7 +12,6 @@ x-catena:
       setting: {default: "public", label: {en: "Access: public, private or admin-only", fr: "Accès : public, private ou admin-only"}}
     UPDATE_LEVEL:
       setting: {default: "major", label: {en: "Automatic updates: major, minor, patch or off", fr: "Mises à jour automatiques : major, minor, patch ou off"}}
-  quiesce: {stop: true}
   # verify asks Apache for the root page. Before its installation wizard has run, the application answers
   # with a redirect to /installation; after it, with the booking page, whose title names the product.
   hooks:
@@ -60,7 +57,7 @@ services:
         constraints:
           - node.labels.catena.role==data
     environment:
-      BASE_URL: https://${EASYAPPOINTMENTS_HOSTNAME}
+      BASE_URL: https://${DOMAIN_HOST}
       DB_HOST: db
       DB_NAME: easyappointments
       DB_USERNAME: easyappointments

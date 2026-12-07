@@ -4,8 +4,6 @@ x-catena:
   env:
     DOMAIN_HOST:
       setting: {default: "marketing.{{ cloudflare_zone }}"}
-    MAUTIC_HOSTNAME:
-      setting: {default: "marketing.{{ cloudflare_zone }}"}
     DB_PASSWORD:
       generated: {length: 32, alphabet: alnum}
     DB_ROOT_PASSWORD:
@@ -24,10 +22,6 @@ x-catena:
       setting: {default: "public", label: {en: "Access: public, private or admin-only", fr: "Accès : public, private ou admin-only"}}
     UPDATE_LEVEL:
       setting: {default: "major", label: {en: "Automatic updates: major, minor, patch or off", fr: "Mises à jour automatiques : major, minor, patch ou off"}}
-  # The web, worker and cron services write the volumes the whole time, so a still copy needs
-  # them stopped for the backup.
-  quiesce:
-    stop: true
   # verify asks Apache for the sign-in page and looks for the product name. A site that has not run the
   # installer redirects to it, which also shows Mautic answering. The redirect is not followed: the
   # installed site sends it to its public address.

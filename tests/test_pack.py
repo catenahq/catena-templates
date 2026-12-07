@@ -25,13 +25,14 @@ OUT_OF_FORM = {
 }
 
 SERVICES = "services:\n  web:\n    image: web:1.0\n"
+FILLED = SERVICES + "    deploy:\n      restart_policy:\n        condition: any\n"
 SETTINGS = "env:\n  DOMAIN_HOST:\n    managed: {expr: \"x\"}\n"
 HOOKS = {"hooks/verify.sh": "echo ok\n"}
 PACKED = (
     "x-catena:\n  schema: 2\n"
     "  env:\n    DOMAIN_HOST:\n      managed: {expr: \"x\"}\n"
     "  hooks:\n    service: web\n    verify:\n      - - sh\n        - -c\n        - |\n          echo ok\n"
-    "\n" + SERVICES)
+    "\n" + FILLED)
 
 
 def _scratch(tmp_path, app, text=None):
@@ -417,7 +418,7 @@ def _packed_script(*lines, interpreter="sh", flag="-c"):
     body = "".join(f"          {line}\n" for line in lines)
     return ("x-catena:\n  schema: 2\n"
             f"  hooks:\n    service: web\n    verify:\n      - - {interpreter}\n        - {flag}\n        - |\n"
-            f"{body}\n" + SERVICES)
+            f"{body}\n" + FILLED)
 
 
 def test_a_packed_compose_unpacks_into_the_files_that_pack_it(tmp_path):
@@ -523,7 +524,7 @@ def test_a_compose_out_of_normal_form_is_refused_and_nothing_is_written(tmp_path
 
 def test_block_keys_out_of_order_are_refused_with_the_order(tmp_path):
     swapped = ("x-catena:\n  schema: 2\n  hooks:\n    service: web\n    verify:\n      - - sh\n        - -c\n"
-               "        - |\n          echo ok\n  env:\n    A:\n      managed: {expr: x}\n\n" + SERVICES)
+               "        - |\n          echo ok\n  env:\n    A:\n      managed: {expr: x}\n\n" + FILLED)
     tree = _scratch(tmp_path, "web", swapped)
     with pytest.raises(pack.PackError, match="env is out of order; it follows hooks"):
         pack.unpack("web", tree)
@@ -592,7 +593,7 @@ def test_a_line_deeper_than_a_script_path_is_refused_so_it_cannot_join_the_scrip
 
 def test_a_comment_level_with_the_dash_after_a_script_path_is_allowed():
     packed = _pack_block(BLOCK + "# end\n")
-    assert packed.endswith("  # end\n\n" + SERVICES)
+    assert packed.endswith("  # end\n\n" + FILLED)
 
 
 def test_a_quoted_multi_line_script_of_a_script_pair_is_refused_on_pack_and_unpack(tmp_path):
@@ -600,7 +601,7 @@ def test_a_quoted_multi_line_script_of_a_script_pair_is_refused_on_pack_and_unpa
     with pytest.raises(pack.PackError, match=r"x-catena.yml:5: a script of verify with several lines is a file"):
         _pack_block(block)
     compose = ("x-catena:\n  schema: 2\n  hooks:\n    service: web\n    verify:\n"
-               '      - [node, -e, "a\\u2028b"]\n\n' + SERVICES)
+               '      - [node, -e, "a\\u2028b"]\n\n' + FILLED)
     tree = _scratch(tmp_path, "web", compose)
     with pytest.raises(pack.PackError, match=r"docker-compose.yml:6: a script of verify with several lines"):
         pack.unpack("web", tree)
