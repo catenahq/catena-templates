@@ -1,0 +1,47 @@
+{
+  "schema": 1,
+  "app_name": "catena-jotty",
+  "upstream_url": "https://jotty.page/",
+  "categories": [
+    "Productivity",
+    "Notes"
+  ],
+  "sso_mode": "none",
+  "bench": {
+    "pack": "embedded",
+    "hostname_baked": false
+  },
+  "sizing": {
+    "idle_ram_mb": 150,
+    "peak_ram_mb": 400,
+    "idle_cpu_pct": 1,
+    "peak_cpu_pct": 20,
+    "disk_baseline_mb": 400,
+    "notes": "One Next.js server that keeps notes and checklists as files. Conservative estimate, not yet measured.",
+    "notes_fr": "Un seul serveur Next.js qui garde les notes et les listes sous forme de fichiers. Estimation prudente, pas encore mesur\u00e9e."
+  },
+  "en": {
+    "display_name": "Jotty",
+    "summary": "Self-hosted notes, checklists and task boards kept as plain files.",
+    "what_it_is": "Jotty holds your markdown notes, checklists and kanban boards as plain files, with sharing, tags, encryption of notes and an API. Accounts are Jotty's own; the first account created becomes its administrator.",
+    "replaces": [
+      "Notion",
+      "Evernote",
+      "Google Keep"
+    ],
+    "compose_description": "Self-hosted notes and checklists.\n",
+    "setup_steps": "The server installs this application and puts its address, jotty followed by your domain, behind the server's own sign-in.\n\n1. Open **Jotty** from the Apps page.\n2. Create the first account: it becomes the administrator.\n3. Invite others from the admin pages of Jotty."
+  },
+  "fr": {
+    "display_name": "Jotty",
+    "summary": "Notes, listes et tableaux de t\u00e2ches auto-h\u00e9berg\u00e9s, gard\u00e9s sous forme de fichiers simples.",
+    "what_it_is": "Jotty garde vos notes markdown, vos listes et vos tableaux kanban sous forme de fichiers simples, avec partage, \u00e9tiquettes, chiffrement des notes et une API. Les comptes sont ceux de Jotty ; le premier compte cr\u00e9\u00e9 devient son administrateur.",
+    "replaces": [
+      "Notion",
+      "Evernote",
+      "Google Keep"
+    ],
+    "compose_description": "Notes et listes auto-h\u00e9berg\u00e9es.\n",
+    "setup_steps": "Le serveur installe cette application et place son adresse, jotty suivi de votre domaine, derri\u00e8re sa propre connexion.\n\n1. Ouvrez **Jotty** depuis la page Applications.\n2. Cr\u00e9ez le premier compte : il devient l'administrateur.\n3. Invitez d'autres personnes depuis les pages d'administration de Jotty."
+  }
+}
