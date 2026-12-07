@@ -44,12 +44,18 @@ if argv[:1] == ["-r"]:
     open(target, "w").write("phar")
     sys.exit(0)
 
-# php -d memory_limit=... <phar> --path=<dir> <command...>
+# php -d memory_limit=... <phar> --path=<dir> [--context=cli] <command...>
 args = [a for a in argv[3:] if not a.startswith("--path=") and a != "--context=cli"]
 line = " ".join(args)
 state["calls"].append(line)
-save()
 plugins = state["plugins"]
+# Outside the cli context, the first load after a plugin that redirects to its
+# setup wizard is activated ends with 0 before the command runs.
+if state["redirect_pending"] and "--context=cli" not in argv:
+    state["redirect_pending"] = False
+    save()
+    sys.exit(0)
+save()
 if line == "core is-installed":
     sys.exit(0 if state["installed"] else 1)
 if args[:2] == ["plugin", "is-installed"]:
@@ -58,7 +64,9 @@ if args[:2] == ["plugin", "is-active"]:
     sys.exit(0 if plugins.get(args[2]) else 1)
 if args[:2] == ["plugin", "install"]:
     if args[2] in state["store"]:
-        plugins[args[2]] = "--activate" in args
+        needs = state["requires"].get(args[2])
+        plugins[args[2]] = "--activate" in args and (needs is None or bool(plugins.get(needs)))
+        state["redirect_pending"] = plugins[args[2]] and args[2] in state["redirects"]
         save()
         sys.exit(0)
     sys.exit(1)
@@ -79,7 +87,7 @@ sys.exit(1)
 '''
 
 SLUGS = ["kadence-blocks", "performance-lab", "auto-sizes", "dominant-color-images", "embed-optimizer",
-         "image-prioritizer", "optimization-detective", "speculation-rules", "webp-uploads",
+         "optimization-detective", "image-prioritizer", "speculation-rules", "webp-uploads",
          "fastcgi-cache-purge-and-preload-nginx", "redis-cache", "wp-mail-smtp", "wp-mail-logging",
          "complianz-gdpr", "wp-consent-api", "seo-by-rank-math", "fluentform"]
 
@@ -163,7 +171,8 @@ class Site:
         (self.bin / "sleep").chmod(0o755)
         self.state_path = tmp_path / "state.json"
         self.state = {"calls": [], "installed": True, "plugins": {}, "store": list(SLUGS), "redis": False,
-                      "download_ok": True}
+                      "download_ok": True, "redirects": ["fastcgi-cache-purge-and-preload-nginx", "seo-by-rank-math"],
+                      "redirect_pending": False, "requires": {"image-prioritizer": "optimization-detective"}}
 
     def now(self) -> dict:
         return json.loads(self.state_path.read_text())
@@ -193,6 +202,15 @@ def test_a_first_configure_installs_and_activates_every_plugin(wp):
     seed = wp.state["seed"]
     assert "nginx_cache_settings" in seed and "wp_mail_smtp" in seed
     assert not (wp.tmp / "catena-seed.php").exists()
+
+
+def test_a_setup_wizard_redirect_after_an_activation_skips_no_plugin(wp):
+    run = wp.run()
+    assert run.returncode == 0, run.stderr
+    assert wp.calls.index("plugin is-installed redis-cache") > wp.calls.index(
+        "plugin install fastcgi-cache-purge-and-preload-nginx --activate")
+    assert wp.state["plugins"]["redis-cache"] is True
+    assert wp.state["plugins"]["fluentform"] is True
 
 
 def test_the_seeds_are_guarded_by_marker_options(wp):
