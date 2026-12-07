@@ -62,6 +62,12 @@ if args[:2] == ["plugin", "install"]:
         save()
         sys.exit(0)
     sys.exit(1)
+if args[:2] == ["plugin", "activate"]:
+    if args[2] not in plugins:
+        sys.exit(1)
+    plugins[args[2]] = True
+    save()
+    sys.exit(0)
 if line == "redis status":
     print("Status: Connected" if state["redis"] else "Status: Not enabled")
     sys.exit(0)
@@ -225,8 +231,10 @@ def test_a_plugin_an_administrator_deactivated_stays_deactivated(wp):
 def test_an_installed_plugin_is_not_installed_again(wp):
     wp.state["plugins"] = {"kadence-blocks": True}
     wp.run()
-    assert "plugin install kadence-blocks --activate" not in wp.calls
-    assert "plugin install performance-lab --activate" in wp.calls
+    assert "plugin install kadence-blocks" not in wp.calls
+    assert "plugin activate kadence-blocks" not in wp.calls
+    assert "plugin install performance-lab" in wp.calls
+    assert "plugin activate performance-lab" in wp.calls
 
 
 def test_a_plugin_store_that_does_not_answer_does_not_fail_the_deploy(wp):
