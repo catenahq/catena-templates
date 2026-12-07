@@ -226,7 +226,6 @@ def test_a_stack_entry_is_imported_from_its_repository(catalog):
                for c in pending["to_choose"])
     assert any("db sets POSTGRES_PASSWORD to a fixed value" in c for c in pending["to_choose"])
     assert not any("POSTGRES_PASSWORD_FILE" in c for c in pending["to_choose"])
-    assert any("pins 'postgres:16'" in f for f in pending["findings"])
     assert any(f.startswith(pipeline.CHECKER_NOT_RUN) for f in pending["findings"])
 
 

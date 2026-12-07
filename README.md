@@ -46,12 +46,12 @@ lib/                     # the build library
   quiesce_lint.py        # security lint over what a host acts on
                          # unattended: quiesce + lifecycle commands,
                          # sign-in labels
-  postgres_pins.py       # each Postgres pin is one the update engine can order
   changes.py             # changed paths -> the app ids they touch
   provenance.py          # an image's project: age, releases (app-ci check)
   app_checks.py          # the per-app app-ci checks' commands
   versions.py            # app version tags and the one-app scope check
   pack.py                # an app's neat files -> its docker-compose.yml (and back: unpack)
+  swarm_defaults.py      # the swarm settings pack fills in and unpack leaves out
   plain.py               # an app -> a folder bare Docker starts (unpack --plain)
   adopt.py               # a fork's one-app pull request -> branch adopt/<pr>
   importers/             # the registry importer: pipeline.py, dedup.py,
@@ -59,7 +59,7 @@ lib/                     # the build library
                          # format
 
 build/                   # thin entrypoints
-  render.py  catalog.py  preview.py  validate.py  lint_quiesce.py  lint_postgres_pins.py
+  render.py  catalog.py  preview.py  validate.py  lint_quiesce.py
   import_registry.py  app_check.py  versions.py  adopt.py  pack.py
 
 catalog-meta.json        # hand-edited; the template order + sizing header
@@ -102,7 +102,12 @@ repository is (a folder of another tree without it keeps a hand-edited
 `docker-compose.yml`). The render (`lib/pack.py`) writes its `docker-compose.yml` from
 `services.yml`, `x-catena.yml` and the script files, committed beside them and
 drift-checked: `x-catena:`, every line of `x-catena.yml` indented two spaces (an empty
-line stays empty), one empty line, then `services.yml` as written.
+line stays empty), one empty line, then `services.yml` with the swarm settings it leaves out
+written in (`lib/swarm_defaults.py`): `deploy.restart_policy: {condition: any}` on every
+service, the data-node placement constraint on a service that mounts a named volume or a
+host path, and `cap_drop: [NET_RAW]` on a service labelled `vps.route.host`. A key that is
+written keeps its value; `unpack` leaves out a default that packing writes back where it was,
+and keeps one a comment introduces.
 
 `x-catena.yml` holds every key of the block at the top level of the file, `schema: 2`
 first, each key once and in the order of `ORDER`; a comment travels with the key below
@@ -511,7 +516,8 @@ Then one job per app the change touches (`blueprints/<id>/**`), each running:
   compose block's `requires_catena` names (the newest release when it names none) over
   the blueprints: an `error` finding in the app's own compose file fails the
   job, inherited ones included, and an unpublished release fails it too.
-- scanctl on the app's images, judged from the change's base (the first
+- scanctl on the app's images (built at the commit `.github/catenahq.lock` names
+  for `catenahq/scanctl`), judged from the change's base (the first
   parent of the pull request's merge commit, which is `main` as the pull request
   merges into it now, or the commit's parent on `main`): a vulnerability at high or
   above that has a fixed version, or a secret in an image, fails when the change

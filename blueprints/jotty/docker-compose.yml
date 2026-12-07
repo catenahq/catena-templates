@@ -1,0 +1,85 @@
+x-catena:
+  schema: 2
+  requires_catena: 0.14.0
+  version_from: app
+  env:
+    DOMAIN_HOST:
+      managed: {expr: "jotty.{{ cloudflare_zone }}"}
+    AUTH_MODE:
+      setting: {default: "admin-only", label: {en: "Access: public, private or admin-only", fr: "Accès : public, private ou admin-only"}}
+    UPDATE_LEVEL:
+      setting: {default: "major", label: {en: "Automatic updates: major, minor, patch or off", fr: "Mises à jour automatiques : major, minor, patch ou off"}}
+  # verify asks Jotty's own health endpoint from inside the app's container, whose
+  # image holds busybox wget.
+  hooks:
+    service: app
+    timeout_seconds: 60
+    verify:
+      - - sh
+        - -c
+        - |
+          end=$$(( $$(date +%s) + 50 ))
+          until body=$$(wget -q -T 5 -O - http://127.0.0.1:3000/api/health); do
+            if [ "$$(date +%s)" -ge "$$end" ]; then
+              echo "Jotty does not answer on port 3000" >&2
+              exit 1
+            fi
+            sleep 3
+          done
+          case "$$body" in
+            *'"healthy"'*) echo "Jotty answers its health endpoint" ;;
+            *)
+              echo "port 3000 answers, but not with Jotty's healthy status" >&2
+              exit 1
+              ;;
+          esac
+  data:
+    app: {volume: jotty-data, upgrade: in_place}
+  # config holds the settings and themes the admin pages save, cache the build
+  # cache the server rebuilds.
+  unversioned_volumes: {jotty-config: state, jotty-cache: cache}
+
+services:
+  app:
+    image: ghcr.io/fccview/jotty:1.30.0
+    deploy:
+      restart_policy:
+        condition: any
+        delay: 5s
+      # jotty-data holds the notes, checklists and accounts as files. An empty one
+      # on another node is an app that has forgotten every note.
+      placement:
+        constraints:
+          - node.labels.catena.role==data
+    environment:
+      NODE_ENV: production
+      HTTPS: "true"
+      APP_URL: https://${DOMAIN_HOST}
+      # The image starts as root and runs the app as PUID:PGID. A value other than
+      # 1000 makes its entrypoint hand the mounted volumes to that user, which a
+      # new named volume (owned by root) needs.
+      PUID: "1001"
+      PGID: "1001"
+    labels:
+      - "vps.route.host=${DOMAIN_HOST}"
+      - "vps.route.port=3000"
+      - "vps.auth.mode=${AUTH_MODE:-admin-only}"
+      - "vps.auto-update=${UPDATE_LEVEL:-major}"
+    cap_drop:
+      - NET_RAW
+    volumes:
+      - jotty-data:/app/data
+      - jotty-config:/app/config
+      - jotty-cache:/app/.next/cache
+    networks:
+      default: {}
+      catena-network: {}
+
+volumes:
+  jotty-data:
+  jotty-config:
+  jotty-cache:
+
+networks:
+  catena-network:
+    external: true

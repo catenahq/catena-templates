@@ -33,7 +33,8 @@
     "healthchecks",
     "beszel",
     "gatus",
-    "dependency-track"
+    "dependency-track",
+    "jotty"
   ],
   "sizing": {
     "last_measured_at": "2026-04-29",

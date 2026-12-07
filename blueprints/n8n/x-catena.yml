@@ -3,8 +3,6 @@ requires_catena: 0.14.0
 env:
   DOMAIN_HOST:
     setting: {default: "automate.{{ cloudflare_zone }}"}
-  N8N_HOSTNAME:
-    setting: {default: "automate.{{ cloudflare_zone }}"}
   N8N_TIMEZONE:
     setting: {default: "UTC"}
   N8N_ENCRYPTION_KEY:
@@ -17,9 +15,6 @@ env:
     setting: {default: "public", label: {en: "Access: public, private or admin-only", fr: "Accès : public, private ou admin-only"}}
   UPDATE_LEVEL:
     setting: {default: "major", label: {en: "Automatic updates: major, minor, patch or off", fr: "Mises à jour automatiques : major, minor, patch ou off"}}
-images:
-  db:
-    rule: {kind: partial_line}
 # verify asks the running server for /healthz/readiness, which answers 200 once the database is
 # connected and the migrations are done; it waits up to 90 s for a starting server.
 hooks:

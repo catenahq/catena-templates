@@ -1,0 +1,22 @@
+schema: 2
+requires_catena: 0.14.0
+version_from: app
+env:
+  DOMAIN_HOST:
+    managed: {expr: "jotty.{{ cloudflare_zone }}"}
+  AUTH_MODE:
+    setting: {default: "admin-only", label: {en: "Access: public, private or admin-only", fr: "Accès : public, private ou admin-only"}}
+  UPDATE_LEVEL:
+    setting: {default: "major", label: {en: "Automatic updates: major, minor, patch or off", fr: "Mises à jour automatiques : major, minor, patch ou off"}}
+# verify asks Jotty's own health endpoint from inside the app's container, whose
+# image holds busybox wget.
+hooks:
+  service: app
+  timeout_seconds: 60
+  verify:
+    - hooks/verify.sh
+data:
+  app: {volume: jotty-data, upgrade: in_place}
+# config holds the settings and themes the admin pages save, cache the build
+# cache the server rebuilds.
+unversioned_volumes: {jotty-config: state, jotty-cache: cache}

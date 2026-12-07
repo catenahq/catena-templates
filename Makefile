@@ -20,10 +20,9 @@ render:
 validate:
 	uv run build/validate.py
 
-## lint: unattended-hook security lint + Postgres pins
+## lint: unattended-hook security lint
 lint:
 	uv run build/lint_quiesce.py
-	uv run build/lint_postgres_pins.py
 
 ## test: unit tests over the build library and the image builders
 test:

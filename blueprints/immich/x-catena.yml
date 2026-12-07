@@ -3,8 +3,6 @@ requires_catena: 0.14.0
 env:
   DOMAIN_HOST:
     setting: {default: "photos.{{ cloudflare_zone }}"}
-  IMMICH_HOSTNAME:
-    setting: {default: "photos.{{ cloudflare_zone }}"}
   DB_PASSWORD:
     generated: {length: 32, alphabet: alnum}
   UPLOAD_LOCATION:

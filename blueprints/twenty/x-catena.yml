@@ -3,8 +3,6 @@ requires_catena: 0.14.0
 env:
   DOMAIN_HOST:
     setting: {default: "twenty.{{ cloudflare_zone }}"}
-  TWENTY_HOSTNAME:
-    setting: {default: "twenty.{{ cloudflare_zone }}"}
   TWENTY_APP_SECRET:
     generated: {length: 64, alphabet: alnum}
   DB_PASSWORD:
@@ -13,10 +11,6 @@ env:
     setting: {default: "public", label: {en: "Access: public, private or admin-only", fr: "Accès : public, private ou admin-only"}}
   UPDATE_LEVEL:
     setting: {default: "major", label: {en: "Automatic updates: major, minor, patch or off", fr: "Mises à jour automatiques : major, minor, patch ou off"}}
-quiesce: {stop: true}
-images:
-  db:
-    rule: {kind: partial_line}
 # verify asks the running server for /healthz, the request the image's own healthcheck makes. The server
 # is slow to listen after a deploy, so verify asks again every 4 seconds while the port refuses or the
 # answer is 502/503, for up to 150 seconds, then judges the last answer.
