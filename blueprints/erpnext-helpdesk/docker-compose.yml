@@ -59,6 +59,7 @@ x-catena:
             process.exit(1);
           })();
     timeout_seconds: 3600
+  quiesce: {stop: true}
   images:
     backend:
       rule: {kind: build_suffix, registry: ghcr.io, repo: catenahq/erpnext-helpdesk, tag_pattern: 'v16\.\d+\.\d+-\d+'}
