@@ -33,6 +33,10 @@ x-catena:
               exit 1
               ;;
           esac
+  # dtrack-data holds the API server's keys, which encrypt values in the database, and
+  # its search indexes; the projects and findings are in the database. Watched by the
+  # backup, copied by no update.
+  unversioned_volumes: {dtrack-data: state}
 
 services:
   frontend:
