@@ -1,0 +1,66 @@
+# Test for the jotty template: the server answers its health endpoint and serves its
+# own pages (the sign-in page or, on a fresh instance, the first-account page), before
+# and after the backup, the restore and the updates. Jotty creates its first account and
+# its API key only through the browser's server actions, so no step seeds a record. Each
+# step runs busybox wget in the app's container against 127.0.0.1:3000.
+
+id: jotty
+description: >-
+  Jotty answers /api/health as healthy and serves a sign-in or first-account page that
+  names Jotty, before and after the backup, the restore and the updates.
+
+seed:
+  - name: server_serves_its_pages
+    type: docker_exec
+    container: "{{ container_app }}"
+    command:
+      - sh
+      - -c
+      - |
+        for i in $(seq 1 60); do
+          if h=$(wget -q -T 10 -O - http://127.0.0.1:3000/api/health) && p=$(wget -q -T 10 -O - http://127.0.0.1:3000/auth/login); then
+            case "$h" in
+            *'"healthy"'*)
+              case "$p" in
+              *[Jj]otty*)
+                echo "jotty serves its pages"
+                exit 0
+                ;;
+              esac
+              ;;
+            esac
+          fi
+          sleep 5
+        done
+        echo "jotty does not serve its pages: $h"
+        exit 1
+    expect_stdout_contains: "jotty serves its pages"
+    timeout_s: 360
+
+assert:
+  - name: server_serves_its_pages
+    type: docker_exec
+    container: "{{ container_app }}"
+    command:
+      - sh
+      - -c
+      - |
+        for i in $(seq 1 60); do
+          if h=$(wget -q -T 10 -O - http://127.0.0.1:3000/api/health) && p=$(wget -q -T 10 -O - http://127.0.0.1:3000/auth/login); then
+            case "$h" in
+            *'"healthy"'*)
+              case "$p" in
+              *[Jj]otty*)
+                echo "jotty serves its pages"
+                exit 0
+                ;;
+              esac
+              ;;
+            esac
+          fi
+          sleep 5
+        done
+        echo "jotty does not serve its pages: $h"
+        exit 1
+    expect_stdout_contains: "jotty serves its pages"
+    timeout_s: 360

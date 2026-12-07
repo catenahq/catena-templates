@@ -1,0 +1,42 @@
+services:
+  app:
+    image: ghcr.io/fccview/jotty:1.30.0
+    deploy:
+      restart_policy:
+        condition: any
+        delay: 5s
+      # jotty-data holds the notes, checklists and accounts as files. An empty one
+      # on another node is an app that has forgotten every note.
+      placement:
+        constraints:
+          - node.labels.catena.role==data
+    environment:
+      NODE_ENV: production
+      HTTPS: "true"
+      APP_URL: https://${DOMAIN_HOST}
+      # The image starts as root and runs the app as PUID:PGID. A value other than
+      # 1000 makes its entrypoint hand the mounted volumes to that user, which a
+      # new named volume (owned by root) needs.
+      PUID: "1001"
+      PGID: "1001"
+    labels:
+      - "vps.route.host=${DOMAIN_HOST}"
+      - "vps.route.port=3000"
+      - "vps.auth.mode=${AUTH_MODE:-admin-only}"
+      - "vps.auto-update=${UPDATE_LEVEL:-major}"
+    volumes:
+      - jotty-data:/app/data
+      - jotty-config:/app/config
+      - jotty-cache:/app/.next/cache
+    networks:
+      default: {}
+      catena-network: {}
+
+volumes:
+  jotty-data:
+  jotty-config:
+  jotty-cache:
+
+networks:
+  catena-network:
+    external: true
