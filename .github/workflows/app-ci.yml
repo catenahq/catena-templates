@@ -378,7 +378,15 @@ jobs:
           set -euo pipefail
           shopt -s inherit_errexit
           base="${BASE_SHA:-$(git rev-parse HEAD^1)}"
-          go install github.com/catenahq/scanctl/cmd/scanctl@latest
+          sha=""
+          while read -r repo commit _ || [ -n "$repo" ]; do
+            if [ "$repo" = catenahq/scanctl ]; then sha="$commit"; fi
+          done < "$TOOLS/.github/catenahq.lock"
+          if [ -z "$sha" ]; then
+            echo "::error::$TOOLS/.github/catenahq.lock has no catenahq/scanctl line"
+            exit 1
+          fi
+          go install "github.com/catenahq/scanctl/cmd/scanctl@$sha"
           cat > "$RUNNER_TEMP/scanctl-app.yml" <<EOF
           profile: sellable
           gate:
