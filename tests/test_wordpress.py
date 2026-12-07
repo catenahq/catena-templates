@@ -68,6 +68,12 @@ if args[:2] == ["plugin", "activate"]:
     plugins[args[2]] = True
     save()
     sys.exit(0)
+if args[:2] == ["option", "get"]:
+    sys.exit(0 if args[2] in state.setdefault("options", {}) else 1)
+if args[:2] == ["option", "add"]:
+    state.setdefault("options", {})[args[2]] = args[3]
+    save()
+    sys.exit(0)
 if line == "redis status":
     print("Status: Connected" if state["redis"] else "Status: Not enabled")
     sys.exit(0)
@@ -222,6 +228,7 @@ def test_a_site_without_the_wizard_run_is_left_alone(wp):
 def test_a_plugin_an_administrator_deactivated_stays_deactivated(wp):
     wp.state["plugins"] = {slug: True for slug in SLUGS}
     wp.state["plugins"]["wp-mail-logging"] = False
+    wp.state["options"] = {f"catena_activated_{slug}": "1" for slug in SLUGS}
     wp.state["redis"] = True
     run = wp.run()
     assert run.returncode == 0, run.stderr
@@ -230,11 +237,19 @@ def test_a_plugin_an_administrator_deactivated_stays_deactivated(wp):
 
 def test_an_installed_plugin_is_not_installed_again(wp):
     wp.state["plugins"] = {"kadence-blocks": True}
+    wp.state["options"] = {"catena_activated_kadence-blocks": "1"}
     wp.run()
     assert "plugin install kadence-blocks" not in wp.calls
     assert "plugin activate kadence-blocks" not in wp.calls
     assert "plugin install performance-lab" in wp.calls
     assert "plugin activate performance-lab" in wp.calls
+
+
+def test_a_plugin_left_installed_but_inactive_is_activated_by_the_next_run(wp):
+    wp.state["plugins"] = {"redis-cache": False}
+    wp.run()
+    assert wp.now()["plugins"]["redis-cache"] is True
+    assert "plugin install redis-cache" not in wp.calls
 
 
 def test_a_plugin_store_that_does_not_answer_does_not_fail_the_deploy(wp):

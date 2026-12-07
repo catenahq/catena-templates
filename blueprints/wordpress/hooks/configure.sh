@@ -32,17 +32,21 @@ for slug in kadence-blocks performance-lab auto-sizes dominant-color-images embe
     image-prioritizer optimization-detective speculation-rules webp-uploads \
     fastcgi-cache-purge-and-preload-nginx redis-cache wp-mail-smtp wp-mail-logging \
     complianz-gdpr wp-consent-api seo-by-rank-math fluentform; do
-  # Installing and activating are separate steps, and a plugin is activated
-  # only in the run that installed it: one installed earlier stays as the
-  # administrator set it, one whose install or activation failed part way is
-  # finished here, and each failure prints the reason.
+  # A plugin is activated once, in the first run that finds it installed (an
+  # option records it), so one a run left installed but inactive is finished
+  # by the next run and one an administrator deactivated stays off. Each
+  # failure prints the reason.
+  marker="catena_activated_$slug"
   if ! wp plugin is-installed "$slug" >/dev/null 2>&1; then
     out=$(wp plugin install "$slug" 2>&1) || true
-    if wp plugin is-installed "$slug" >/dev/null 2>&1; then
-      out=$(wp plugin activate "$slug" 2>&1) \
-        || say "$slug could not be activated: $(echo "$out" | tail -n 3)" >&2
+    wp plugin is-installed "$slug" >/dev/null 2>&1 \
+      || say "$slug could not be installed; the next deploy tries again: $(echo "$out" | tail -n 3)" >&2
+  fi
+  if wp plugin is-installed "$slug" >/dev/null 2>&1 && ! wp option get "$marker" >/dev/null 2>&1; then
+    if out=$(wp plugin activate "$slug" 2>&1) || wp plugin is-active "$slug" >/dev/null 2>&1; then
+      wp option add "$marker" 1 --autoload=no >/dev/null 2>&1 || true
     else
-      say "$slug could not be installed; the next deploy tries again: $(echo "$out" | tail -n 3)" >&2
+      say "$slug could not be activated: $(echo "$out" | tail -n 3)" >&2
     fi
   fi
 done
