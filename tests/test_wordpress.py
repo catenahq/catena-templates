@@ -45,7 +45,7 @@ if argv[:1] == ["-r"]:
     sys.exit(0)
 
 # php -d memory_limit=... <phar> --path=<dir> <command...>
-args = [a for a in argv[3:] if not a.startswith("--path=")]
+args = [a for a in argv[3:] if not a.startswith("--path=") and a != "--context=cli"]
 line = " ".join(args)
 state["calls"].append(line)
 save()
