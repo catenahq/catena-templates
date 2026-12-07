@@ -82,9 +82,10 @@ x-catena:
               optimization-detective image-prioritizer speculation-rules webp-uploads \
               fastcgi-cache-purge-and-preload-nginx redis-cache wp-mail-smtp wp-mail-logging \
               complianz-gdpr wp-consent-api seo-by-rank-math fluentform; do
+            # An installed plugin an administrator deactivated is left as it is.
             if ! wp plugin is-installed "$$slug" >/dev/null 2>&1; then
-              wp plugin install "$$slug" --activate >/dev/null 2>&1 \
-                || say "$$slug could not be installed; the next deploy tries again" >&2
+              out=$$(wp plugin install "$$slug" --activate 2>&1) \
+                || say "$$slug could not be installed; the next deploy tries again: $$(echo "$$out" | tail -n 3)" >&2
             fi
           done
 
