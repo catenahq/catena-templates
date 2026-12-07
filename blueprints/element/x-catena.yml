@@ -3,8 +3,6 @@ requires_catena: 0.14.0
 env:
   DOMAIN_HOST:
     setting: {default: "element.{{ cloudflare_zone }}"}
-  ELEMENT_HOSTNAME:
-    setting: {default: "element.{{ cloudflare_zone }}"}
   MATRIX_HOSTNAME:
     setting: {default: "matrix.{{ cloudflare_zone }}"}
   ELEMENT_JITSI_HOSTNAME:
@@ -52,8 +50,6 @@ env:
   UPDATE_LEVEL:
     setting: {default: "major", label: {en: "Automatic updates: major, minor, patch or off", fr: "Mises à jour automatiques : major, minor, patch ou off"}}
 images:
-  postgres:
-    rule: {kind: partial_line}
   prosody:
     rule: {kind: pattern, tag_pattern: 'stable-(\d+)(?:-(\d+))?', migrate_from: 'unstable-(\d{4})-(\d{2})-(\d{2})'}
   jicofo:

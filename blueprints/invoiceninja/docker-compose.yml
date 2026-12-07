@@ -5,8 +5,6 @@ x-catena:
   env:
     DOMAIN_HOST:
       setting: {default: "invoice.{{ cloudflare_zone }}"}
-    INVOICENINJA_HOSTNAME:
-      setting: {default: "invoice.{{ cloudflare_zone }}"}
     INVOICENINJA_APP_KEY:
       setting: {default: ""}
     INVOICENINJA_ADMIN_EMAIL:
@@ -84,7 +82,7 @@ x-catena:
 
 services:
   app:
-    image: invoiceninja/invoiceninja-debian:5.14.0
+    image: invoiceninja/invoiceninja-debian:5.14.1
     deploy:
       restart_policy:
         condition: any
@@ -95,7 +93,7 @@ services:
       APP_ENV: production
       APP_DEBUG: "false"
       APP_KEY: ${INVOICENINJA_APP_KEY}
-      APP_URL: https://${INVOICENINJA_HOSTNAME}
+      APP_URL: https://${DOMAIN_HOST}
       REQUIRE_HTTPS: "true"
       TRUSTED_PROXIES: "*"
       DB_CONNECTION: mysql
@@ -277,7 +275,7 @@ services:
       - default
 
   redis:
-    image: redis:8.10.3-alpine
+    image: redis:8.10.4-alpine
     deploy:
       restart_policy:
         condition: any

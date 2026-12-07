@@ -1,5 +1,5 @@
 x-common: &frappe-env
-  SITE_NAME: ${ERPNEXT_HOSTNAME}
+  SITE_NAME: ${DOMAIN_HOST}
   DB_HOST: db
   DB_PORT: "3306"
   REDIS_CACHE: redis-cache:6379
@@ -80,7 +80,7 @@ services:
     environment:
       BACKEND: backend:8000
       SOCKETIO: websocket:9000
-      FRAPPE_SITE_NAME_HEADER: ${ERPNEXT_HOSTNAME}
+      FRAPPE_SITE_NAME_HEADER: ${DOMAIN_HOST}
       UPSTREAM_REAL_IP_ADDRESS: 0.0.0.0/0
       UPSTREAM_REAL_IP_HEADER: X-Forwarded-For
       UPSTREAM_REAL_IP_RECURSIVE: "On"
@@ -97,7 +97,7 @@ services:
       - "vps.health.expect=pong"
       - "vps.auth.oidc=true"
       - "vps.auth.groups=staff,client"
-      - "vps.auth.oidc.redirect_uris=https://${ERPNEXT_HOSTNAME}/api/method/frappe.integrations.oauth2_logins.custom/keycloak"
+      - "vps.auth.oidc.redirect_uris=https://${DOMAIN_HOST}/api/method/frappe.integrations.oauth2_logins.custom/keycloak"
       - "vps.auto-update=${UPDATE_LEVEL:-major}"
     cap_drop:
       - NET_RAW
@@ -328,7 +328,7 @@ services:
       - default
 
   redis-cache:
-    image: redis:8.6.8-alpine3.23
+    image: redis:8.6.9-alpine3.23
     deploy:
       restart_policy:
         condition: any
@@ -338,7 +338,7 @@ services:
       - default
 
   redis-queue:
-    image: redis:8.6.8-alpine3.23
+    image: redis:8.6.9-alpine3.23
     deploy:
       restart_policy:
         condition: any

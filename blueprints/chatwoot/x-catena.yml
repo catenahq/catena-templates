@@ -3,8 +3,6 @@ requires_catena: 0.14.0
 env:
   DOMAIN_HOST:
     setting: {default: "support.{{ cloudflare_zone }}"}
-  CHATWOOT_HOSTNAME:
-    setting: {default: "support.{{ cloudflare_zone }}"}
   CHATWOOT_ADMIN_EMAIL:
     setting: {default: "admin@{{ cloudflare_zone }}"}
   CHATWOOT_ADMIN_PASSWORD:

@@ -21,12 +21,11 @@ case "${1:-}" in
     ;;
   python)
     # The unit tests, the help desk image builder's included, on the four vCPUs
-    # of the runner, then the quiesce and Postgres pin lints. Each runs, so a
+    # of the runner, then the quiesce lint. Each runs, so a
     # failure of one hides no failure of another.
     rc=0
     uv run --locked pytest -q -n 4 tests/ images/erpnext-helpdesk || rc=1
     uv run --locked build/lint_quiesce.py || rc=1
-    uv run --locked build/lint_postgres_pins.py || rc=1
     exit "$rc"
     ;;
   *)

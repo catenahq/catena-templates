@@ -12,7 +12,7 @@ services:
       - default
 
   space:
-    image: makeplane/plane-space:v1.5.0
+    image: makeplane/plane-space:v1.5.1
     deploy:
       restart_policy:
         condition: any
@@ -54,8 +54,8 @@ services:
       DEBUG: "0"
       SECRET_KEY: ${PLANE_SECRET_KEY}
       LIVE_SERVER_SECRET_KEY: ${PLANE_LIVE_SECRET_KEY}
-      WEB_URL: https://${PLANE_HOSTNAME}
-      CORS_ALLOWED_ORIGINS: https://${PLANE_HOSTNAME}
+      WEB_URL: https://${DOMAIN_HOST}
+      CORS_ALLOWED_ORIGINS: https://${DOMAIN_HOST}
       DOCKERIZED: "1"
       GUNICORN_WORKERS: "2"
       POSTGRES_USER: plane
@@ -119,7 +119,7 @@ services:
       - default
 
   proxy:
-    image: makeplane/plane-proxy:v1.5.0
+    image: makeplane/plane-proxy:v1.5.1
     deploy:
       restart_policy:
         condition: any
@@ -165,7 +165,7 @@ services:
       - default
 
   redis:
-    image: redis:8.10.3-alpine3.23
+    image: redis:8.10.4-alpine3.23
     deploy:
       restart_policy:
         condition: any
