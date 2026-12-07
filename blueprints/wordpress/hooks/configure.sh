@@ -32,10 +32,16 @@ for slug in kadence-blocks performance-lab auto-sizes dominant-color-images embe
     image-prioritizer optimization-detective speculation-rules webp-uploads \
     fastcgi-cache-purge-and-preload-nginx redis-cache wp-mail-smtp wp-mail-logging \
     complianz-gdpr wp-consent-api seo-by-rank-math fluentform; do
-  # An installed plugin an administrator deactivated is left as it is.
+  # Installing and activating are separate steps, so a plugin whose install
+  # succeeded but whose activation failed is activated on the next run, and
+  # each failure prints the reason.
   if ! wp plugin is-installed "$slug" >/dev/null 2>&1; then
-    out=$(wp plugin install "$slug" --activate 2>&1) \
+    out=$(wp plugin install "$slug" 2>&1) \
       || say "$slug could not be installed; the next deploy tries again: $(echo "$out" | tail -n 3)" >&2
+  fi
+  if wp plugin is-installed "$slug" >/dev/null 2>&1 && ! wp plugin is-active "$slug" >/dev/null 2>&1; then
+    out=$(wp plugin activate "$slug" 2>&1) \
+      || say "$slug could not be activated; the next deploy tries again: $(echo "$out" | tail -n 3)" >&2
   fi
 done
 
