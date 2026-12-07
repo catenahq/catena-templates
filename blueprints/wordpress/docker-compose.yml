@@ -79,17 +79,18 @@ x-catena:
               image-prioritizer optimization-detective speculation-rules webp-uploads \
               fastcgi-cache-purge-and-preload-nginx redis-cache wp-mail-smtp wp-mail-logging \
               complianz-gdpr wp-consent-api seo-by-rank-math fluentform; do
-            # A plugin whose install succeeded but whose activation failed is activated
-            # in the same run; one installed earlier stays as the administrator set it.
+            # Installing and activating are separate steps, and a plugin is activated
+            # only in the run that installed it: one installed earlier stays as the
+            # administrator set it, one whose install or activation failed part way is
+            # finished here, and each failure prints the reason.
             if ! wp plugin is-installed "$$slug" >/dev/null 2>&1; then
-              out=$$(wp plugin install "$$slug" --activate 2>&1) || {
-                if wp plugin is-installed "$$slug" >/dev/null 2>&1; then
-                  out=$$(wp plugin activate "$$slug" 2>&1) \
-                    || say "$$slug could not be activated: $$(echo "$$out" | tail -n 3)" >&2
-                else
-                  say "$$slug could not be installed; the next deploy tries again: $$(echo "$$out" | tail -n 3)" >&2
-                fi
-              }
+              out=$$(wp plugin install "$$slug" 2>&1) || true
+              if wp plugin is-installed "$$slug" >/dev/null 2>&1; then
+                out=$$(wp plugin activate "$$slug" 2>&1) \
+                  || say "$$slug could not be activated: $$(echo "$$out" | tail -n 3)" >&2
+              else
+                say "$$slug could not be installed; the next deploy tries again: $$(echo "$$out" | tail -n 3)" >&2
+              fi
             fi
           done
 
