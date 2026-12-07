@@ -2,7 +2,10 @@ set -u
 WP_CLI=/tmp/wp-cli.phar
 SEED=/tmp/catena-seed.php
 say() { echo "catena: $*"; }
-wp() { php -d memory_limit=512M "$WP_CLI" --path=/var/www/html "$@"; }
+# --context=cli loads WordPress without admin_init: in the admin context a
+# plugin's redirect to its setup wizard, on the first load after its
+# activation, ends that call with 0 before the command runs.
+wp() { php -d memory_limit=512M "$WP_CLI" --path=/var/www/html --context=cli "$@"; }
 
 if [ ! -f /var/www/html/wp-load.php ]; then
   say "the WordPress files are not there yet; the wiring is left for the next deploy"
@@ -27,9 +30,10 @@ until wp core is-installed >/dev/null 2>&1; do
 done
 
 # Performance Lab ships its modules as separate plugins; the parent
-# does not install them.
+# does not install them. A plugin comes after the plugins it requires:
+# WordPress refuses to activate it while they are inactive.
 for slug in kadence-blocks performance-lab auto-sizes dominant-color-images embed-optimizer \
-    image-prioritizer optimization-detective speculation-rules webp-uploads \
+    optimization-detective image-prioritizer speculation-rules webp-uploads \
     fastcgi-cache-purge-and-preload-nginx redis-cache wp-mail-smtp wp-mail-logging \
     complianz-gdpr wp-consent-api seo-by-rank-math fluentform; do
   if ! wp plugin is-installed "$slug" >/dev/null 2>&1; then
