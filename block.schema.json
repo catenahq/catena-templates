@@ -414,6 +414,15 @@
       },
       "description": "The capabilities the application offers, each value the name of a key of env. Another application reads them in a managed expression as provided.<capability>.<name>."
     },
+    "runs_while": {
+      "type": "object",
+      "minProperties": 1,
+      "additionalProperties": false,
+      "patternProperties": {
+        "^[A-Za-z0-9][A-Za-z0-9_.-]*$": { "type": "string", "pattern": "^[a-z]+$" }
+      },
+      "description": "Services that run only while a running application provides a capability, each mapped to that capability, one the block reads as provided.<capability>.<name>. While none provides it, the deploy holds the service off: no task and no address."
+    },
     "access": {
       "type": "object",
       "minProperties": 1,

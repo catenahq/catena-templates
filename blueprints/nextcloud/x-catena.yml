@@ -1,5 +1,5 @@
 schema: 2
-requires_catena: 0.14.0
+requires_catena: 0.15.0
 env:
   DOMAIN_HOST:
     managed: {expr: "nextcloud.{{ cloudflare_zone }}"}
@@ -84,6 +84,10 @@ secrets: [smtp_password]
 access:
   user:
     label: {en: "Nextcloud", fr: "Nextcloud"}
+# Talk's signaling server runs, and has its address, only while the call relay
+# application runs: Janus takes its relay candidates from it.
+runs_while:
+  talk-hpb: turn
 lifecycle:
   service: "app"
   user: "www-data"
@@ -121,7 +125,8 @@ images:
 # call relay application, Nextcloud's outgoing mail from the server's mail
 # relay, and the Webmail link. Talk's relay and signaling entries are written
 # only while the relay application runs, and taken away when it goes; the
-# signaling entry waits up to 60 seconds for the signaling server to answer; the
+# signaling entry waits up to 60 seconds for the signaling server, which runs
+# only while the relay does (runs_while), to answer; the
 # mail settings follow the mail relay the same way; the entries written are
 # recorded in the app settings of "catena". It leaves with 0 whenever
 # occ cannot be used (first install running, maintenance mode on, a restore

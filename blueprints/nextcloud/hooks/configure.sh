@@ -289,13 +289,17 @@ if [ -n "${ANTIVIRUS_HOST:-}" ] && [ -n "${ANTIVIRUS_PORT:-}" ] && ensure_app fi
   fi
 fi
 
+# The signaling server runs only while the relay does (runs_while), so Talk is
+# wired to it only then, and has its entry taken away when the relay goes.
 if ensure_app spreed; then
   if [ -n "${TURN_HOSTNAME:-}" ] && [ -n "${TURN_SECRET:-}" ]; then
+    relay=1
     step "the Talk relay entries" wire_turn
   else
+    relay=0
     step "the Talk relay entries removal" unwire_turn
   fi
-  if [ -n "${SIGNALING_HOSTNAME:-}" ] && [ -n "${SIGNALING_SECRET:-}" ]; then
+  if [ "$relay" = 1 ] && [ -n "${SIGNALING_HOSTNAME:-}" ] && [ -n "${SIGNALING_SECRET:-}" ]; then
     waited=0
     until up=1; signaling_alive || { up=0; [ "$waited" -ge 60 ]; }; do
       sleep 5

@@ -1,6 +1,6 @@
 x-catena:
   schema: 2
-  requires_catena: 0.14.0
+  requires_catena: 0.15.0
   env:
     DOMAIN_HOST:
       managed: {expr: "nextcloud.{{ cloudflare_zone }}"}
@@ -85,6 +85,10 @@ x-catena:
   access:
     user:
       label: {en: "Nextcloud", fr: "Nextcloud"}
+  # Talk's signaling server runs, and has its address, only while the call relay
+  # application runs: Janus takes its relay candidates from it.
+  runs_while:
+    talk-hpb: turn
   lifecycle:
     service: "app"
     user: "www-data"
@@ -122,7 +126,8 @@ x-catena:
   # call relay application, Nextcloud's outgoing mail from the server's mail
   # relay, and the Webmail link. Talk's relay and signaling entries are written
   # only while the relay application runs, and taken away when it goes; the
-  # signaling entry waits up to 60 seconds for the signaling server to answer; the
+  # signaling entry waits up to 60 seconds for the signaling server, which runs
+  # only while the relay does (runs_while), to answer; the
   # mail settings follow the mail relay the same way; the entries written are
   # recorded in the app settings of "catena". It leaves with 0 whenever
   # occ cannot be used (first install running, maintenance mode on, a restore
@@ -429,13 +434,17 @@ x-catena:
             fi
           fi
 
+          # The signaling server runs only while the relay does (runs_while), so Talk is
+          # wired to it only then, and has its entry taken away when the relay goes.
           if ensure_app spreed; then
             if [ -n "$${TURN_HOSTNAME:-}" ] && [ -n "$${TURN_SECRET:-}" ]; then
+              relay=1
               step "the Talk relay entries" wire_turn
             else
+              relay=0
               step "the Talk relay entries removal" unwire_turn
             fi
-            if [ -n "$${SIGNALING_HOSTNAME:-}" ] && [ -n "$${SIGNALING_SECRET:-}" ]; then
+            if [ "$$relay" = 1 ] && [ -n "$${SIGNALING_HOSTNAME:-}" ] && [ -n "$${SIGNALING_SECRET:-}" ]; then
               waited=0
               until up=1; signaling_alive || { up=0; [ "$$waited" -ge 60 ]; }; do
                 sleep 5
@@ -924,11 +933,13 @@ services:
       - default
 
   # === HPB BEGIN -- Talk High-Performance Backend ==========================
-  # Comment out this single service to disable Talk + HPB. The configure
-  # hook wires Talk to the signaling server only while it answers at
-  # signaling:8081, so leaving the service commented breaks nothing
-  # else -- Talk falls back to built-in P2P mode (works up to ~5
-  # participants).
+  # The service runs, and has its address, only while the call relay
+  # application runs (the block's runs_while): without the relay the deploy
+  # gives it no task and no address, and Talk keeps its built-in
+  # peer-to-peer mode (works up to ~5 participants). The configure hook
+  # wires Talk to the signaling server only while the relay runs and the
+  # server answers at signaling:8081, so commenting this single service
+  # out breaks nothing else either.
   #
   # Image is the Nextcloud team's official All-In-One HPB bundle:
   # signaling + janus + nats + an internal eturnal TURN, all under
@@ -940,16 +951,17 @@ services:
   #      address of its own. Its start.sh mints ephemeral HMAC-SHA1
   #      credentials against TURN_SECRET, the secret the relay validates
   #      with. Clients dialing Talk get the same relay from the configure
-  #      hook, which wires Talk to this service only while the relay runs.
+  #      hook.
   #   2. start.sh refuses to start with an empty TURN_SECRET, and Janus
   #      exits when TURN_DOMAIN does not resolve inside the container
   #      (start.sh falls back to NC_DOMAIN when it is empty). When the
-  #      relay provides no secret, the wrapper below mints one and sets
+  #      relay gives no secret (a relay whose file was changed by hand
+  #      gives no new values), the wrapper below mints one and sets
   #      TURN_DOMAIN to 127.0.0.1: Janus then points at aio-talk's bundled
   #      eturnal, which listens on TALK_PORT inside the container's own
-  #      network namespace, and no name is resolved. Nothing is wired to
-  #      the service while no relay runs. With a relay, the bundled
-  #      eturnal is unused while TURN_DOMAIN resolves inside the container
+  #      network namespace, and no name is resolved; the configure hook
+  #      then wires nothing to the service. Otherwise the bundled eturnal
+  #      is unused while TURN_DOMAIN resolves inside the container
   #      (getent, as Janus resolves). When it does not resolve yet, the
   #      wrapper logs the name and sets TURN_DOMAIN to 127.0.0.1 too: Janus
   #      uses the bundled eturnal, which takes the same TURN_SECRET, and

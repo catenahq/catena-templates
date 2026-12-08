@@ -1,17 +1,21 @@
 # Test for the nextcloud template: a file written through Nextcloud and its
 # public link share survive a backup and a restore, Talk keeps its conversation, the
-# signaling server answers, the file-version and trash retention settings are applied
+# signaling server runs and has its address only while the call relay runs, the
+# file-version and trash retention settings are applied
 # (occ answers auto, 7 and 30, 30), and the sign-in provider is still wired. The seed uploads
 # the file with WebDAV as the administrator, so it goes through the app into its data
 # folder, then makes a public link
 # share of it with the OCS Share API only when the file has none, and a Talk
 # conversation through Talk's OCS API only when none of that name is listed, so a
 # second seed changes nothing. The asserts read the file back the same way, list the
-# shares of its path and the conversations, ask the signaling service its welcome at
-# http://signaling:8081/api/v1/welcome (the alias of the talk-hpb service; a name that
-# does not resolve fails the step), read Talk's own lists through occ (the signaling
-# entry and the call relay entries equal what the hook recorded, and no relay entry is
-# listed when none was recorded) and the Mail app
+# shares of its path and the conversations, and read whether a call relay runs from the
+# .env (TURN_HOSTNAME, empty while no application provides one). With a relay they ask
+# the signaling service its welcome at http://signaling:8081/api/v1/welcome (the alias
+# of the talk-hpb service) and at its address through catena-traefik, and read Talk's
+# own lists through occ: the signaling entry and the call relay entries equal what the
+# hook recorded. Without one, neither the alias nor catena-traefik answers the welcome
+# (catena-traefik's 404: the address has no route), and Talk lists no signaling server
+# and no relay entry and the hook recorded neither. They then ask for the Mail app
 # enabled, and, when
 # auth.<the zone of the Nextcloud address> resolves from the app container, ask occ
 # for user_oidc enabled at a release of major 8 from 8.11.0 (the configure hook's
@@ -46,7 +50,9 @@ id: nextcloud
 description: >-
   The file catena-<run>.txt uploaded through Nextcloud's WebDAV is read back with its
   content, the file carries exactly one public link share and Talk lists exactly one
-  conversation named catena-<run>, the signaling server answers its welcome, the version
+  conversation named catena-<run>, the signaling server answers its welcome at its alias
+  and its address and Talk is wired to it while a call relay runs, and neither answers
+  and Talk is wired to nothing while none runs, the version
   and trash retention settings read auto, 7 and 30, 30, and where
   the sign-in domain resolves the user_oidc app at major 8 holds the keycloak provider,
   before and after the backup, the restore and the updates.
@@ -246,25 +252,47 @@ assert:
     expect_stdout_contains: "Talk conversations named catena-{{ run_id }}: 1"
     timeout_s: 660
 
-  - name: signaling_server_answers_its_welcome
+  - name: signaling_server_runs_only_while_the_call_relay_runs
     type: docker_exec
     container: "{{ container_app }}"
+    env: [TURN_HOSTNAME, SIGNALING_HOSTNAME]
     command:
       - sh
       - -c
       - |
         set -eu
-        getent hosts signaling >/dev/null || { echo "the name signaling does not resolve from the app container" >&2; exit 1; }
+        # The status of the welcome at the alias and at the address through catena-traefik;
+        # 000 when nothing answers.
+        direct() { curl -sS -o /dev/null -w '%{http_code}' --max-time 5 http://signaling:8081/api/v1/welcome 2>/dev/null || true; }
+        routed() { curl -sS -o /dev/null -w '%{http_code}' --max-time 10 -H "Host: $SIGNALING_HOSTNAME" http://catena-traefik/api/v1/welcome 2>/dev/null || true; }
+        if [ -n "$TURN_HOSTNAME" ]; then
+          held() { [ "$(direct)" = 200 ] && [ "$(routed)" = 200 ]; }
+          want="the call relay $TURN_HOSTNAME runs, so the welcome answers 200 at the alias and at $SIGNALING_HOSTNAME"
+        else
+          held() { [ "$(direct)" = 000 ] && [ "$(routed)" = 404 ]; }
+          want="no call relay runs, so nothing answers at the alias and catena-traefik has no route for $SIGNALING_HOSTNAME"
+        fi
+        waited=0
+        until held; do
+          [ "$waited" -lt 300 ] || { echo "$want, yet after 300 s the alias answers $(direct) and the address $(routed)" >&2; exit 1; }
+          sleep 5
+          waited=$((waited + 5))
+        done
+        if [ -z "$TURN_HOSTNAME" ]; then
+          echo "no call relay: no signaling server answers and $SIGNALING_HOSTNAME has no route"
+          exit 0
+        fi
         body=$(curl -sS --fail --max-time 10 http://signaling:8081/api/v1/welcome) \
           || { echo "the signaling welcome did not answer" >&2; exit 1; }
-        printf '%s' "$body" | php -r '$d = json_decode(stream_get_contents(STDIN), true); if (!$d || ($d["nextcloud-spreed-signaling"] ?? "") !== "Welcome" || empty($d["version"])) exit(2); echo "signaling welcome version " . $d["version"] . "\n";' \
+        printf '%s' "$body" | php -r '$d = json_decode(stream_get_contents(STDIN), true); if (!$d || ($d["nextcloud-spreed-signaling"] ?? "") !== "Welcome" || empty($d["version"])) exit(2); echo "call relay: signaling welcome version " . $d["version"] . "\n";' \
           || { echo "the signaling welcome body held no Welcome and version" >&2; exit 1; }
     expect_stdout_contains: "signaling"
-    timeout_s: 60
+    timeout_s: 360
 
-  - name: talk_is_wired_to_the_signaling_server_and_the_call_relay
+  - name: talk_is_wired_to_the_signaling_server_and_the_call_relay_only_while_it_runs
     type: docker_exec
     container: "{{ container_app }}"
+    env: [TURN_HOSTNAME]
     command:
       - sh
       - -c
@@ -278,6 +306,30 @@ assert:
           sleep 5
           waited=$((waited + 5))
         done
+        if [ -z "$TURN_HOSTNAME" ]; then
+          # No call relay runs: the hook takes away what it wired, and Talk keeps its
+          # peer-to-peer mode.
+          unwired() {
+            [ -z "$(occ config:app:get catena signaling_wired 2>/dev/null || true)" ] &&
+            [ -z "$(occ config:app:get catena turn_wired 2>/dev/null || true)" ] &&
+            [ "$(occ config:app:get spreed external_signaling_only 2>/dev/null || true)" != yes ] &&
+            occ talk:signaling:list --output=json | php -r '$d = json_decode(stream_get_contents(STDIN), true); exit(is_array($d) && count($d["servers"] ?? []) === 0 ? 0 : 1);' &&
+            occ talk:turn:list --output=json | php -r '$d = json_decode(stream_get_contents(STDIN), true); exit(is_array($d) && count($d) === 0 ? 0 : 1);'
+          }
+          waited=0
+          until unwired; do
+            if [ "$waited" -ge 300 ]; then
+              servers=$(occ talk:signaling:list --output=json 2>/dev/null | php -r '$d = json_decode(stream_get_contents(STDIN), true); foreach ($d["servers"] ?? [] as $s) echo ($s["server"] ?? ""), " ";' || true)
+              relays=$(occ talk:turn:list --output=json 2>/dev/null | php -r '$d = json_decode(stream_get_contents(STDIN), true); foreach ($d ?: [] as $e) echo ($e["server"] ?? ""), " ";' || true)
+              echo "no call relay runs, yet after 300 s the hook's records are '$(occ config:app:get catena signaling_wired 2>/dev/null || true)' and '$(occ config:app:get catena turn_wired 2>/dev/null || true)', spreed external_signaling_only is '$(occ config:app:get spreed external_signaling_only 2>/dev/null || true)', and Talk lists the signaling servers '$servers' and the relays '$relays'" >&2
+              exit 1
+            fi
+            sleep 5
+            waited=$((waited + 5))
+          done
+          echo "Talk wiring: no call relay, no signaling server"
+          exit 0
+        fi
         # The hook records what it wired in the catena app config (the signaling entry as
         # "<url> <secret digest>", the relay as "<host> <port> <tls port> <secret digest>"),
         # so Talk is given time to hold the entry and its secret is compared to that digest.
@@ -295,21 +347,16 @@ assert:
         only=$(occ config:app:get spreed external_signaling_only 2>/dev/null || true)
         [ "$only" = yes ] || { echo "spreed external_signaling_only is '$only', expected yes" >&2; exit 1; }
         relay=$(occ config:app:get catena turn_wired 2>/dev/null || true)
+        [ -n "$relay" ] || { echo "the call relay $TURN_HOSTNAME runs, yet the hook recorded no relay entry" >&2; exit 1; }
         turn=$(occ talk:turn:list --output=json 2>&1) || true
-        if [ -n "$relay" ]; then
-          set -- $relay
-          for want in "$1:$2" "$1:$3"; do
-            printf '%s' "$turn" | grep -qF "$want" || { echo "Talk lists no call relay entry $want: $(printf '%s' "$turn" | tail -n 3)" >&2; exit 1; }
-          done
-          printf '%s' "$turn" | DIGEST="$4" php -r '$d = json_decode(stream_get_contents(STDIN), true); foreach ($d ?: [] as $e) { if (substr(hash("sha256", $e["secret"] ?? ""), 0, 16) !== getenv("DIGEST")) exit(2); }' \
-            || { echo "Talk holds a call relay secret other than the recorded one" >&2; exit 1; }
-          echo "Talk wiring: signaling server and call relay $1"
-        else
-          printf '%s' "$turn" | php -r '$d = json_decode(stream_get_contents(STDIN), true); exit(is_array($d) && count($d) === 0 ? 0 : 1);' \
-            || { echo "no call relay is provided, yet Talk lists: $(printf '%s' "$turn" | tail -n 3)" >&2; exit 1; }
-          echo "Talk wiring: signaling server, no call relay"
-        fi
-    expect_stdout_contains: "Talk wiring: signaling server"
+        set -- $relay
+        for want in "$1:$2" "$1:$3"; do
+          printf '%s' "$turn" | grep -qF "$want" || { echo "Talk lists no call relay entry $want" >&2; exit 1; }
+        done
+        printf '%s' "$turn" | DIGEST="$4" php -r '$d = json_decode(stream_get_contents(STDIN), true); foreach ($d ?: [] as $e) { if (substr(hash("sha256", $e["secret"] ?? ""), 0, 16) !== getenv("DIGEST")) exit(2); }' \
+          || { echo "Talk holds a call relay secret other than the recorded one" >&2; exit 1; }
+        echo "Talk wiring: signaling server and call relay $1"
+    expect_stdout_contains: "Talk wiring: "
     timeout_s: 660
 
   - name: mail_app_is_enabled
