@@ -275,7 +275,7 @@ The host runs a quiesce or lifecycle command in the container of the service
 the block names, and `make lint` checks that a quiesce block's `service` is a
 service the compose actually defines -- because a service no container runs
 under fails the quiesce on every host, and the backup is then taken without
-it. The stop form (`quiesce: {stop: true}`) names no service.
+it.
 
 ## Validation layers
 
@@ -333,11 +333,10 @@ README.md, "How to add a template", says how; these are the rules.
   through a change to the stack. A `setup` step that makes the app trust a
   certificate authority of the test VM (`stdin: edge_ca` or `acme_root`) sets
   up no credential.
-- An app that keeps live state a file snapshot can tear declares `quiesce`,
-  one that migrates a schema declares `lifecycle` with `ready`.
-  `post` must succeed when `pre` never ran. `quiesce.always: true` holds the
-  backup mode at every backup, for an app whose writes the backup cannot see
-  change (README.md, "How to add a template", step 5).
+- The host stops an app with files for every backup. An app whose own admin
+  client can hold its writes declares `quiesce` instead, and its `post` must
+  succeed when `pre` never ran (README.md, "How to add a template", step 5).
+  An app that migrates a schema declares `lifecycle` with `ready`.
 - Every named volume of an app is in one class: `data.<service>.volume`,
   `lifecycle.versioned_volumes` or `unversioned_volumes` (`files`, `state` or
   `cache`; README.md, step 6). catena-admin `payload/engines/appdecl` and the app

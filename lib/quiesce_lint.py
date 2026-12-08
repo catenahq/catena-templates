@@ -37,8 +37,7 @@ run on every render. This module adds:
   - The service a quiesce block names is a service the compose defines.
     The host finds the container by that name; a name the compose does
     not define fails the quiesce on every host, and the backup runs
-    without it. The stop form (`stop: true`) names no service and runs no
-    command, so it has neither to check.
+    without it.
   - Every lifecycle block declares ready.
   - A block that provides antivirus declares hooks.scan. A probe names a
     service of the compose, and its check starts with an allowlisted command
@@ -735,8 +734,6 @@ def lint_all() -> int:
         if not quiesce:
             continue
         with_hooks += 1
-        if quiesce.get("stop"):
-            continue
         services = compose_services(entry)
         if quiesce["service"] not in services:
             all_errors.append(

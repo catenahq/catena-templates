@@ -110,20 +110,17 @@ def test_quiesce_timeout_cap_lives_in_the_schema():
     schema = json.loads((ROOT / "block.schema.json").read_text())
     quiesce = schema["properties"]["quiesce"]
     assert quiesce["properties"]["timeout_seconds"]["maximum"] == 60
-    assert quiesce["else"]["required"] == ["service", "pre", "timeout_seconds"]
-    assert quiesce["if"]["required"] == ["stop"]
+    assert quiesce["required"] == ["service", "pre", "timeout_seconds"]
 
 
-def test_the_stop_form_passes_the_schema_and_the_lint(monkeypatch, tmp_path, capsys):
-    """quiesce: {stop: true} names no service and runs no command."""
-    _synthetic_sources(monkeypatch, tmp_path, {}, block={"quiesce": {"stop": True}})
-    assert L.lint_all() == 0, capsys.readouterr().out
-
-
-@pytest.mark.parametrize("extra", [{"service": "app"}, {"pre": [["pkill", "-STOP", "-x", "x"]]},
-                                   {"post": [["pkill", "-CONT", "-x", "x"]]}, {"user": "root"}])
-def test_the_stop_form_takes_no_service_command_or_user(monkeypatch, tmp_path, extra):
-    _synthetic_sources(monkeypatch, tmp_path, {}, block={"quiesce": {"stop": True, **extra}})
+@pytest.mark.parametrize("block", [
+    {"stop": True},
+    {"always": True},
+    {"service": "app", "pre": [["pkill", "-STOP", "-x", "node"]], "timeout_seconds": 10, "always": True}])
+def test_a_quiesce_with_stop_or_always_is_refused(monkeypatch, tmp_path, block):
+    """The host stops an application with files and no pre commands for every
+    backup, and its block reader has no stop or always field."""
+    _synthetic_sources(monkeypatch, tmp_path, {}, block={"quiesce": block})
     with pytest.raises(model.SourceError):
         model.load_sources()
 
@@ -268,17 +265,6 @@ volumes:
   data:
   db-data:
 """
-
-
-def test_a_quiesce_that_is_held_at_every_backup_passes_the_schema():
-    import jsonschema
-    schema = json.loads((ROOT / "block.schema.json").read_text(encoding="utf-8"))
-    pause = {"service": "app", "pre": [["pkill", "-STOP", "-x", "node"]], "timeout_seconds": 10}
-    for good in ({"stop": True, "always": True}, {**pause, "always": True}, {**pause, "always": False}):
-        jsonschema.validate({"schema": 2, "quiesce": good}, schema)
-    for bad in ({"always": True}, {"stop": True, "always": "yes"}):
-        with pytest.raises(jsonschema.ValidationError):
-            jsonschema.validate({"schema": 2, "quiesce": bad}, schema)
 
 
 @pytest.mark.parametrize("volumes", [
