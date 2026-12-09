@@ -1,5 +1,5 @@
 schema: 2
-requires_catena: 0.14.0
+requires_catena: 0.15.1
 env:
   DOMAIN_HOST:
     setting: {default: "marketing.{{ cloudflare_zone }}"}
@@ -7,26 +7,21 @@ env:
     generated: {length: 32, alphabet: alnum}
   DB_ROOT_PASSWORD:
     generated: {length: 32, alphabet: alnum}
-  SMTP_HOST:
-    setting: {default: ""}
-  SMTP_PORT:
-    setting: {default: "587"}
-  SMTP_USERNAME:
-    setting: {default: ""}
-  SMTP_PASSWORD:
-    setting: {default: ""}
-  SMTP_FROM_ADDRESS:
-    setting: {default: ""}
   AUTH_MODE:
     setting: {default: "public", label: {en: "Access: public, private or admin-only", fr: "Accès : public, private ou admin-only"}}
   UPDATE_LEVEL:
     setting: {default: "major", label: {en: "Automatic updates: major, minor, patch or off", fr: "Mises à jour automatiques : major, minor, patch ou off"}}
-# verify asks Apache for the sign-in page and looks for the product name. A site that has not run the
-# installer redirects to it, which also shows Mautic answering. The redirect is not followed: the
-# installed site sends it to its public address.
+# mail: true gives the SMTP_RELAY_* keys, filled from the server's mail relay.
+mail: true
+# configure writes the relay into Mautic's own mail settings once the installer has run, and only
+# when the relay changed. verify asks Apache for the sign-in page and looks for the product name. A
+# site that has not run the installer redirects to it, which also shows Mautic answering. The
+# redirect is not followed: the installed site sends it to its public address.
 hooks:
   service: mautic_web
   timeout_seconds: 60
+  configure:
+    - hooks/configure.sh
   verify:
     - hooks/verify.sh
 # config-data holds local.php, which the settings page writes; media-files and media-images hold the

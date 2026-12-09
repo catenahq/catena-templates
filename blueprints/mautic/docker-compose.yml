@@ -1,6 +1,6 @@
 x-catena:
   schema: 2
-  requires_catena: 0.14.0
+  requires_catena: 0.15.1
   env:
     DOMAIN_HOST:
       setting: {default: "marketing.{{ cloudflare_zone }}"}
@@ -8,26 +8,77 @@ x-catena:
       generated: {length: 32, alphabet: alnum}
     DB_ROOT_PASSWORD:
       generated: {length: 32, alphabet: alnum}
-    SMTP_HOST:
-      setting: {default: ""}
-    SMTP_PORT:
-      setting: {default: "587"}
-    SMTP_USERNAME:
-      setting: {default: ""}
-    SMTP_PASSWORD:
-      setting: {default: ""}
-    SMTP_FROM_ADDRESS:
-      setting: {default: ""}
     AUTH_MODE:
       setting: {default: "public", label: {en: "Access: public, private or admin-only", fr: "Accès : public, private ou admin-only"}}
     UPDATE_LEVEL:
       setting: {default: "major", label: {en: "Automatic updates: major, minor, patch or off", fr: "Mises à jour automatiques : major, minor, patch ou off"}}
-  # verify asks Apache for the sign-in page and looks for the product name. A site that has not run the
-  # installer redirects to it, which also shows Mautic answering. The redirect is not followed: the
-  # installed site sends it to its public address.
+  # mail: true gives the SMTP_RELAY_* keys, filled from the server's mail relay.
+  mail: true
+  # configure writes the relay into Mautic's own mail settings once the installer has run, and only
+  # when the relay changed. verify asks Apache for the sign-in page and looks for the product name. A
+  # site that has not run the installer redirects to it, which also shows Mautic answering. The
+  # redirect is not followed: the installed site sends it to its public address.
   hooks:
     service: mautic_web
     timeout_seconds: 60
+    configure:
+      - - sh
+        - -c
+        - |
+          set -eu
+          # Mautic keeps its outgoing mail in config/local.php (mailer_dsn, mailer_from_email), which the
+          # web server's user owns: the kernel boots as that user, the way bin/console does.
+          run_php() {
+            if [ "$$(id -u)" = 0 ]; then
+              su -s /bin/sh www-data -c php
+            else
+              php
+            fi
+          }
+          run_php <<'PHP'
+          <?php
+          require '/var/www/html/vendor/autoload.php';
+          $$reflection = new ReflectionClass(AppKernel::class);
+          $$application = include dirname($$reflection->getFileName(), 2) . '/app/console-application.php';
+          $$kernel = $$application->getKernel();
+          $$kernel->boot();
+          $$container = $$kernel->getContainer();
+          $$configurator = $$container->get('mautic.configurator');
+          $$params = $$configurator->getParameters();
+          // The installer writes the site URL last: before it, local.php is not Mautic's to extend.
+          if (empty($$params['site_url'])) {
+            echo "catena: Mautic is not installed yet; the mail settings are left for the next deploy\n";
+            exit(0);
+          }
+          // The server's relay as one address (blank with no relay), and the record of what was written
+          // last: an unchanged relay leaves the settings a person made in Mautic as they are.
+          $$url = (string) getenv('SMTP_RELAY_URL');
+          $$sender = (string) getenv('SMTP_RELAY_SENDER');
+          $$recordFile = '/var/www/html/config/catena-mail-relay';
+          $$last = is_file($$recordFile) ? trim((string) file_get_contents($$recordFile)) : null;
+          $$record = sha1($$url . '|' . $$sender);
+          $$change = null;
+          if ($$url !== '' && $$last !== $$record) {
+            $$change = ['mailer_dsn' => $$url];
+            if ($$sender !== '') {
+              $$change['mailer_from_email'] = $$sender;
+            }
+          } elseif ($$url === '' && $$last !== null) {
+            $$change = ['mailer_dsn' => 'smtp://localhost:1025'];
+          }
+          if ($$change !== null) {
+            $$configurator->mergeParameters($$change);
+            $$configurator->write();
+            $$container->get('mautic.helper.cache')->refreshConfig();
+            if ($$url !== '') {
+              file_put_contents($$recordFile, $$record . "\n");
+              echo "catena: Mautic sends its mail through the server's relay\n";
+            } else {
+              unlink($$recordFile);
+              echo "catena: Mautic's mail settings are back to their default\n";
+            }
+          }
+          PHP
     verify:
       - - sh
         - -c
@@ -77,13 +128,6 @@ services:
       PHP_INI_VALUE_MEMORY_LIMIT: 512M
       PHP_INI_VALUE_UPLOAD_MAX_FILESIZE: 64M
       PHP_INI_VALUE_POST_MAX_SIZE: 64M
-      # Exposed for operator reference. Mautic persists SMTP settings
-      # in its DB-backed config once the admin saves them in the UI.
-      SMTP_HOST: ${SMTP_HOST}
-      SMTP_PORT: ${SMTP_PORT}
-      SMTP_USERNAME: ${SMTP_USERNAME}
-      SMTP_PASSWORD: ${SMTP_PASSWORD}
-      SMTP_FROM_ADDRESS: ${SMTP_FROM_ADDRESS}
     volumes:
       - config-data:/var/www/html/config
       - logs-data:/var/www/html/var/logs

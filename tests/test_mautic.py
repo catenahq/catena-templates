@@ -39,7 +39,7 @@ def test_the_hook_runs_in_a_service_of_the_stack():
     hooks = _entry().block["hooks"]
     assert hooks["service"] == "mautic_web"
     assert hooks["service"] in _compose()["services"]
-    assert set(hooks) - {"service", "user", "timeout_seconds"} == {"verify"}
+    assert set(hooks) - {"service", "user", "timeout_seconds"} == {"configure", "verify"}
     assert hooks["timeout_seconds"] <= 60
     assert quiesce_lint.lint_hooks(_entry()) == []
 
