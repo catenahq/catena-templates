@@ -23,7 +23,7 @@ services:
       # panel): WPMS_ON turns its constants on, and only the password is
       # one, so every other setting stays in its option. With the env
       # empty neither is defined and the plugin reads its own option.
-      WPMS_SMTP_PASS: ${WPMS_SMTP_PASS}
+      WPMS_SMTP_PASS: ${SMTP_RELAY_PASSWORD:-}
       WORDPRESS_CONFIG_EXTRA: |
         define( 'FORCE_SSL_ADMIN', true );
         if ( isset( $$_SERVER['HTTP_X_FORWARDED_PROTO'] ) && $$_SERVER['HTTP_X_FORWARDED_PROTO'] === 'https' ) {
