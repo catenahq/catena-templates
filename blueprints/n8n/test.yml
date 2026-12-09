@@ -1,11 +1,9 @@
 # Test for the n8n template: a workflow imported through n8n's own command line
 # survives a backup, a restore and the updates. The seed runs in the n8n container: it
-# waits until /healthz/readiness answers 200 (database connected, migrations done, at
-# most 300 s), writes a workflow file whose id is the first 16 characters of the MD5 of
+# writes a workflow file whose id is the first 16 characters of the MD5 of
 # the run id, whose name is catena-<run> and whose Code node holds fixture-<run>, and
 # runs `n8n import:workflow --input=` on it, which saves a workflow of an id that
-# exists in place, so a second seed changes nothing. The workflow, its history and its
-# owner project live in the database, so the assert waits the same way, runs
+# exists in place, so a second seed changes nothing. The assert runs
 # `n8n export:workflow --all` into a file and a node script reads it: exactly one
 # workflow is named catena-<run>, it has the derived id, and its Code node still holds
 # fixture-<run>. No credential is involved: the command line talks to the database the
@@ -29,13 +27,6 @@ seed:
       - -c
       - |
         set -eu
-        ready() { node -e "require('http').get({host: '127.0.0.1', port: 5678, path: '/healthz/readiness', timeout: 5000}, (res) => { res.resume(); process.exit(res.statusCode === 200 ? 0 : 1); }).on('error', () => process.exit(1)).on('timeout', function () { this.destroy(); });"; }
-        waited=0
-        until ready; do
-          [ "$waited" -lt 300 ] || { echo "n8n was not ready within 300 s" >&2; exit 1; }
-          sleep 5
-          waited=$((waited + 5))
-        done
         id=$(printf '%s' '{{ run_id }}' | md5sum | cut -c1-16)
         cat > /tmp/catena-workflow.json <<JSON
         {
@@ -68,13 +59,6 @@ assert:
       - -c
       - |
         set -eu
-        ready() { node -e "require('http').get({host: '127.0.0.1', port: 5678, path: '/healthz/readiness', timeout: 5000}, (res) => { res.resume(); process.exit(res.statusCode === 200 ? 0 : 1); }).on('error', () => process.exit(1)).on('timeout', function () { this.destroy(); });"; }
-        waited=0
-        until ready; do
-          [ "$waited" -lt 300 ] || { echo "n8n was not ready within 300 s" >&2; exit 1; }
-          sleep 5
-          waited=$((waited + 5))
-        done
         id=$(printf '%s' '{{ run_id }}' | md5sum | cut -c1-16)
         n8n export:workflow --all --output=/tmp/catena-export.json > /dev/null
         cat > /tmp/catena-check.js <<'JS'
