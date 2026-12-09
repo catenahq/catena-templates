@@ -1,5 +1,5 @@
 schema: 2
-requires_catena: 0.14.0
+requires_catena: 0.15.1
 env:
   DOMAIN_HOST:
     setting: {default: "chat.{{ cloudflare_zone }}"}
@@ -35,13 +35,9 @@ images:
 # verify asks the running server in the rocketchat service, with the node of
 # its image, for /api/info (the answer names the version) and the bundled
 # Jitsi web server for its front page, the host the Jitsi_Domain setting
-# points calls at. Both servers start some time after a deploy, so each
-# request is repeated every 4 seconds while the port refuses or the answer is
-# 502/503, until 150 seconds after the hook started; the last answer is then
-# judged.
+# points calls at.
 hooks:
   service: rocketchat
-  timeout_seconds: 180
   verify:
     - hooks/verify.js
 # The workspace's usage report (collector.rocket.chat), which lifts the message
