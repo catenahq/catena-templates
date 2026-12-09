@@ -15,8 +15,8 @@ services:
       TRUSTED_PROXIES: "0.0.0.0/0"
       # Kimai splits this list on "|"; the image's own healthcheck asks 127.0.0.1.
       TRUSTED_HOSTS: "localhost|127.0.0.1|${DOMAIN_HOST}"
-      MAILER_FROM: ${KIMAI_MAIL_FROM}
-      MAILER_URL: ${KIMAI_MAIL_URL}
+      MAILER_FROM: ${SMTP_RELAY_SENDER:-time@localhost}
+      MAILER_URL: ${SMTP_RELAY_URL:-null://localhost}
       memory_limit: "512M"
     volumes:
       - kimai-data:/opt/kimai/var
