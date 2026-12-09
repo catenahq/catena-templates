@@ -1,6 +1,6 @@
 x-catena:
   schema: 2
-  requires_catena: 0.15.1
+  requires_catena: 0.14.0
   env:
     DOMAIN_HOST:
       setting: {default: "erp.{{ cloudflare_zone }}"}
@@ -394,9 +394,6 @@ services:
       OIDC_CLIENT_ID: ${OIDC_CLIENT_ID:-}
       OIDC_CLIENT_SECRET: ${OIDC_CLIENT_SECRET:-}
       OIDC_ISSUER_URL: ${OIDC_ISSUER_URL:-}
-      OIDC_AUTH_URL: ${OIDC_AUTH_URL:-}
-      OIDC_TOKEN_URL: ${OIDC_TOKEN_URL:-}
-      OIDC_USERINFO_URL: ${OIDC_USERINFO_URL:-}
       SIGNIN_SIGN_UPS: "Deny"
       FRAPPE_SIGNIN_PY: |
         import json
@@ -415,17 +412,14 @@ services:
             print("catena sign-in: " + message, flush=True)
 
 
-        auth_url = os.environ.get("OIDC_AUTH_URL", "")
-        token_url = os.environ.get("OIDC_TOKEN_URL", "")
-        userinfo_url = os.environ.get("OIDC_USERINFO_URL", "")
-
-        if not (client_id and secret and issuer and auth_url and token_url and userinfo_url):
+        if not (client_id and secret and issuer):
             say("no sign-in values yet; Keycloak sign-in stays off")
             raise SystemExit(0)
+        endpoint = issuer + "/protocol/openid-connect/"
         owned = {
             "client_id": client_id, "base_url": issuer, "custom_base_url": 0,
-            "authorize_url": auth_url, "access_token_url": token_url,
-            "api_endpoint": userinfo_url,
+            "authorize_url": endpoint + "auth", "access_token_url": endpoint + "token",
+            "api_endpoint": endpoint + "userinfo",
             "redirect_url": "https://" + site + "/api/method/frappe.integrations.oauth2_logins.custom/keycloak",
         }
         frappe.init(site)
