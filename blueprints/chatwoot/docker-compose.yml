@@ -1,6 +1,6 @@
 x-catena:
   schema: 2
-  requires_catena: 0.14.0
+  requires_catena: 0.15.1
   env:
     DOMAIN_HOST:
       setting: {default: "support.{{ cloudflare_zone }}"}
@@ -20,26 +20,18 @@ x-catena:
     db:
       rule: {kind: pattern, tag_pattern: '(\d+)\.(\d+)\.(\d+)-pg18-trixie'}
   # verify asks the running Rails server for /api, which reports the version and answers for Redis
-  # and Postgres. X-Forwarded-Proto keeps FORCE_SSL from redirecting the loopback request. The server
-  # listens only once the database is prepared, so the ask is repeated every 4 seconds while the port
-  # refuses, until 150 seconds after the hook started; the last answer is then judged.
+  # and Postgres. X-Forwarded-Proto keeps FORCE_SSL from redirecting the loopback request.
   hooks:
     service: rails
-    timeout_seconds: 180
     verify:
       - - sh
         - -c
         - |
           ruby -rnet/http -rjson -e '
-            stop = Process.clock_gettime(Process::CLOCK_MONOTONIC) + 150
             begin
               res = Net::HTTP.start("127.0.0.1", 3000, open_timeout: 10, read_timeout: 20) do |http|
                 http.request(Net::HTTP::Get.new("/api", "X-Forwarded-Proto" => "https"))
               end
-            rescue Errno::ECONNREFUSED => e
-              abort "Chatwoot does not answer on 3000: #{e.message}" if Process.clock_gettime(Process::CLOCK_MONOTONIC) >= stop
-              sleep 4
-              retry
             rescue SystemCallError, Timeout::Error, SocketError => e
               abort "Chatwoot does not answer on 3000: #{e.message}"
             end

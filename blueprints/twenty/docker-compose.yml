@@ -1,6 +1,6 @@
 x-catena:
   schema: 2
-  requires_catena: 0.14.0
+  requires_catena: 0.15.1
   env:
     DOMAIN_HOST:
       setting: {default: "twenty.{{ cloudflare_zone }}"}
@@ -12,27 +12,17 @@ x-catena:
       setting: {default: "public", label: {en: "Access: public, private or admin-only", fr: "Accès : public, private ou admin-only"}}
     UPDATE_LEVEL:
       setting: {default: "major", label: {en: "Automatic updates: major, minor, patch or off", fr: "Mises à jour automatiques : major, minor, patch ou off"}}
-  # verify asks the running server for /healthz, the request the image's own healthcheck makes. The server
-  # is slow to listen after a deploy, so verify asks again every 4 seconds while the port refuses or the
-  # answer is 502/503, for up to 150 seconds, then judges the last answer.
+  # verify asks the running server for /healthz, the request the image's own healthcheck makes.
   hooks:
     service: server
-    timeout_seconds: 180
     verify:
       - - sh
         - -c
         - |
-          end=$$(( $$(date +%s) + 150 ))
-          while :; do
-            out=$$(curl -s --max-time 10 -w '%{http_code}' http://127.0.0.1:3000/healthz)
-            rc=$$?
-            code=$${out#$${out%???}}
-            body=$${out%???}
-            case "$$rc:$$code" in
-              7:*|*:502|*:503) [ "$$(date +%s)" -lt "$$end" ] || break; sleep 4 ;;
-              *) break ;;
-            esac
-          done
+          out=$$(curl -s --max-time 10 -w '%{http_code}' http://127.0.0.1:3000/healthz)
+          rc=$$?
+          code=$${out#$${out%???}}
+          body=$${out%???}
           if [ "$$rc" != 0 ] || [ "$$code" != 200 ]; then
             echo "Twenty does not answer /healthz on port 3000 (curl $$rc, status $$code)" >&2
             exit 1

@@ -1,16 +1,14 @@
 # Test for the chatwoot template: an account, a contact in it and a file attached to
 # the account, made through Chatwoot's own models, survive a backup, a restore and the
 # updates. The seed runs `rails runner` in the rails container with a script it writes
-# to /tmp, and runs it again every 15 seconds (at most 12 times) while the runner
-# fails, because the database is not prepared yet: it gets or creates the account
+# to /tmp: it gets or creates the account
 # catena-<run>, the contact catena-<run>@catena.test in it and, when none is attached,
 # the file catena-<run>.txt holding fixture-<run> on the account's contacts_export
 # attachment, which Active Storage keeps in the storage-data volume (the container's
 # ACTIVE_STORAGE_SERVICE is local). A second seed changes nothing. The account and the
-# contact live in the database and the file in the volume, so the assert runs the same
-# way and counts exactly one account of that name, one contact in it and reads the
-# attachment back through Active Storage, which must hold fixture-<run>. A failed
-# check exits 3, which ends the retries. A second assert asks the address over HTTP: GET /
+# contact live in the database and the file in the volume; the assert counts exactly
+# one account of that name, one contact in it and reads the attachment back through
+# Active Storage, which must hold fixture-<run>. A second assert asks the address over HTTP: GET /
 # does not redirect to the onboarding page, and the super admin the first start makes from
 # the block's generated credentials (read from the container environment) signs in.
 #
@@ -43,17 +41,9 @@ seed:
         end
         puts "seeded account #{name} as #{account.id}"
         RUBY
-        n=0
-        while :; do
-          rc=0
-          bundle exec rails runner /tmp/catena-seed.rb || rc=$?
-          [ "$rc" -eq 0 ] && break
-          n=$((n + 1))
-          [ "$n" -lt 12 ] || exit "$rc"
-          sleep 15
-        done
+        bundle exec rails runner /tmp/catena-seed.rb
     expect_stdout_contains: "seeded account catena-{{ run_id }}"
-    timeout_s: 1200
+    timeout_s: 600
 
 assert:
   - name: account_contact_and_file_through_chatwoot
@@ -86,18 +76,9 @@ assert:
         end
         puts "account ok: #{name} with its contact #{name}@catena.test and file #{text}"
         RUBY
-        n=0
-        while :; do
-          rc=0
-          bundle exec rails runner /tmp/catena-assert.rb || rc=$?
-          [ "$rc" -eq 0 ] && break
-          [ "$rc" -ne 3 ] || exit 3
-          n=$((n + 1))
-          [ "$n" -lt 12 ] || exit "$rc"
-          sleep 15
-        done
+        bundle exec rails runner /tmp/catena-assert.rb
     expect_stdout_contains: "account ok: catena-{{ run_id }} with its contact catena-{{ run_id }}@catena.test"
-    timeout_s: 1200
+    timeout_s: 600
 
   # The address of a fresh install offers no onboarding page, and the super admin the first
   # start makes from the block's generated credentials signs in. The credentials are read from
@@ -115,15 +96,7 @@ assert:
         require "json"
         def call(request)
           request["X-Forwarded-Proto"] = "https"
-          tries = 0
-          begin
-            Net::HTTP.start("127.0.0.1", 3000, open_timeout: 10, read_timeout: 30) { |http| http.request(request) }
-          rescue Errno::ECONNREFUSED, Timeout::Error
-            tries += 1
-            raise if tries >= 20
-            sleep 5
-            retry
-          end
+          Net::HTTP.start("127.0.0.1", 3000, open_timeout: 10, read_timeout: 30) { |http| http.request(request) }
         end
         root = call(Net::HTTP::Get.new("/"))
         where = root["location"].to_s
