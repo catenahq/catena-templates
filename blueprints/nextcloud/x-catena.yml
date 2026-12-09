@@ -64,23 +64,12 @@ env:
     managed: {expr: "{{ provided.office.url }}"}
   OFFICE_JWT_SECRET:
     managed: {expr: "{{ provided.office.jwt_secret }}"}
-  SMTP_RELAY_HOST:
-    managed: {expr: "{{ smtp_relay_host | default('') }}"}
-  SMTP_RELAY_PORT:
-    managed: {expr: "{{ smtp_relay_port | default('') }}"}
-  SMTP_RELAY_USER:
-    managed: {expr: "{{ smtp_relay_user | default('') }}"}
-  SMTP_RELAY_PASSWORD:
-    managed: {expr: "{{ smtp_password | default('') }}"}
-  SMTP_RELAY_TLS:
-    managed: {expr: "{{ smtp_relay_tls | default('') }}"}
-  SMTP_RELAY_SENDER:
-    managed: {expr: "{{ smtp_relay_sender | default('') }}"}
   AUTH_MODE:
     setting: {default: "public", label: {en: "Access: public, private or admin-only", fr: "Accès : public, private ou admin-only"}}
   UPDATE_LEVEL:
     setting: {default: "major", label: {en: "Automatic updates: major, minor, patch or off", fr: "Mises à jour automatiques : major, minor, patch ou off"}}
-secrets: [smtp_password]
+# mail: true gives the SMTP_RELAY_* keys, filled from the server's mail relay.
+mail: true
 access:
   user:
     label: {en: "Nextcloud", fr: "Nextcloud"}
