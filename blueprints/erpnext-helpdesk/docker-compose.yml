@@ -1,6 +1,6 @@
 x-catena:
   schema: 2
-  requires_catena: 0.14.0
+  requires_catena: 0.15.1
   env:
     DOMAIN_HOST:
       setting: {default: "desk.{{ cloudflare_zone }}"}
@@ -158,9 +158,6 @@ services:
           bench set-config -g redis_socketio "redis://$$REDIS_QUEUE"
           bench set-config -gp socketio_port 9000
         fi
-        wait-for-it -t 120 "$$DB_HOST:$$DB_PORT"
-        wait-for-it -t 120 "$$REDIS_CACHE"
-        wait-for-it -t 120 "$$REDIS_QUEUE"
         if [ ! -d "sites/$$SITE_NAME" ]; then
           bench new-site --mariadb-user-host-login-scope='%' \
             --admin-password="$$ERPNEXT_ADMIN_PASSWORD" \
@@ -450,6 +447,11 @@ services:
     deploy:
       restart_policy:
         condition: any
+    healthcheck:
+      test: ["CMD", "redis-cli", "ping"]
+      interval: 5s
+      timeout: 5s
+      retries: 10
     labels:
       - "vps.auto-update=patch"
     networks:
@@ -465,6 +467,11 @@ services:
           - node.labels.catena.role==data
     volumes:
       - redis-queue-data:/data
+    healthcheck:
+      test: ["CMD", "redis-cli", "ping"]
+      interval: 5s
+      timeout: 5s
+      retries: 10
     labels:
       - "vps.auto-update=patch"
     networks:
