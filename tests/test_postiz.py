@@ -39,13 +39,8 @@ def test_the_hook_runs_in_a_service_of_the_stack():
     hooks = _entry().block["hooks"]
     assert hooks["service"] == "postiz"
     assert hooks["service"] in _compose()["services"]
-    assert set(hooks) - {"service", "user", "timeout_seconds"} == {"verify"}
+    assert set(hooks) == {"service", "verify"}
     assert quiesce_lint.lint_hooks(_entry()) == []
-
-
-def test_the_wait_ends_inside_the_hook_timeout():
-    assert "Date.now() + 300000" in _verify()[-1]
-    assert 300 + 3 * 15 < _entry().block["hooks"]["timeout_seconds"] <= 600
 
 
 class _Stub(http.server.BaseHTTPRequestHandler):
@@ -89,8 +84,6 @@ def _run(routes: dict[str, tuple[int, bytes]], *, answer: bool = True, swap=(), 
 SWAP = [
     ("NGINX = 5000", "NGINX = {port}"),
     ("ORCHESTRATOR = 3002", "ORCHESTRATOR = {port}"),
-    ("Date.now() + 300000", "Date.now() + 2000"),
-    ("sleep(4000)", "sleep(100)"),
 ]
 ROUTES = {"/api/": (200, b"App is running!"), "/": (307, b""), "/health/status": (200, b'{"status":"ok"}')}
 
@@ -113,14 +106,6 @@ def test_verify_passes_for_a_backend_and_a_front_end_that_answer():
 
 
 @needs_interpreter
-def test_verify_asks_again_while_nginx_has_no_process_behind_it():
-    routes = {**ROUTES, "/api/": [(502, b""), (503, b""), (200, b"App is running!")], "/": [(502, b""), (307, b"")]}
-    run, seen = _run(routes, swap=SWAP)
-    assert run.returncode == 0, run.stderr
-    assert len(seen) == 6
-    assert run.stdout.count("\n") == 1 and run.stderr == ""
-
-
 @needs_interpreter
 def test_verify_fails_at_once_for_another_backend_and_an_error_status():
     run, seen = _run({**ROUTES, "/api/": (200, b"<html>nginx</html>")}, swap=SWAP)
@@ -132,10 +117,10 @@ def test_verify_fails_at_once_for_another_backend_and_an_error_status():
 
 
 @needs_interpreter
-def test_verify_fails_naming_the_last_answer_once_the_wait_is_over():
+def test_verify_fails_naming_the_answer():
     run, seen = _run({**ROUTES, "/api/": (502, b"")}, swap=SWAP)
     assert run.returncode == 1 and "backend answered 502" in run.stderr
-    assert len(seen) > 2
+    assert len(seen) == 1
     run, seen = _run({**ROUTES, "/": (502, b"")}, swap=SWAP)
     assert run.returncode == 1 and "front end answered 502" in run.stderr
     run, _ = _run({}, answer=False, swap=SWAP)
@@ -151,18 +136,10 @@ def test_verify_passes_only_when_the_orchestrator_reaches_temporal():
 
 
 @needs_interpreter
-def test_verify_asks_the_orchestrator_again_while_it_answers_500():
-    routes = {**ROUTES, "/health/status": [(500, b""), (500, b""), (200, b'{"status":"ok"}')]}
-    run, seen = _run(routes, swap=SWAP)
-    assert run.returncode == 0, run.stderr
-    assert len(seen) == 5
-
-
-@needs_interpreter
-def test_verify_fails_naming_the_orchestrator_once_the_wait_is_over():
+def test_verify_fails_naming_the_orchestrator_answer():
     run, seen = _run({**ROUTES, "/health/status": (500, b"")}, swap=SWAP)
     assert run.returncode == 1 and "orchestrator answered 500" in run.stderr
-    assert len(seen) > 3
+    assert len(seen) == 3
 
 
 @needs_interpreter

@@ -42,14 +42,12 @@ def test_the_other_jitsi_settings_are_seeded_not_forced():
 
 def test_the_only_hook_is_the_verify_check_that_asks_the_servers():
     hooks = _compose()["x-catena"]["hooks"]
-    assert set(hooks) == {"service", "timeout_seconds", "verify"}
+    assert set(hooks) == {"service", "verify"}
     assert hooks["service"] == "rocketchat"
     (argv,) = hooks["verify"]
     assert argv[:2] == ["node", "-e"]
     assert "/api/info" in argv[2]
     assert '"rocketchat-oidc-jitsi", 80' in argv[2]
-    assert "Date.now() + 150000" in argv[2]
-    assert 150 + 15 < hooks["timeout_seconds"] <= 300
 
 
 def test_verify_asks_jitsi_by_the_alias_its_stack_network_holds():
@@ -80,10 +78,8 @@ class _Stub(http.server.BaseHTTPRequestHandler):
 
 INFO = b'{"version":"8.8.1","success":true}'
 SWAP = [
-    ('ask("127.0.0.1", 3000,', 'ask("127.0.0.1", {port},'),
-    ('ask("rocketchat-oidc-jitsi", 80,', 'ask("127.0.0.1", {port},'),
-    ("Date.now() + 150000", "Date.now() + 2000"),
-    ("sleep(4000)", "sleep(100)"),
+    ('get("127.0.0.1", 3000,', 'get("127.0.0.1", {port},'),
+    ('get("rocketchat-oidc-jitsi", 80,', 'get("127.0.0.1", {port},'),
 ]
 
 
@@ -116,11 +112,10 @@ def test_verify_passes_when_both_servers_answer():
 
 
 @needs_node
-def test_verify_asks_again_while_a_server_is_starting():
-    run, seen = _run({"/api/info": [(502, b""), (503, b""), (200, INFO)], "/": [(503, b""), (200, b"")]})
-    assert run.returncode == 0, run.stderr
-    assert len(seen) == 5
-    assert run.stdout.count("\n") == 1 and run.stderr == ""
+def test_verify_asks_once_and_fails_while_a_server_is_starting():
+    run, seen = _run({"/api/info": [(502, b""), (200, INFO)], "/": [(503, b""), (200, b"")]})
+    assert run.returncode == 1 and "/api/info answered HTTP 502" in run.stderr
+    assert len(seen) == 2
 
 
 @needs_node
@@ -133,10 +128,10 @@ def test_verify_fails_at_once_for_a_definite_wrong_answer():
 
 
 @needs_node
-def test_verify_fails_naming_the_last_answer_once_the_wait_is_over():
+def test_verify_fails_naming_the_answer():
     run, seen = _run({"/api/info": (503, b""), "/": (200, b"")})
     assert run.returncode == 1 and "/api/info answered HTTP 503" in run.stderr
-    assert len(seen) > 2
+    assert len(seen) == 2
     run, _ = _run({}, answer=False)
     assert run.returncode == 1 and "ECONNREFUSED" in run.stderr and "Jitsi web server" in run.stderr
 
