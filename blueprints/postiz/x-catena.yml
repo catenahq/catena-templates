@@ -1,5 +1,5 @@
 schema: 2
-requires_catena: 0.14.0
+requires_catena: 0.15.1
 env:
   DOMAIN_HOST:
     setting: {default: "social.{{ cloudflare_zone }}"}
@@ -20,14 +20,9 @@ images:
   temporal-setup:
     rule: {kind: pattern, tag_pattern: '(\d+)\.(\d+)\.(\d+)(?:\.(\d+))?'}
 # verify asks the backend for its root through the /api route of the bundled nginx, then the front end, then
-# the health of the orchestrator, which asks Temporal for its default namespace. The processes behind nginx
-# and Temporal start after the hook's container does, so each ask is repeated every 4 seconds while the port
-# refuses, nginx answers 502/503 or the orchestrator times out or answers 500, until 300 seconds after the
-# hook started (after an update the start first pushes the new database schema); the last answer is then judged.
-# Three asks of 15 seconds at most follow the deadline.
+# the health of the orchestrator, which asks Temporal for its default namespace.
 hooks:
   service: postiz
-  timeout_seconds: 360
   verify:
     - hooks/verify.js
 # postiz-uploads holds the uploaded media files.
