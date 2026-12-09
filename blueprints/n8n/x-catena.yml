@@ -1,5 +1,5 @@
 schema: 2
-requires_catena: 0.14.0
+requires_catena: 0.15.1
 env:
   DOMAIN_HOST:
     setting: {default: "automate.{{ cloudflare_zone }}"}
@@ -16,10 +16,9 @@ env:
   UPDATE_LEVEL:
     setting: {default: "major", label: {en: "Automatic updates: major, minor, patch or off", fr: "Mises à jour automatiques : major, minor, patch ou off"}}
 # verify asks the running server for /healthz/readiness, which answers 200 once the database is
-# connected and the migrations are done; it waits up to 90 s for a starting server.
+# connected and the migrations are done.
 hooks:
   service: n8n
-  timeout_seconds: 120
   verify:
     - hooks/verify.js
 # n8n-data holds the settings file with the encryption key and the installed community nodes; the
