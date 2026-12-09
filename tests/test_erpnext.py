@@ -38,7 +38,8 @@ HELPDESK_APPS = ("erpnext-helpdesk",)
 GROUPS = {"erpnext": "staff", "erpnext-helpdesk": "staff,client"}
 SIGN_UPS = {"erpnext": "Deny", "erpnext-helpdesk": "Allow"}
 HOOKS = {"erpnext": {"verify", "users"}, "erpnext-helpdesk": {"verify"}}
-OIDC_KEYS = {"OIDC_CLIENT_ID", "OIDC_CLIENT_SECRET", "OIDC_ISSUER_URL"}
+OIDC_KEYS = {"OIDC_CLIENT_ID", "OIDC_CLIENT_SECRET", "OIDC_ISSUER_URL",
+             "OIDC_AUTH_URL", "OIDC_TOKEN_URL", "OIDC_USERINFO_URL"}
 HOST_VARS = {"erpnext": "ERPNEXT_HOSTNAME", "erpnext-helpdesk": "DOMAIN_HOST"}
 
 
@@ -519,6 +520,11 @@ def get_doc(doctype, name):
 '''
 
 ISSUER = "https://auth.a.example/realms/vps"
+ENDPOINT_ENV = {
+    "OIDC_AUTH_URL": ISSUER + "/protocol/openid-connect/auth",
+    "OIDC_TOKEN_URL": ISSUER + "/protocol/openid-connect/token",
+    "OIDC_USERINFO_URL": ISSUER + "/protocol/openid-connect/userinfo",
+}
 IN_STEP = {
     "client_id": "app-x", "base_url": ISSUER, "custom_base_url": 0,
     "authorize_url": ISSUER + "/protocol/openid-connect/auth",
@@ -563,7 +569,7 @@ class _Site:
                               capture_output=True, text=True, timeout=30, env=self._env(**env))
 
     def sign_in(self, slug: str, **env: str) -> subprocess.CompletedProcess:
-        values = {"OIDC_CLIENT_ID": "app-x", "OIDC_CLIENT_SECRET": "s3cret", "OIDC_ISSUER_URL": ISSUER}
+        values = {"OIDC_CLIENT_ID": "app-x", "OIDC_CLIENT_SECRET": "s3cret", "OIDC_ISSUER_URL": ISSUER, **ENDPOINT_ENV}
         values.update(env)
         return subprocess.run([sys.executable, "-c", _signin_script(slug)], capture_output=True, text=True,
                               timeout=30, env=self._env(SIGNIN_SIGN_UPS="Deny", **values))
@@ -616,7 +622,7 @@ def test_the_entry_takes_its_sign_ups_from_the_environment(slug, tmp_path):
     other = _Site(tmp_path / "other")
     run = subprocess.run([sys.executable, "-c", _signin_script(slug)], capture_output=True, text=True, timeout=30,
                          env=other._env(OIDC_CLIENT_ID="app-x", OIDC_CLIENT_SECRET="s3cret",
-                                        OIDC_ISSUER_URL=ISSUER, SIGNIN_SIGN_UPS="Allow"))
+                                        OIDC_ISSUER_URL=ISSUER, SIGNIN_SIGN_UPS="Allow", **ENDPOINT_ENV))
     assert run.returncode == 0, run.stderr
     assert other.docs("Social Login Key")["keycloak"]["sign_ups"] == "Allow"
 
