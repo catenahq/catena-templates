@@ -1,6 +1,6 @@
 x-catena:
   schema: 2
-  requires_catena: 0.14.0
+  requires_catena: 0.15.1
   env:
     DOMAIN_HOST:
       managed: {expr: "nextcloud.{{ cloudflare_zone }}"}
@@ -607,40 +607,6 @@ services:
           --value "$${NEXTCLOUD_MAX_CHUNK_SIZE}" files.chunked_upload.max_size
         HOOK
         chmod 0755 /docker-entrypoint-hooks.d/before-starting/zz-catena.sh
-        # Wait for postgres before handing over to the upstream entrypoint.
-        #
-        # Swarm has no start ordering, and letting this container crash-loop
-        # until the database answers is NOT safe here. Upstream's entrypoint
-        # retries `occ maintenance:install` ten times at ten seconds and then
-        # exits 1 -- but by then populate.sh has already written
-        # /var/www/html/version.php, so the next start takes the UPGRADE
-        # branch instead, finds nothing to upgrade, and Nextcloud settles
-        # permanently on installed=false. The failure is silent and the fix
-        # is to wipe the volume, so the wait happens BEFORE the install can
-        # start.
-        #
-        # The probe is a real connection through pdo_pgsql, not a TCP
-        # accept: postgres accepts connections while it is still starting up
-        # and answers "the database system is starting up", which a port
-        # check reads as ready. Proving the credentials and the database
-        # name resolve is exactly the precondition the installer has.
-        wait_for_db() {
-          php -r 'try { new PDO(
-            "pgsql:host=".getenv("POSTGRES_HOST").";dbname=".getenv("POSTGRES_DB"),
-            getenv("POSTGRES_USER"), getenv("POSTGRES_PASSWORD")
-          ); } catch (Throwable $$e) { exit(1); } exit(0);' 2>/dev/null
-        }
-        waited=0
-        until wait_for_db; do
-          waited=$$((waited + 2))
-          if [ "$$waited" -ge 300 ]; then
-            echo "catena: postgres did not accept a connection in $${waited}s;" \
-                 "exiting so swarm restarts this task rather than installing" \
-                 "against a database that is not there" >&2
-            exit 1
-          fi
-          sleep 2
-        done
         # Client Push: /push/ on the app's address reaches the push service,
         # /push/ws as a WebSocket. Apache starts with the proxy modules and
         # this file on every container start, as the image ships neither.
@@ -779,10 +745,8 @@ services:
       PGDATA: /var/lib/postgresql/data/pgdata
     volumes:
       - db-data:/var/lib/postgresql/data
-    # The health state swarm reports for this task, and what `docker stack
-    # deploy --detach=false` waits on before it returns. `app` and `cron` do
-    # not read it -- swarm gives one service no way to read another's health
-    # -- so they run their own wait_for_db probe instead.
+    # An install or start deploys this service first and the rest once it
+    # reports healthy, so the installer finds a database that answers.
     healthcheck:
       test: ["CMD-SHELL", "pg_isready -U nextcloud -d nextcloud"]
       interval: 5s
@@ -822,28 +786,11 @@ services:
           # Shares nc-config / nc-apps / nc-data with `app`, so it has to
           # land on the node those volumes live on.
           - node.labels.catena.role==data
-    # Same wait as `app`, for a narrower reason: background jobs run against
-    # the same database and the first tick fires as soon as the container is
-    # up. `$$X` -> `$X` after compose interpolation.
+    # `$$X` -> `$X` after compose interpolation.
     entrypoint:
       - /bin/sh
       - -ec
       - |
-        wait_for_db() {
-          php -r 'try { new PDO(
-            "pgsql:host=".getenv("POSTGRES_HOST").";dbname=".getenv("POSTGRES_DB"),
-            getenv("POSTGRES_USER"), getenv("POSTGRES_PASSWORD")
-          ); } catch (Throwable $$e) { exit(1); } exit(0);' 2>/dev/null
-        }
-        waited=0
-        until wait_for_db; do
-          waited=$$((waited + 2))
-          if [ "$$waited" -ge 300 ]; then
-            echo "catena: postgres did not accept a connection in $${waited}s" >&2
-            exit 1
-          fi
-          sleep 2
-        done
         # The image's cron.sh only starts crond, so the ticks run from this
         # loop, as the image's crontab does (every 5 minutes, as www-data).
         trap 'exit 0' TERM INT
