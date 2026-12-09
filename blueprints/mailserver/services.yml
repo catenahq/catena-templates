@@ -254,7 +254,7 @@ services:
       # Keycloak sign-in: Dovecot checks an access token by a GET with the token
       # to the realm's userinfo endpoint and takes the mailbox from its email.
       ENABLE_OAUTH2: "1"
-      OAUTH2_INTROSPECTION_URL: ${OIDC_USERINFO_URL}
+      OAUTH2_INTROSPECTION_URL: ${OIDC_USERINFO_URL:-}
       # Outbound smarthost (separate from transactional SMTP_*).
       RELAY_HOST: ${RELAY_HOST}
       RELAY_PORT: ${RELAY_PORT}
@@ -330,15 +330,14 @@ services:
         EOF
         cat > /var/roundcube/config/oauth.inc.php <<'EOF'
         <?php
-        $$issuer = rtrim((string) getenv('OIDC_ISSUER_URL'), '/');
-        if ($$issuer !== '' && getenv('OIDC_CLIENT_ID') && getenv('OIDC_CLIENT_SECRET')) {
+        if (getenv('OIDC_AUTH_URL') && getenv('OIDC_CLIENT_ID') && getenv('OIDC_CLIENT_SECRET')) {
           $$config['oauth_provider'] = 'generic';
           $$config['oauth_provider_name'] = 'Keycloak';
           $$config['oauth_client_id'] = getenv('OIDC_CLIENT_ID');
           $$config['oauth_client_secret'] = getenv('OIDC_CLIENT_SECRET');
-          $$config['oauth_auth_uri'] = $$issuer . '/protocol/openid-connect/auth';
-          $$config['oauth_token_uri'] = $$issuer . '/protocol/openid-connect/token';
-          $$config['oauth_identity_uri'] = $$issuer . '/protocol/openid-connect/userinfo';
+          $$config['oauth_auth_uri'] = getenv('OIDC_AUTH_URL');
+          $$config['oauth_token_uri'] = getenv('OIDC_TOKEN_URL');
+          $$config['oauth_identity_uri'] = getenv('OIDC_USERINFO_URL');
           $$config['oauth_scope'] = 'openid email profile';
           $$config['oauth_auth_parameters'] = ['access_type' => 'offline'];
           $$config['oauth_login_redirect'] = true;
@@ -367,7 +366,9 @@ services:
       ROUNDCUBEMAIL_ASPELL_DICTS: en,fr
       OIDC_CLIENT_ID: ${OIDC_CLIENT_ID:-}
       OIDC_CLIENT_SECRET: ${OIDC_CLIENT_SECRET:-}
-      OIDC_ISSUER_URL: ${OIDC_ISSUER_URL:-}
+      OIDC_AUTH_URL: ${OIDC_AUTH_URL:-}
+      OIDC_TOKEN_URL: ${OIDC_TOKEN_URL:-}
+      OIDC_USERINFO_URL: ${OIDC_USERINFO_URL:-}
     volumes:
       - roundcube-db:/var/roundcube/db
       - roundcube-config:/var/roundcube/config
