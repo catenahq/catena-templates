@@ -1,13 +1,8 @@
 ruby -rnet/http -rjson -e '
-  stop = Process.clock_gettime(Process::CLOCK_MONOTONIC) + 150
   begin
     res = Net::HTTP.start("127.0.0.1", 3000, open_timeout: 10, read_timeout: 20) do |http|
       http.request(Net::HTTP::Get.new("/api", "X-Forwarded-Proto" => "https"))
     end
-  rescue Errno::ECONNREFUSED => e
-    abort "Chatwoot does not answer on 3000: #{e.message}" if Process.clock_gettime(Process::CLOCK_MONOTONIC) >= stop
-    sleep 4
-    retry
   rescue SystemCallError, Timeout::Error, SocketError => e
     abort "Chatwoot does not answer on 3000: #{e.message}"
   end
