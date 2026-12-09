@@ -39,14 +39,8 @@ def test_the_hook_runs_in_a_service_of_the_stack():
     hooks = _entry().block["hooks"]
     assert hooks["service"] == "server"
     assert hooks["service"] in _compose()["services"]
-    assert set(hooks) - {"service", "user", "timeout_seconds"} == {"verify"}
+    assert set(hooks) == {"service", "verify"}
     assert quiesce_lint.lint_hooks(_entry()) == []
-
-
-def test_the_wait_ends_inside_the_hook_timeout():
-    script = _verify()[-1]
-    assert "+ 150 ))" in script
-    assert 150 + 10 < _entry().block["hooks"]["timeout_seconds"] <= 300
 
 
 class _Stub(http.server.BaseHTTPRequestHandler):
@@ -89,8 +83,6 @@ def _run(routes: dict[str, tuple[int, bytes]], *, answer: bool = True, swap=(), 
 
 SWAP = [
     ("http://127.0.0.1:3000/healthz", "http://127.0.0.1:{port}/healthz"),
-    ("+ 150 ))", "+ 2 ))"),
-    ("sleep 4", "sleep 0.1"),
 ]
 OK = b'{"status":"ok","info":{},"error":{},"details":{}}'
 
@@ -113,11 +105,10 @@ def test_verify_passes_for_a_server_that_reports_ok():
 
 @needs_interpreter
 @pytest.mark.skipif(shutil.which("curl") is None, reason="curl is not installed")
-def test_verify_asks_again_while_the_proxy_says_the_server_is_starting():
-    run, seen = _run({"/healthz": [(502, b""), (503, b""), (200, OK)]}, swap=SWAP)
-    assert run.returncode == 0, run.stderr
-    assert len(seen) == 3
-    assert run.stdout.count("\n") == 1 and run.stderr == ""
+def test_verify_asks_once_and_fails_while_the_proxy_says_the_server_is_starting():
+    run, seen = _run({"/healthz": [(502, b""), (200, OK)]}, swap=SWAP)
+    assert run.returncode == 1 and "status 502" in run.stderr
+    assert len(seen) == 1
 
 
 @needs_interpreter
@@ -133,10 +124,10 @@ def test_verify_fails_at_once_for_a_definite_wrong_answer():
 
 @needs_interpreter
 @pytest.mark.skipif(shutil.which("curl") is None, reason="curl is not installed")
-def test_verify_fails_naming_the_last_answer_once_the_wait_is_over():
+def test_verify_fails_naming_the_answer():
     run, seen = _run({"/healthz": (503, b"")}, swap=SWAP)
     assert run.returncode == 1 and "does not answer" in run.stderr and "status 503" in run.stderr
-    assert len(seen) > 1
+    assert len(seen) == 1
     run, _ = _run({}, answer=False, swap=SWAP)
     assert run.returncode == 1 and "does not answer" in run.stderr and "curl 7" in run.stderr
     assert run.stderr.count("\n") == 1

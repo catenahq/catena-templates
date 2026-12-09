@@ -13,6 +13,10 @@ no such label, or when its GitHub repository is under a year old or has too few
 releases: registered at least a year ago, with three pushed tags. A GitHub
 repository that does not exist, a page that cannot be read, and an image of
 another registry without the label (they expose no dates) fail, naming the image.
+An image of a registry other than Docker Hub, GHCR and quay.io whose label names an
+https repository on a host other than GitHub is judged the same way on that host's
+Forgejo API (`/api/v1/repos/<owner>/<repo>`), read anonymously; a host that does
+not answer fails.
 An image whose repository is listed in the environment variable
 `PROVENANCE_OWN_IMAGES` (comma-separated, no tag) is the repository's own
 build and passes unchecked. With `PROVENANCE_CHECK_AGE` set to `false` the
@@ -50,6 +54,9 @@ def api_url() -> str:
 _IMAGE_LINE = re.compile(r"""(?m)^\s*image:\s*["']?([^"'\s#]+)""")
 _DEFAULT = re.compile(r"\$\{[A-Za-z_][A-Za-z0-9_]*:?-([^}$]*)\}")
 _GITHUB_SOURCE = re.compile(r"github\.com[/:]([^/\s]+)/([^/\s#?]+)")
+_HTTPS_SOURCE = re.compile(r"https://([^/\s:@]+(?::[0-9]+)?)/([^/\s]+)/([^/\s#?]+)")
+# Registries whose images are dated by another route than a Forgejo source.
+_OTHER_REGISTRIES = ("docker.io", "ghcr.io", "quay.io")
 
 
 class ProvenanceError(Exception):
@@ -108,6 +115,17 @@ def github_repo(source: str) -> tuple[str, str] | None:
     return match.group(1), repo
 
 
+def forgejo_repo(source: str) -> tuple[str, str, str] | None:
+    """(host, owner, repo) of an https address on a host other than GitHub, or None."""
+    match = _HTTPS_SOURCE.match(source or "")
+    if not match or match.group(1).lower() in ("github.com", "www.github.com"):
+        return None
+    repo = match.group(3)
+    if repo.endswith(".git"):
+        repo = repo[: -len(".git")]
+    return match.group(1).lower(), match.group(2), repo
+
+
 def _when(stamp: str) -> datetime:
     return datetime.fromisoformat(stamp.replace("Z", "+00:00"))
 
@@ -117,15 +135,26 @@ def _old_enough(stamp: str | None, now: datetime) -> bool:
 
 
 def _github(owner: str, repo: str, fetch: Fetch, now: datetime, check_age: bool) -> str | None:
-    info = fetch(f"{GITHUB_API}/repos/{owner}/{repo}")
+    return _forge(GITHUB_API, "GitHub", owner, repo, "per_page=100", fetch, now, check_age)
+
+
+def _forgejo(host: str, owner: str, repo: str, fetch: Fetch, now: datetime, check_age: bool) -> str | None:
+    return _forge(f"https://{host}/api/v1", host, owner, repo, "limit=50", fetch, now, check_age)
+
+
+def _forge(api: str, name: str, owner: str, repo: str, page: str, fetch: Fetch,
+           now: datetime, check_age: bool) -> str | None:
+    """The age, releases and tags of a repository on a forge whose API has
+    GitHub's shape (GitHub, Forgejo): `api` is its address, `page` the paging query."""
+    info = fetch(f"{api}/repos/{owner}/{repo}")
     if not info:
-        return f"GitHub has no repository {owner}/{repo}"
+        return f"{name} has no repository {owner}/{repo}"
     if check_age and not _old_enough(info.get("created_at"), now):
         raise SourceNotEstablished(f"{owner}/{repo} is under a year old")
-    releases = fetch(f"{GITHUB_API}/repos/{owner}/{repo}/releases?per_page=100") or []
+    releases = fetch(f"{api}/repos/{owner}/{repo}/releases?{page}") or []
     published = [r for r in releases if not r.get("draft")]
     if not published:
-        tags = fetch(f"{GITHUB_API}/repos/{owner}/{repo}/tags?per_page=100") or []
+        tags = fetch(f"{api}/repos/{owner}/{repo}/tags?{page}") or []
         if len(tags) < MIN_RELEASES:
             raise SourceNotEstablished(
                 f"{owner}/{repo} has no release and {len(tags)} tag(s), needs {MIN_RELEASES}")
@@ -185,11 +214,17 @@ def check_image(ref: str, labels: dict[str, str] | None, fetch: Fetch,
         if not repo and registry == "ghcr.io" and "/" in path:
             owner, name = path.split("/")[:2]
             repo = (owner, name)
+        forge = None if repo or registry in _OTHER_REGISTRIES else forgejo_repo(source)
         if repo:
             try:
                 why = _github(*repo, fetch, now, check_age)
             except SourceNotEstablished as exc:
                 why = _hub_instead(ref, str(exc), fetch, now, check_age)
+        elif forge:
+            try:
+                why = _forgejo(*forge, fetch, now, check_age)
+            except SourceNotEstablished as exc:
+                why = str(exc)
         else:
             if registry != "docker.io":
                 return (f"{ref}: names no GitHub source repository and {registry} "
