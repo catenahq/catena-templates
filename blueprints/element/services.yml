@@ -60,9 +60,7 @@ services:
       - |
         import os
         import pathlib
-        import socket
         import subprocess
-        import time
 
         LOG_CONFIG = """\
         version: 1
@@ -186,21 +184,6 @@ services:
         data.mkdir(parents=True, exist_ok=True)
         (data / "synapse-log.config").write_text(LOG_CONFIG)
         (data / "homeserver.yaml").write_text(HOMESERVER)
-
-        # Wait for postgres. Swarm starts every service at once and has no
-        # equivalent of depends_on, and synapse exits on a failed connection
-        # at startup rather than retrying.
-        deadline = time.monotonic() + 300
-        while True:
-            try:
-                socket.create_connection(("postgres", 5432), timeout=5).close()
-                break
-            except OSError:
-                if time.monotonic() > deadline:
-                    raise SystemExit(
-                        "catena: postgres did not accept a connection in 300s"
-                    )
-                time.sleep(2)
 
         # First boot: generate signing keys if missing. Idempotent --
         # synapse refuses to overwrite existing keys.
