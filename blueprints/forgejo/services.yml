@@ -1,0 +1,103 @@
+services:
+  app:
+    image: data.forgejo.org/forgejo/forgejo:17.0.2-rootless
+    deploy:
+      # Swarm starts every service at once: the server exits when it cannot reach
+      # its database and swarm brings it back until it can.
+      restart_policy:
+        condition: any
+        delay: 5s
+      placement:
+        constraints:
+          - node.labels.catena.role==data
+    environment:
+      # The rootless image writes its app.ini from the FORGEJO__<section>__<key>
+      # variables at each start, so the whole configuration is this list.
+      FORGEJO__server__DOMAIN: ${DOMAIN_HOST}
+      FORGEJO__server__ROOT_URL: https://${DOMAIN_HOST}/
+      FORGEJO__server__HTTP_PORT: "3000"
+      # Git over SSH stays off: opening a port is a person's decision.
+      FORGEJO__server__DISABLE_SSH: "true"
+      FORGEJO__server__START_SSH_SERVER: "false"
+      FORGEJO__security__INSTALL_LOCK: "true"
+      FORGEJO__security__SECRET_KEY: ${SECRET_KEY}
+      FORGEJO__security__INTERNAL_TOKEN: ${INTERNAL_TOKEN}
+      FORGEJO__oauth2__JWT_SECRET: ${JWT_SECRET}
+      FORGEJO__server__LFS_JWT_SECRET: ${LFS_JWT_SECRET}
+      FORGEJO__session__COOKIE_SECURE: "true"
+      FORGEJO__service__DISABLE_REGISTRATION: "true"
+      FORGEJO__service__REQUIRE_SIGNIN_VIEW: "true"
+      # Catena's sign-in creates the account of a person at the first sign-in,
+      # and links it to the account holding the same verified address.
+      FORGEJO__oauth2_client__ENABLE_AUTO_REGISTRATION: "true"
+      FORGEJO__oauth2_client__USERNAME: nickname
+      FORGEJO__oauth2_client__ACCOUNT_LINKING: auto
+      FORGEJO__database__DB_TYPE: postgres
+      FORGEJO__database__HOST: db:5432
+      FORGEJO__database__NAME: forgejo
+      FORGEJO__database__USER: forgejo
+      FORGEJO__database__PASSWD: ${DB_PASSWORD}
+      FORGEJO__database__SSL_MODE: disable
+      # Read by the configure hook, which runs in this container.
+      ADMIN_EMAIL: ${ADMIN_EMAIL}
+      ADMIN_PASSWORD: ${ADMIN_PASSWORD}
+      # This app's own Keycloak sign-in entry, written by the settings sync
+      # from the sign-in labels below. Empty until its first pass.
+      OIDC_CLIENT_ID: ${OIDC_CLIENT_ID:-}
+      OIDC_CLIENT_SECRET: ${OIDC_CLIENT_SECRET:-}
+      OIDC_ISSUER_URL: ${OIDC_ISSUER_URL:-}
+    volumes:
+      - forgejo-data:/var/lib/gitea
+    healthcheck:
+      test: ["CMD", "wget", "-q", "-O", "/dev/null", "http://127.0.0.1:3000/api/healthz"]
+      interval: 15s
+      timeout: 5s
+      retries: 5
+      start_period: 2m
+    labels:
+      - "vps.route.host=${DOMAIN_HOST}"
+      - "vps.route.port=3000"
+      - "vps.auth.mode=${AUTH_MODE:-public}"
+      - "vps.auth.oidc=true"
+      - "vps.auth.groups=staff"
+      - "vps.auth.oidc.redirect_uris=https://${DOMAIN_HOST}/user/oauth2/Catena/callback"
+      - "vps.auto-update=${UPDATE_LEVEL:-major}"
+    cap_drop:
+      - NET_RAW
+    networks:
+      catena-network: {}
+      default: {}
+
+  db:
+    image: postgres:18.7-alpine
+    deploy:
+      restart_policy:
+        condition: any
+      placement:
+        constraints:
+          - node.labels.catena.role==data
+    environment:
+      POSTGRES_USER: forgejo
+      POSTGRES_PASSWORD: ${DB_PASSWORD}
+      POSTGRES_DB: forgejo
+      PGDATA: /var/lib/postgresql/data/pgdata
+    volumes:
+      - db-data:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U forgejo"]
+      interval: 10s
+      timeout: 10s
+      retries: 5
+      start_period: 10m
+    labels:
+      - "vps.auto-update=minor"
+    networks:
+      - default
+
+volumes:
+  forgejo-data:
+  db-data:
+
+networks:
+  catena-network:
+    external: true

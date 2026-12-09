@@ -1,0 +1,216 @@
+x-catena:
+  schema: 2
+  requires_catena: 0.14.0
+  env:
+    DOMAIN_HOST:
+      setting: {default: "git.{{ cloudflare_zone }}"}
+    ADMIN_EMAIL:
+      managed: {expr: "{{ admin_email }}"}
+    ADMIN_PASSWORD:
+      generated: {length: 32, alphabet: alnum}
+    SECRET_KEY:
+      generated: {length: 64, alphabet: alnum}
+    INTERNAL_TOKEN:
+      generated: {length: 64, alphabet: alnum}
+    JWT_SECRET:
+      generated: {length: 43, alphabet: alnum}
+    LFS_JWT_SECRET:
+      generated: {length: 43, alphabet: alnum}
+    DB_PASSWORD:
+      generated: {length: 32, alphabet: alnum}
+    AUTH_MODE:
+      setting: {default: "public", label: {en: "Access: public, private or admin-only", fr: "Accès : public, private ou admin-only"}}
+    UPDATE_LEVEL:
+      setting: {default: "major", label: {en: "Automatic updates: major, minor, patch or off", fr: "Mises à jour automatiques : major, minor, patch ou off"}}
+  images:
+    app:
+      rule: {kind: pattern, tag_pattern: '(\d+)\.(\d+)\.(\d+)-rootless', registry: data.forgejo.org, repo: forgejo/forgejo}
+  # configure runs after every deploy in the app's container, as the user the image
+  # runs the server as: it makes the local administrator, the break-glass account, and
+  # keeps the Catena sign-in source in step with the values the settings sync writes.
+  # verify asks the server's health endpoint, which reads the database, and checks the
+  # sign-in source once the sync has written its values.
+  hooks:
+    service: app
+    timeout_seconds: 300
+    configure:
+      - - sh
+        - -c
+        - |
+          set -eu
+          SOURCE=Catena
+
+          # A deploy ends before the server's own start does: wait until the command line
+          # reaches the database.
+          end=$$(( $$(date +%s) + 240 ))
+          until forgejo admin auth list >/dev/null 2>&1; do
+            if [ "$$(date +%s)" -ge "$$end" ]; then
+              echo "Forgejo does not reach its database" >&2
+              exit 1
+            fi
+            sleep 5
+          done
+
+          # The local administrator is the break-glass account. It is made once; its password
+          # stays whatever a person set afterwards.
+          if forgejo admin user list --admin | awk 'NR > 1 {print $$2}' | grep -qx catena-admin; then
+            admin=ok-exists
+          else
+            forgejo admin user create --admin --username catena-admin --email "$$ADMIN_EMAIL" \
+              --password "$$ADMIN_PASSWORD" --must-change-password=false >/dev/null
+            admin=created
+          fi
+
+          # The sign-in source follows the values the settings sync writes: absent until its
+          # first pass. An existing source is updated, so a rotated secret reaches it.
+          if [ -z "$${OIDC_CLIENT_ID:-}" ] || [ -z "$${OIDC_CLIENT_SECRET:-}" ] || [ -z "$${OIDC_ISSUER_URL:-}" ]; then
+            signin=not-set
+          else
+            id=$$(forgejo admin auth list | awk -v name="$$SOURCE" 'NR > 1 && $$2 == name {print $$1}')
+            if [ -n "$$id" ]; then
+              verb="update-oauth --id $$id"
+              signin=updated
+            else
+              verb="add-oauth"
+              signin=configured
+            fi
+            # shellcheck disable=SC2086
+            forgejo admin auth $$verb --name "$$SOURCE" --provider openidConnect \
+              --key "$$OIDC_CLIENT_ID" --secret "$$OIDC_CLIENT_SECRET" \
+              --auto-discover-url "$${OIDC_ISSUER_URL%/}/.well-known/openid-configuration" \
+              --scopes openid --scopes profile --scopes email >/dev/null
+          fi
+          echo "OK admin=$$admin signin=$$signin"
+    verify:
+      - - sh
+        - -c
+        - |
+          end=$$(( $$(date +%s) + 50 ))
+          until body=$$(wget -q -T 5 -O - http://127.0.0.1:3000/api/healthz); do
+            if [ "$$(date +%s)" -ge "$$end" ]; then
+              echo "Forgejo does not answer on port 3000" >&2
+              exit 1
+            fi
+            sleep 3
+          done
+          case "$$body" in
+            *'"pass"'*) ;;
+            *)
+              echo "port 3000 answers, but not with Forgejo's passing health status" >&2
+              exit 1
+              ;;
+          esac
+          if [ -n "$${OIDC_CLIENT_ID:-}" ]; then
+            if ! forgejo admin auth list | awk 'NR > 1 {print $$2}' | grep -qx Catena; then
+              echo "Forgejo holds no Catena sign-in source" >&2
+              exit 1
+            fi
+          fi
+          echo "Forgejo answers and reads its database"
+  # forgejo-data holds the repositories, the large files, the attachments and the avatars
+  # the database names; the database is Postgres.
+  unversioned_volumes: {forgejo-data: files}
+
+services:
+  app:
+    image: data.forgejo.org/forgejo/forgejo:17.0.2-rootless
+    deploy:
+      # Swarm starts every service at once: the server exits when it cannot reach
+      # its database and swarm brings it back until it can.
+      restart_policy:
+        condition: any
+        delay: 5s
+      placement:
+        constraints:
+          - node.labels.catena.role==data
+    environment:
+      # The rootless image writes its app.ini from the FORGEJO__<section>__<key>
+      # variables at each start, so the whole configuration is this list.
+      FORGEJO__server__DOMAIN: ${DOMAIN_HOST}
+      FORGEJO__server__ROOT_URL: https://${DOMAIN_HOST}/
+      FORGEJO__server__HTTP_PORT: "3000"
+      # Git over SSH stays off: opening a port is a person's decision.
+      FORGEJO__server__DISABLE_SSH: "true"
+      FORGEJO__server__START_SSH_SERVER: "false"
+      FORGEJO__security__INSTALL_LOCK: "true"
+      FORGEJO__security__SECRET_KEY: ${SECRET_KEY}
+      FORGEJO__security__INTERNAL_TOKEN: ${INTERNAL_TOKEN}
+      FORGEJO__oauth2__JWT_SECRET: ${JWT_SECRET}
+      FORGEJO__server__LFS_JWT_SECRET: ${LFS_JWT_SECRET}
+      FORGEJO__session__COOKIE_SECURE: "true"
+      FORGEJO__service__DISABLE_REGISTRATION: "true"
+      FORGEJO__service__REQUIRE_SIGNIN_VIEW: "true"
+      # Catena's sign-in creates the account of a person at the first sign-in,
+      # and links it to the account holding the same verified address.
+      FORGEJO__oauth2_client__ENABLE_AUTO_REGISTRATION: "true"
+      FORGEJO__oauth2_client__USERNAME: nickname
+      FORGEJO__oauth2_client__ACCOUNT_LINKING: auto
+      FORGEJO__database__DB_TYPE: postgres
+      FORGEJO__database__HOST: db:5432
+      FORGEJO__database__NAME: forgejo
+      FORGEJO__database__USER: forgejo
+      FORGEJO__database__PASSWD: ${DB_PASSWORD}
+      FORGEJO__database__SSL_MODE: disable
+      # Read by the configure hook, which runs in this container.
+      ADMIN_EMAIL: ${ADMIN_EMAIL}
+      ADMIN_PASSWORD: ${ADMIN_PASSWORD}
+      # This app's own Keycloak sign-in entry, written by the settings sync
+      # from the sign-in labels below. Empty until its first pass.
+      OIDC_CLIENT_ID: ${OIDC_CLIENT_ID:-}
+      OIDC_CLIENT_SECRET: ${OIDC_CLIENT_SECRET:-}
+      OIDC_ISSUER_URL: ${OIDC_ISSUER_URL:-}
+    volumes:
+      - forgejo-data:/var/lib/gitea
+    healthcheck:
+      test: ["CMD", "wget", "-q", "-O", "/dev/null", "http://127.0.0.1:3000/api/healthz"]
+      interval: 15s
+      timeout: 5s
+      retries: 5
+      start_period: 2m
+    labels:
+      - "vps.route.host=${DOMAIN_HOST}"
+      - "vps.route.port=3000"
+      - "vps.auth.mode=${AUTH_MODE:-public}"
+      - "vps.auth.oidc=true"
+      - "vps.auth.groups=staff"
+      - "vps.auth.oidc.redirect_uris=https://${DOMAIN_HOST}/user/oauth2/Catena/callback"
+      - "vps.auto-update=${UPDATE_LEVEL:-major}"
+    cap_drop:
+      - NET_RAW
+    networks:
+      catena-network: {}
+      default: {}
+
+  db:
+    image: postgres:18.7-alpine
+    deploy:
+      restart_policy:
+        condition: any
+      placement:
+        constraints:
+          - node.labels.catena.role==data
+    environment:
+      POSTGRES_USER: forgejo
+      POSTGRES_PASSWORD: ${DB_PASSWORD}
+      POSTGRES_DB: forgejo
+      PGDATA: /var/lib/postgresql/data/pgdata
+    volumes:
+      - db-data:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U forgejo"]
+      interval: 10s
+      timeout: 10s
+      retries: 5
+      start_period: 10m
+    labels:
+      - "vps.auto-update=minor"
+    networks:
+      - default
+
+volumes:
+  forgejo-data:
+  db-data:
+
+networks:
+  catena-network:
+    external: true

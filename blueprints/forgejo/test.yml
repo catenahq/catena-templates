@@ -1,0 +1,167 @@
+# Test for the forgejo template: a repository, a file committed to it and an issue, made through
+# Forgejo's HTTP API, survive a backup, a restore and the updates.
+#
+# Forgejo's sign-in is Catena's, so the local administrator catena-admin is the account the test
+# signs in as. The configure hook makes it with a password of its own; the setup gives it the
+# harness's password through the API, signed in with the password it holds (the one of the test
+# run when a first setup has already changed it). The credentials travel as curl's configuration
+# on its standard input and the request body as a file, so no password reaches an argument list.
+#
+# The seed runs python3 in the helper of the app, on the loopback of its container, and waits until
+# the API answers the administrator. It gets or creates the private repository catena-<run>
+# (repos/<owner>/<repo>), the file fixture.txt holding fixture-<run> committed to it through the
+# contents API (which writes the git repository on the data volume) and the issue catena-<run>
+# (the database). A second seed changes nothing. The assert lists them back the same way: exactly
+# one repository, one issue, and the file read through the contents API holds fixture-<run>.
+#
+# {{ run_id }} is supplied by the bench at execution time and each
+# {{ container_* }} is resolved from `docker ps` before invoking.
+
+id: forgejo
+description: >-
+  The repository catena-<run> made through Forgejo's API holds fixture.txt with fixture-<run>
+  and an issue catena-<run>, each found exactly once, before and after the backup, the restore
+  and the updates.
+
+setup:
+  - name: administrator_password
+    type: docker_exec
+    container: "{{ container_app }}"
+    command:
+      - sh
+      - -c
+      - |
+        set -eu
+        url=http://127.0.0.1:3000/api/v1
+        body=$(mktemp)
+        trap 'rm -f "$body"' EXIT
+        printf '{"login_name":"catena-admin","source_id":0,"must_change_password":false,"password":"%s"}' "$CATENA_TEST_PASSWORD" > "$body"
+        for i in $(seq 1 60); do
+          if printf 'user = "catena-admin:%s"\n' "$CATENA_TEST_PASSWORD" | curl -fsS -o /dev/null -K - "$url/user"; then
+            echo "administrator ready"
+            exit 0
+          fi
+          if printf 'user = "catena-admin:%s"\n' "$ADMIN_PASSWORD" | curl -fsS -o /dev/null -K - -X PATCH -H 'Content-Type: application/json' --data-binary "@$body" "$url/admin/users/catena-admin"; then
+            echo "administrator ready"
+            exit 0
+          fi
+          sleep 5
+        done
+        echo "Forgejo accepted neither password of catena-admin" >&2
+        exit 1
+    expect_stdout_contains: "administrator ready"
+    timeout_s: 420
+
+seed:
+  - name: repository_file_and_issue_through_the_api
+    type: docker_exec
+    container: "{{ helper_app }}"
+    command:
+      - python3
+      - -c
+      - |
+        import base64, json, os, sys, time, urllib.error, urllib.request
+        BASE = "http://127.0.0.1:3000/api/v1"
+        RUN = "{{ run_id }}"
+        NAME = "catena-" + RUN
+        TEXT = "fixture-" + RUN
+        AUTH = "Basic " + base64.b64encode(("catena-admin:" + os.environ["CATENA_TEST_PASSWORD"]).encode()).decode()
+        def call(method, path, body=None):
+            data = json.dumps(body).encode() if body is not None else None
+            req = urllib.request.Request(BASE + path, data=data, method=method,
+                                         headers={"Authorization": AUTH, "Content-Type": "application/json"})
+            try:
+                r = urllib.request.urlopen(req, timeout=60)
+            except urllib.error.HTTPError as e:
+                r = e
+            raw = r.read()
+            try:
+                return r.status, json.loads(raw)
+            except ValueError:
+                return r.status, None
+        for _ in range(60):
+            try:
+                if call("GET", "/user")[0] == 200:
+                    break
+            except OSError:
+                pass
+            time.sleep(5)
+        else:
+            sys.exit("Forgejo did not accept the administrator within 300 s")
+        owner = "catena-admin"
+        status, _ = call("GET", "/repos/%s/%s" % (owner, NAME))
+        if status == 404:
+            status, answer = call("POST", "/user/repos", {"name": NAME, "private": True, "auto_init": True, "default_branch": "main"})
+            if status != 201:
+                sys.exit("repos create answered %s %s" % (status, answer))
+        elif status != 200:
+            sys.exit("repos get answered %s" % status)
+        status, _ = call("GET", "/repos/%s/%s/contents/fixture.txt" % (owner, NAME))
+        if status == 404:
+            content = base64.b64encode(TEXT.encode()).decode()
+            status, answer = call("POST", "/repos/%s/%s/contents/fixture.txt" % (owner, NAME),
+                                  {"content": content, "message": "add fixture.txt"})
+            if status != 201:
+                sys.exit("contents create answered %s %s" % (status, answer))
+        elif status != 200:
+            sys.exit("contents get answered %s" % status)
+        status, issues = call("GET", "/repos/%s/%s/issues?state=all&type=issues&limit=50" % (owner, NAME))
+        if status != 200:
+            sys.exit("issues list answered %s" % status)
+        if not [i for i in issues if i["title"] == NAME]:
+            status, answer = call("POST", "/repos/%s/%s/issues" % (owner, NAME), {"title": NAME, "body": TEXT})
+            if status != 201:
+                sys.exit("issues create answered %s %s" % (status, answer))
+        print("seeded repository " + NAME)
+    expect_stdout_contains: "seeded repository catena-{{ run_id }}"
+    timeout_s: 420
+
+assert:
+  - name: repository_file_and_issue_through_forgejo
+    type: docker_exec
+    container: "{{ helper_app }}"
+    command:
+      - python3
+      - -c
+      - |
+        import base64, json, os, sys, time, urllib.error, urllib.parse, urllib.request
+        BASE = "http://127.0.0.1:3000/api/v1"
+        RUN = "{{ run_id }}"
+        NAME = "catena-" + RUN
+        TEXT = "fixture-" + RUN
+        AUTH = "Basic " + base64.b64encode(("catena-admin:" + os.environ["CATENA_TEST_PASSWORD"]).encode()).decode()
+        def call(path):
+            req = urllib.request.Request(BASE + path, headers={"Authorization": AUTH})
+            try:
+                r = urllib.request.urlopen(req, timeout=60)
+            except urllib.error.HTTPError as e:
+                r = e
+            raw = r.read()
+            try:
+                return r.status, json.loads(raw)
+            except ValueError:
+                return r.status, None
+        for _ in range(60):
+            try:
+                if call("/user")[0] == 200:
+                    break
+            except OSError:
+                pass
+            time.sleep(5)
+        else:
+            sys.exit("Forgejo did not accept the administrator within 300 s")
+        status, found = call("/repos/search?q=" + urllib.parse.quote(NAME) + "&limit=50")
+        repos = [r for r in (found or {}).get("data", []) if r["name"] == NAME]
+        if status != 200 or len(repos) != 1:
+            sys.exit("Forgejo lists %d repositories %s, expected one" % (len(repos), NAME))
+        status, file = call("/repos/catena-admin/%s/contents/fixture.txt" % NAME)
+        held = base64.b64decode(file["content"]).decode() if status == 200 and file else None
+        if held != TEXT:
+            sys.exit("fixture.txt holds %r, expected %r" % (held, TEXT))
+        status, issues = call("/repos/catena-admin/%s/issues?state=all&type=issues&limit=50" % NAME)
+        titled = [i for i in issues or [] if i["title"] == NAME]
+        if status != 200 or len(titled) != 1:
+            sys.exit("the repository holds %d issues %s, expected one" % (len(titled), NAME))
+        print("repository ok: " + NAME + " holds " + TEXT + " and its issue")
+    expect_stdout_contains: "repository ok: catena-{{ run_id }} holds fixture-{{ run_id }}"
+    timeout_s: 420

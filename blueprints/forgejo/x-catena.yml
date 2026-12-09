@@ -1,0 +1,41 @@
+schema: 2
+requires_catena: 0.14.0
+env:
+  DOMAIN_HOST:
+    setting: {default: "git.{{ cloudflare_zone }}"}
+  ADMIN_EMAIL:
+    managed: {expr: "{{ admin_email }}"}
+  ADMIN_PASSWORD:
+    generated: {length: 32, alphabet: alnum}
+  SECRET_KEY:
+    generated: {length: 64, alphabet: alnum}
+  INTERNAL_TOKEN:
+    generated: {length: 64, alphabet: alnum}
+  JWT_SECRET:
+    generated: {length: 43, alphabet: alnum}
+  LFS_JWT_SECRET:
+    generated: {length: 43, alphabet: alnum}
+  DB_PASSWORD:
+    generated: {length: 32, alphabet: alnum}
+  AUTH_MODE:
+    setting: {default: "public", label: {en: "Access: public, private or admin-only", fr: "Accès : public, private ou admin-only"}}
+  UPDATE_LEVEL:
+    setting: {default: "major", label: {en: "Automatic updates: major, minor, patch or off", fr: "Mises à jour automatiques : major, minor, patch ou off"}}
+images:
+  app:
+    rule: {kind: pattern, tag_pattern: '(\d+)\.(\d+)\.(\d+)-rootless', registry: data.forgejo.org, repo: forgejo/forgejo}
+# configure runs after every deploy in the app's container, as the user the image
+# runs the server as: it makes the local administrator, the break-glass account, and
+# keeps the Catena sign-in source in step with the values the settings sync writes.
+# verify asks the server's health endpoint, which reads the database, and checks the
+# sign-in source once the sync has written its values.
+hooks:
+  service: app
+  timeout_seconds: 300
+  configure:
+    - hooks/configure.sh
+  verify:
+    - hooks/verify.sh
+# forgejo-data holds the repositories, the large files, the attachments and the avatars
+# the database names; the database is Postgres.
+unversioned_volumes: {forgejo-data: files}
