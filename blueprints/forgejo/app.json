@@ -1,0 +1,47 @@
+{
+  "schema": 1,
+  "app_name": "catena-forgejo",
+  "upstream_url": "https://forgejo.org/",
+  "categories": [
+    "Development",
+    "Source control"
+  ],
+  "sso_mode": "pre-wired",
+  "bench": {
+    "pack": "postgres",
+    "hostname_baked": true
+  },
+  "sizing": {
+    "idle_ram_mb": 350,
+    "peak_ram_mb": 700,
+    "idle_cpu_pct": 1,
+    "peak_cpu_pct": 40,
+    "disk_baseline_mb": 400,
+    "notes": "One Go server and Postgres. The disk baseline is the two images; the repositories, their large files and the database grow with use. Conservative estimate, not yet measured.",
+    "notes_fr": "Un serveur Go et Postgres. Le disque de base est celui des deux images ; les d\u00e9p\u00f4ts, leurs gros fichiers et la base grossissent avec l'usage. Estimation prudente, pas encore mesur\u00e9e."
+  },
+  "en": {
+    "display_name": "Forgejo",
+    "summary": "A self-hosted Git forge: repositories, issues and pull requests on your own server.",
+    "what_it_is": "A lightweight Git forge with repositories, issues, pull requests, wikis, releases and a package registry. People sign in with their Catena account. Git over SSH and the Actions runner are not set up.",
+    "replaces": [
+      "GitHub",
+      "GitLab",
+      "Bitbucket"
+    ],
+    "compose_description": "Self-hosted Git forge with Catena sign-in.\n",
+    "setup_steps": "1. Press **Deploy application**. The settings are all pre-filled.\n2. Wait for the sign-in values. Within a few minutes of the first deploy, the server creates Forgejo's own sign-in entry in Keycloak and writes its values into the application's settings; Forgejo then offers **Sign in with Catena** on its sign-in page.\n3. Open **Forgejo** from the Apps page and click **Sign in with Catena**. An account is created at the first sign-in, and linked to the account holding the same email address.\n4. To administer the forge, sign in as `catena-admin` with your administrator email address and the password shown in the application's settings, then give the administrator right to the accounts that need it under **Site administration**.\n\nRepositories are cloned over HTTPS with an access token made in **Settings**, **Applications**. Git over SSH is off: opening a port on the server is your decision."
+  },
+  "fr": {
+    "display_name": "Forgejo",
+    "summary": "Une forge Git auto-h\u00e9berg\u00e9e : d\u00e9p\u00f4ts, tickets et demandes de fusion sur votre propre serveur.",
+    "what_it_is": "Une forge Git l\u00e9g\u00e8re avec d\u00e9p\u00f4ts, tickets, demandes de fusion, wikis, versions et registre de paquets. Les personnes se connectent avec leur compte Catena. Git par SSH et l'ex\u00e9cuteur d'Actions ne sont pas install\u00e9s.",
+    "replaces": [
+      "GitHub",
+      "GitLab",
+      "Bitbucket"
+    ],
+    "compose_description": "Forge Git auto-h\u00e9berg\u00e9e avec la connexion Catena.\n",
+    "setup_steps": "1. Appuyez sur **D\u00e9ployer l'application**. Les r\u00e9glages sont tous pr\u00e9-remplis.\n2. Attendez les valeurs de connexion. Dans les minutes qui suivent le premier d\u00e9ploiement, le serveur cr\u00e9e l'entr\u00e9e de connexion propre \u00e0 Forgejo dans Keycloak et inscrit ses valeurs dans les r\u00e9glages de l'application ; Forgejo propose alors **Sign in with Catena** sur sa page de connexion.\n3. Ouvrez **Forgejo** depuis la page Applications et cliquez **Sign in with Catena**. Un compte est cr\u00e9\u00e9 \u00e0 la premi\u00e8re connexion, et li\u00e9 au compte qui porte la m\u00eame adresse courriel.\n4. Pour administrer la forge, connectez-vous en tant que `catena-admin` avec le courriel de l'administrateur et le mot de passe affich\u00e9 dans les r\u00e9glages de l'application, puis donnez le droit d'administrateur aux comptes qui en ont besoin dans **Administration du site**.\n\nLes d\u00e9p\u00f4ts se clonent en HTTPS avec un jeton d'acc\u00e8s cr\u00e9\u00e9 dans **Param\u00e8tres**, **Applications**. Git par SSH est d\u00e9sactiv\u00e9 : ouvrir un port du serveur rel\u00e8ve de votre d\u00e9cision."
+  }
+}
