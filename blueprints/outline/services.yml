@@ -7,23 +7,6 @@ services:
       placement:
         constraints:
           - node.labels.catena.role==data
-    # The endpoints are set only once the settings sync has written the
-    # issuer: Outline exits at start on an endpoint that fails its URL check,
-    # as a bare path does, and its discovery alternative exits when the
-    # issuer does not answer at boot.
-    command:
-      - sh
-      - -c
-      - |
-        set -e
-        if [ -n "$$OIDC_ISSUER_URL" ]; then
-          export OIDC_AUTH_URI="$$OIDC_ISSUER_URL/protocol/openid-connect/auth"
-          export OIDC_TOKEN_URI="$$OIDC_ISSUER_URL/protocol/openid-connect/token"
-          export OIDC_USERINFO_URI="$$OIDC_ISSUER_URL/protocol/openid-connect/userinfo"
-          export OIDC_LOGOUT_URI="$$OIDC_ISSUER_URL/protocol/openid-connect/logout"
-        fi
-        node_modules/.bin/sequelize db:migrate --env production-ssl-disabled
-        exec node build/server/index.js
     environment:
       NODE_ENV: production
       SECRET_KEY: ${OUTLINE_SECRET_KEY}
@@ -48,6 +31,12 @@ services:
       OIDC_CLIENT_ID: ${OIDC_CLIENT_ID:-}
       OIDC_CLIENT_SECRET: ${OIDC_CLIENT_SECRET:-}
       OIDC_ISSUER_URL: ${OIDC_ISSUER_URL:-}
+      # Empty until then, which Outline reads as unset; it exits at start on an
+      # endpoint that fails its URL check, as a bare path does.
+      OIDC_AUTH_URI: ${OIDC_AUTH_URL:-}
+      OIDC_TOKEN_URI: ${OIDC_TOKEN_URL:-}
+      OIDC_USERINFO_URI: ${OIDC_USERINFO_URL:-}
+      OIDC_LOGOUT_URI: ${OIDC_LOGOUT_URL:-}
       OIDC_USERNAME_CLAIM: preferred_username
       OIDC_DISPLAY_NAME: Keycloak
       OIDC_SCOPES: openid profile email
