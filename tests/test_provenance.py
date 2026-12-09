@@ -155,6 +155,72 @@ def test_another_registry_without_a_label_fails_naming_the_image():
     assert "quay.io exposes no dates" in failure
 
 
+FJ = "https://forge.example.org/api/v1"
+FORGEJO_LABELS = {provenance.SOURCE_LABEL: "https://forge.example.org/example/app"}
+FORGEJO_OK = {
+    f"{FJ}/repos/example/app": "github_repo.json",
+    f"{FJ}/repos/example/app/releases?limit=50": "github_releases.json",
+}
+
+
+def test_a_forgejo_source_old_enough_with_three_releases_passes():
+    ref = "forge.example.org/example/app:3.0.0"
+    assert provenance.check_image(ref, FORGEJO_LABELS, _fetch(FORGEJO_OK), NOW) is None
+
+
+def test_a_forgejo_source_with_too_few_releases_fails_naming_the_image():
+    pages = {**FORGEJO_OK, f"{FJ}/repos/example/app/releases?limit=50": "github_releases_few.json"}
+    failure = provenance.check_image("forge.example.org/example/app:3", FORGEJO_LABELS, _fetch(pages), NOW)
+    assert failure == "forge.example.org/example/app:3: example/app has 1 release(s), needs 3"
+
+
+def test_a_forgejo_source_without_a_release_counts_its_tags():
+    pages = {f"{FJ}/repos/example/app": "github_repo.json",
+             f"{FJ}/repos/example/app/tags?limit=50": "github_tags.json"}
+    assert provenance.check_image("forge.example.org/example/app:3", FORGEJO_LABELS, _fetch(pages), NOW) is None
+
+
+def test_a_forgejo_repository_that_is_missing_fails():
+    failure = provenance.check_image("forge.example.org/example/app:3", FORGEJO_LABELS, _fetch({}), NOW)
+    assert failure == "forge.example.org/example/app:3: forge.example.org has no repository example/app"
+
+
+def test_a_forgejo_host_that_does_not_answer_fails_with_its_reason():
+    def fetch(url: str):
+        raise provenance.ProvenanceError(f"{url} could not be read: timed out")
+    failure = provenance.check_image("forge.example.org/example/app:3", FORGEJO_LABELS, fetch, NOW)
+    assert failure.startswith("forge.example.org/example/app:3: https://forge.example.org/api/v1/")
+    assert "could not be read" in failure
+
+
+def test_a_forgejo_source_label_does_not_change_the_other_registries():
+    failure = provenance.check_image("quay.io/example/app:3", FORGEJO_LABELS, _fetch(FORGEJO_OK), NOW)
+    assert "quay.io exposes no dates" in failure
+
+
+def test_forgejo_addresses_read_as_host_owner_and_repo():
+    assert provenance.forgejo_repo("https://Forge.Example.org/example/app.git") == (
+        "forge.example.org", "example", "app")
+    assert provenance.forgejo_repo("https://forge.example.org:3000/example/app/src/main") == (
+        "forge.example.org:3000", "example", "app")
+    assert provenance.forgejo_repo("https://github.com/example/app") is None
+    assert provenance.forgejo_repo("git@forge.example.org:example/app.git") is None
+    assert provenance.forgejo_repo("") is None
+
+
+@pytest.mark.parametrize("registry,valid", [
+    ("docker.io", True), ("github", True), ("forge.example.org", True),
+    ("forge.example.org:3000", True), ("localhost:5000", True),
+    ("forge", False), ("forge.example.org/path", False), ("Forge.Example.org", False),
+])
+def test_the_block_schema_accepts_a_forgejo_registry_host(registry, valid):
+    import jsonschema
+    schema = json.loads((ROOT / "block.schema.json").read_text(encoding="utf-8"))
+    block = {"schema": 2, "images": {"app": {"rule": {"kind": "semver", "registry": registry}}}}
+    validator = jsonschema.Draft202012Validator(schema)
+    assert (not list(validator.iter_errors(block))) is valid
+
+
 def test_a_label_wins_over_docker_hub():
     pages = {**GITHUB_OK}
     assert provenance.check_image("redis:7", LABELS, _fetch(pages), NOW) is None
