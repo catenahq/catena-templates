@@ -5,13 +5,12 @@
 # The user seed runs node inside the server container, from /app/packages/twenty-server,
 # and loads the compiled core data source (dist/database/typeorm/core/core.datasource.js,
 # which reads PG_DATABASE_URL from the container's environment, so no credential is read or
-# printed and no database client is involved). It waits until the user table answers (the
-# server's start migrates first, at most 300 s), then gets or creates the user
+# printed and no database client is involved). It gets or creates the user
 # catena-<run>@catena.test through the UserEntity repository. The user has no password and
 # no workspace. A second seed changes nothing.
 #
 # The setup runs the first run of the app as a person does, in node inside the server
-# container against its own listener on 127.0.0.1:3000. It waits for /healthz, then signs in
+# container against its own listener on 127.0.0.1:3000. It signs in
 # as catena-writer@catena.test with the password the harness gives as CATENA_TEST_PASSWORD.
 # When that fails it signs the account up (or signs it in when the account exists without a
 # workspace), makes the workspace Catena with signUpInNewWorkspace and signs in to it, then
@@ -118,15 +117,6 @@ setup:
 
         (async () => {
           let last = "";
-          for (let i = 0; ; i++) {
-            try {
-              const res = await fetch(base + "/healthz", { signal: AbortSignal.timeout(30000) });
-              if (res.status === 200) break;
-              last = "healthz answered HTTP " + res.status;
-            } catch (e) { last = String(e.message || e); }
-            if (i === 60) throw new Error("the server did not answer within 300 s: " + last);
-            await sleep(5000);
-          }
           let token = null;
           for (let i = 0; !token; i++) {
             try { token = await establish(); } catch (e) {
@@ -170,17 +160,10 @@ seed:
         const { connectionSource } = require(process.cwd() + "/dist/database/typeorm/core/core.datasource.js");
         const RUN = "{{ run_id }}";
         const EMAIL = ("catena-" + RUN + "@catena.test").toLowerCase();
-        const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 
         (async () => {
           await connectionSource.initialize();
           const users = connectionSource.getRepository("UserEntity");
-          for (let i = 0; ; i++) {
-            try { await users.count(); break; } catch (e) {
-              if (i === 60) throw new Error("the user table did not answer within 300 s: " + e.message);
-              await sleep(5000);
-            }
-          }
           let user = await users.findOne({ where: { email: EMAIL } });
           if (!user) {
             user = await users.save(users.create({ email: EMAIL, firstName: "catena", lastName: RUN }));
@@ -341,17 +324,10 @@ assert:
         const { connectionSource } = require(process.cwd() + "/dist/database/typeorm/core/core.datasource.js");
         const RUN = "{{ run_id }}";
         const EMAIL = ("catena-" + RUN + "@catena.test").toLowerCase();
-        const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 
         (async () => {
           await connectionSource.initialize();
           const users = connectionSource.getRepository("UserEntity");
-          for (let i = 0; ; i++) {
-            try { await users.count(); break; } catch (e) {
-              if (i === 60) throw new Error("the user table did not answer within 300 s: " + e.message);
-              await sleep(5000);
-            }
-          }
           const found = await users.find({ where: { email: EMAIL } });
           if (found.length !== 1 || found[0].firstName !== "catena" || found[0].lastName !== RUN) {
             throw new Error("Twenty lists " + found.length + " users " + EMAIL + ", expected one named catena " + RUN);
