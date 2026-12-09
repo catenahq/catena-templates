@@ -146,7 +146,7 @@ services:
       - default
 
   db:
-    image: mariadb:12.3.3
+    image: mariadb:12.3.4
     deploy:
       restart_policy:
         condition: any
