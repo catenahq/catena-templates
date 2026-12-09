@@ -23,7 +23,7 @@ env:
     setting: {default: "major", label: {en: "Automatic updates: major, minor, patch or off", fr: "Mises à jour automatiques : major, minor, patch ou off"}}
 images:
   app:
-    rule: {kind: pattern, tag_pattern: '(\d+)\.(\d+)\.(\d+)-rootless', registry: data.forgejo.org, repo: forgejo/forgejo}
+    rule: {kind: pattern, tag_pattern: '(\d+)\.(\d+)\.(\d+)-rootless'}
 # configure runs after every deploy in the app's container, as the user the image
 # runs the server as: it makes the local administrator, the break-glass account, and
 # keeps the Catena sign-in source in step with the values the settings sync writes.
