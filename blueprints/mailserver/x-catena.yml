@@ -1,5 +1,5 @@
 schema: 2
-requires_catena: 0.15.1
+requires_catena: 0.14.0
 version_from: dms
 env:
   DOMAIN_HOST:
@@ -8,6 +8,8 @@ env:
     setting: {default: "mail.{{ cloudflare_zone }}"}
   MAIL_DOMAIN:
     setting: {default: "{{ cloudflare_zone }}"}
+  OIDC_USERINFO_URL:
+    setting: {default: "https://{{ keycloak_hostname | default('auth.' ~ cloudflare_zone) }}/realms/{{ keycloak_realm | default('vps') }}/protocol/openid-connect/userinfo"}
   RELAY_HOST:
     setting: {default: ""}
   RELAY_PORT:
