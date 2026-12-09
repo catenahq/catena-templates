@@ -91,7 +91,7 @@ services:
   # Runs the configure and verify hooks, because the hub image holds only the
   # binary, and does nothing else.
   relay:
-    image: python:3.15.2-alpine
+    image: python:3.15.3-alpine
     deploy:
       restart_policy:
         condition: any
