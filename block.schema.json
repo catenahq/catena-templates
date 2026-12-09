@@ -313,7 +313,12 @@
               "tag_pattern": { "type": "string" },
               "order": { "type": "array", "items": { "type": "integer", "minimum": 1 } },
               "flat": { "type": "boolean" },
-              "registry": { "enum": ["docker.io", "ghcr.io", "quay.io", "github"] },
+              "registry": {
+                "anyOf": [
+                  { "enum": ["docker.io", "ghcr.io", "quay.io", "github"] },
+                  { "type": "string", "pattern": "^(?=[^/]*[.:])[a-z0-9.-]+(:[0-9]{1,5})?$", "description": "The host of a Forgejo instance whose container registry holds the image." }
+                ]
+              },
               "repo": { "type": "string" },
               "stops": { "type": "array", "items": { "type": "string", "minLength": 1 } },
               "migrate_from": { "type": "string" },

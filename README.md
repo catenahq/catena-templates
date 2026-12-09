@@ -528,8 +528,11 @@ Then one job per app the change touches (`blueprints/<id>/**`), each running:
   its Docker Hub repository when it has no GitHub source, or when that
   repository is under a year old or has too few releases: registered at least
   a year ago, three pushed tags. A GitHub repository that does not exist
-  fails, and any other image without the label fails naming itself, because
-  the other registries expose no dates. An image listed in `PROVENANCE_OWN_IMAGES`
+  fails. An image on a Forgejo registry (a host that is not Docker Hub, GHCR
+  or quay.io) whose label names an https repository on another host is judged
+  the same way by that host's Forgejo API (`/api/v1/repos/<owner>/<repo>`),
+  read anonymously; a host that does not answer fails. Any other image without
+  the label fails naming itself, because the other registries expose no dates. An image listed in `PROVENANCE_OWN_IMAGES`
   (comma-separated repositories, no tag) is the repository's own build and
   passes. For the catalog the workflow lists `ghcr.io/<owner>/<folder>` for
   each folder of `images/`, plus the caller's `own-images`. The year of age is
