@@ -31446,6 +31446,127 @@
             "acceptedUntil": "2027-01-17",
             "image": "makeplane/plane-live:v1.4.2"
           }
+        },
+        {
+          "ruleId": "CVE-2026-11979/data.forgejo.org/forgejo/forgejo",
+          "level": "error",
+          "message": {
+            "text": "Package: libxml2\nInstalled Version: 2.13.9-r2\nVulnerability CVE-2026-11979\nSeverity: HIGH\nFixed Version: 2.13.9-r5\nLink: [CVE-2026-11979](https://avd.aquasec.com/nvd/cve-2026-11979)"
+          },
+          "properties": {
+            "acceptedUntil": "2026-12-16",
+            "image": "data.forgejo.org/forgejo/forgejo:17.0.2-rootless"
+          }
+        },
+        {
+          "ruleId": "CVE-2026-86138/data.forgejo.org/forgejo/forgejo",
+          "level": "error",
+          "message": {
+            "text": "Package: libxml2\nInstalled Version: 2.13.9-r2\nVulnerability CVE-2026-86138\nSeverity: HIGH\nFixed Version: 2.13.9-r4\nLink: [CVE-2026-86138](https://avd.aquasec.com/nvd/cve-2026-86138)"
+          },
+          "properties": {
+            "acceptedUntil": "2026-12-16",
+            "image": "data.forgejo.org/forgejo/forgejo:17.0.2-rootless"
+          }
+        },
+        {
+          "ruleId": "CVE-2026-86139/data.forgejo.org/forgejo/forgejo",
+          "level": "error",
+          "message": {
+            "text": "Package: libxml2\nInstalled Version: 2.13.9-r2\nVulnerability CVE-2026-86139\nSeverity: HIGH\nFixed Version: 2.13.9-r4\nLink: [CVE-2026-86139](https://avd.aquasec.com/nvd/cve-2026-86139)"
+          },
+          "properties": {
+            "acceptedUntil": "2026-12-16",
+            "image": "data.forgejo.org/forgejo/forgejo:17.0.2-rootless"
+          }
+        },
+        {
+          "ruleId": "CVE-2026-86140/data.forgejo.org/forgejo/forgejo",
+          "level": "error",
+          "message": {
+            "text": "Package: libxml2\nInstalled Version: 2.13.9-r2\nVulnerability CVE-2026-86140\nSeverity: HIGH\nFixed Version: 2.13.9-r4\nLink: [CVE-2026-86140](https://avd.aquasec.com/nvd/cve-2026-86140)"
+          },
+          "properties": {
+            "acceptedUntil": "2026-12-16",
+            "image": "data.forgejo.org/forgejo/forgejo:17.0.2-rootless"
+          }
+        },
+        {
+          "ruleId": "CVE-2026-86142/data.forgejo.org/forgejo/forgejo",
+          "level": "error",
+          "message": {
+            "text": "Package: libxml2\nInstalled Version: 2.13.9-r2\nVulnerability CVE-2026-86142\nSeverity: HIGH\nFixed Version: 2.13.9-r4\nLink: [CVE-2026-86142](https://avd.aquasec.com/nvd/cve-2026-86142)"
+          },
+          "properties": {
+            "acceptedUntil": "2026-12-16",
+            "image": "data.forgejo.org/forgejo/forgejo:17.0.2-rootless"
+          }
+        },
+        {
+          "ruleId": "CVE-2026-86143/data.forgejo.org/forgejo/forgejo",
+          "level": "error",
+          "message": {
+            "text": "Package: libxml2\nInstalled Version: 2.13.9-r2\nVulnerability CVE-2026-86143\nSeverity: HIGH\nFixed Version: 2.13.9-r4\nLink: [CVE-2026-86143](https://avd.aquasec.com/nvd/cve-2026-86143)"
+          },
+          "properties": {
+            "acceptedUntil": "2026-12-16",
+            "image": "data.forgejo.org/forgejo/forgejo:17.0.2-rootless"
+          }
+        },
+        {
+          "ruleId": "CVE-2026-86144/data.forgejo.org/forgejo/forgejo",
+          "level": "error",
+          "message": {
+            "text": "Package: libxml2\nInstalled Version: 2.13.9-r2\nVulnerability CVE-2026-86144\nSeverity: HIGH\nFixed Version: 2.13.9-r3\nLink: [CVE-2026-86144](https://avd.aquasec.com/nvd/cve-2026-86144)"
+          },
+          "properties": {
+            "acceptedUntil": "2026-12-16",
+            "image": "data.forgejo.org/forgejo/forgejo:17.0.2-rootless"
+          }
+        },
+        {
+          "ruleId": "CVE-2026-119373/data.forgejo.org/forgejo/forgejo",
+          "level": "error",
+          "message": {
+            "text": "Package: sqlite-libs\nInstalled Version: 3.53.4-r0\nVulnerability CVE-2026-119373\nSeverity: HIGH\nFixed Version: 3.54.1-r0\nLink: [CVE-2026-119373](https://avd.aquasec.com/nvd/cve-2026-119373)"
+          },
+          "properties": {
+            "acceptedUntil": "2026-12-16",
+            "image": "data.forgejo.org/forgejo/forgejo:17.0.2-rootless"
+          }
+        },
+        {
+          "ruleId": "CVE-2026-119374/data.forgejo.org/forgejo/forgejo",
+          "level": "error",
+          "message": {
+            "text": "Package: sqlite-libs\nInstalled Version: 3.53.4-r0\nVulnerability CVE-2026-119374\nSeverity: HIGH\nFixed Version: 3.54.1-r0\nLink: [CVE-2026-119374](https://avd.aquasec.com/nvd/cve-2026-119374)"
+          },
+          "properties": {
+            "acceptedUntil": "2026-12-16",
+            "image": "data.forgejo.org/forgejo/forgejo:17.0.2-rootless"
+          }
+        },
+        {
+          "ruleId": "CVE-2026-119379/data.forgejo.org/forgejo/forgejo",
+          "level": "error",
+          "message": {
+            "text": "Package: sqlite-libs\nInstalled Version: 3.53.4-r0\nVulnerability CVE-2026-119379\nSeverity: HIGH\nFixed Version: 3.54.1-r0\nLink: [CVE-2026-119379](https://avd.aquasec.com/nvd/cve-2026-119379)"
+          },
+          "properties": {
+            "acceptedUntil": "2026-12-16",
+            "image": "data.forgejo.org/forgejo/forgejo:17.0.2-rootless"
+          }
+        },
+        {
+          "ruleId": "CVE-2026-111943/postgres",
+          "level": "error",
+          "message": {
+            "text": "Package: stdlib\nInstalled Version: v1.24.6\nVulnerability CVE-2026-111943\nSeverity: HIGH\nFixed Version: 1.26.10, 1.27.3\nLink: [CVE-2026-111943](https://avd.aquasec.com/nvd/cve-2026-111943)"
+          },
+          "properties": {
+            "acceptedUntil": "2026-12-16",
+            "image": "postgres:18.7-alpine"
+          }
         }
       ]
     }

@@ -42,6 +42,10 @@ Image findings accepted for 30 days sit in `.scanctl/baseline.sarif`; `scanctl a
 
 - `espocrm/espocrm:10.1.1`: no fixed upstream image: it is the newest tag of its line (2026-11-12) and carries symfony/http-client v7.4.3 (fixed in 7.4.23).
 
+## forgejo
+
+- `data.forgejo.org/forgejo/forgejo:17.0.2-rootless`: no fixed upstream image: it is the newest tag of its line (2026-12-09) and carries libxml2 2.13.9-r2 (fixed in 2.13.9-r5) and sqlite-libs 3.53.4-r0 (fixed in 3.54.1-r0).
+
 ## gatus
 
 - `twinproduction/gatus:v5.38.0`: no fixed upstream image: it is the newest tag of its line (2026-11-12) and carries golang.org/x/net v0.58.0 (fixed in 0.62.0).
@@ -136,4 +140,4 @@ Image findings accepted for 30 days sit in `.scanctl/baseline.sarif`; `scanctl a
 - `mariadb:12.3.3`: no fixed upstream image: it is the newest 12.3 tag of its line (2026-11-12) and carries apt 2.8.3 (fixed in 2.8.4ubuntu0.1) and stdlib v1.24.6 (fixed in 1.26.10). Pinned by espocrm, kimai, mautic, wordpress.
 - `mariadb:13.0.2`: no fixed upstream image: it is the newest 13.0 tag of its line (2026-11-12) and carries apt 3.2.0 (fixed in 3.2.1ubuntu0.1) and stdlib v1.24.6 (fixed in 1.26.10). Pinned by easyappointments, invoiceninja.
 - `nginx:1.31.8-alpine`: no fixed upstream image: it is the newest tag of its line (2026-11-12) and carries libxslt 1.1.43-r3 (fixed in 1.1.43-r4). Pinned by invoiceninja, mailserver, wordpress.
-- `postgres:18.7-alpine`: no fixed upstream image: it is the newest 18 tag of its line (2026-11-12) and carries stdlib v1.24.6 (fixed in 1.26.10) and krb5-libs 1.22.2-r1 (fixed in 1.22.3-r0) and busybox 1.37.0-r31 (fixed in 1.37.0-r32). Pinned by docuseal, element, n8n, nextcloud, outline, plane, postiz, twenty, umami, windshift, zammad.
+- `postgres:18.7-alpine`: no fixed upstream image: it is the newest 18 tag of its line (2026-11-12) and carries stdlib v1.24.6 (fixed in 1.26.10) and krb5-libs 1.22.2-r1 (fixed in 1.22.3-r0) and busybox 1.37.0-r31 (fixed in 1.37.0-r32). Pinned by docuseal, element, forgejo, n8n, nextcloud, outline, plane, postiz, twenty, umami, windshift, zammad.
