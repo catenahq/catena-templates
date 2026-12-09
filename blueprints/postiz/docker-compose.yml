@@ -105,6 +105,14 @@ services:
       SENTRY_PROFILER_LOGGING_MODE: lazy
     volumes:
       - postiz-uploads:/uploads
+    # The task is healthy once the backend answers behind the bundled nginx, which comes after Temporal and the
+    # schema push; the host judges the app only then.
+    healthcheck:
+      test: ["CMD", "node", "-e", "require('http').get({host:'127.0.0.1',port:5000,path:'/api/',timeout:10000},(r)=>{let b='';r.on('data',(d)=>{b+=d});r.on('end',()=>process.exit(r.statusCode===200&&b.includes('App is running')?0:1))}).on('error',()=>process.exit(1)).on('timeout',function(){process.exit(1)})"]
+      interval: 10s
+      timeout: 15s
+      retries: 5
+      start_period: 10m
     labels:
       - "vps.route.host=${DOMAIN_HOST}"
       - "vps.route.port=5000"
