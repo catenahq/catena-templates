@@ -1,9 +1,7 @@
 # Test for the postiz template: an account and a signature of its organization, made
 # through Postiz's API, survive a backup, a restore and the updates. The seed runs
 # node inside the postiz container against the bundled nginx on 127.0.0.1:5000 (the
-# route users reach, /api/ going to the backend): it waits until the backend answers
-# its root, asks each call again up to 12 times while nginx answers 5xx (it has no
-# live backend for a moment after the first answer), then signs in as the account catena-<run>@catena.test and registers it
+# route users reach, /api/ going to the backend): it signs in as the account catena-<run>@catena.test and registers it
 # (registration is open: DISABLE_REGISTRATION is false) only when that sign-in is
 # refused, then lists the organization's signatures and adds the signature
 # fixture-<run> only when it is not listed, so a second seed changes nothing. The
@@ -12,9 +10,9 @@
 # is printed nowhere. The account, its organization and the signature live in the
 # database, so the asserts sign in again (the account must have survived), list the
 # signatures and count exactly one holding fixture-<run>.
-# Each step has a 300 s deadline covering requests, response bodies and retry waits;
-# past it the step fails naming the backend's last answer (an HTTP status or a
-# connection error such as ECONNREFUSED), before the bench's 420 s timeout.
+# Each step has a 300 s deadline covering requests and response bodies; past it the
+# step fails naming the backend's last answer (an HTTP status or a connection error
+# such as ECONNREFUSED), before the bench's 420 s timeout.
 #
 # {{ run_id }} is supplied by the bench at execution time and each
 # {{ container_* }} is resolved from `docker ps` before invoking.
@@ -46,27 +44,22 @@ seed:
         const EMAIL = ("catena-" + RUN + "@catena.test").toLowerCase();
         const TEXT = "fixture-" + RUN;
         const PASSWORD = crypto.createHash("sha256").update(process.env.JWT_SECRET + ":" + RUN).digest("hex").slice(0, 32);
-        const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 
         async function call(method, path, token, body) {
           const headers = {};
           if (token) headers.auth = token;
           if (body) headers["content-type"] = "application/json";
           let res;
-          for (let i = 0; ; i++) {
-            try {
-              res = await fetch(api + path, {
-                method, headers, signal: AbortSignal.timeout(30000),
-                body: body ? JSON.stringify(body) : undefined,
-              });
-            } catch (e) {
-              last = method + " " + path + ": " + ((e.cause && e.cause.code) || e.message);
-              throw e;
-            }
-            last = method + " " + path + ": HTTP " + res.status;
-            if (res.status < 500 || i === 12) break;
-            await sleep(5000);
+          try {
+            res = await fetch(api + path, {
+              method, headers, signal: AbortSignal.timeout(30000),
+              body: body ? JSON.stringify(body) : undefined,
+            });
+          } catch (e) {
+            last = method + " " + path + ": " + ((e.cause && e.cause.code) || e.message);
+            throw e;
           }
+          last = method + " " + path + ": HTTP " + res.status;
           const text = await res.text();
           let json = null;
           try { json = JSON.parse(text); } catch {}
@@ -75,13 +68,6 @@ seed:
         }
 
         (async () => {
-          for (;;) {
-            try {
-              const root = await call("GET", "/");
-              if (root.status === 200 && root.text.includes("App is running")) break;
-            } catch {}
-            await sleep(5000);
-          }
           const credentials = { provider: "LOCAL", email: EMAIL, password: PASSWORD };
           let session = await call("POST", "/auth/login", null, credentials);
           if (!session.token) {
@@ -124,27 +110,22 @@ assert:
         const EMAIL = ("catena-" + RUN + "@catena.test").toLowerCase();
         const TEXT = "fixture-" + RUN;
         const PASSWORD = crypto.createHash("sha256").update(process.env.JWT_SECRET + ":" + RUN).digest("hex").slice(0, 32);
-        const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 
         async function call(method, path, token, body) {
           const headers = {};
           if (token) headers.auth = token;
           if (body) headers["content-type"] = "application/json";
           let res;
-          for (let i = 0; ; i++) {
-            try {
-              res = await fetch(api + path, {
-                method, headers, signal: AbortSignal.timeout(30000),
-                body: body ? JSON.stringify(body) : undefined,
-              });
-            } catch (e) {
-              last = method + " " + path + ": " + ((e.cause && e.cause.code) || e.message);
-              throw e;
-            }
-            last = method + " " + path + ": HTTP " + res.status;
-            if (res.status < 500 || i === 12) break;
-            await sleep(5000);
+          try {
+            res = await fetch(api + path, {
+              method, headers, signal: AbortSignal.timeout(30000),
+              body: body ? JSON.stringify(body) : undefined,
+            });
+          } catch (e) {
+            last = method + " " + path + ": " + ((e.cause && e.cause.code) || e.message);
+            throw e;
           }
+          last = method + " " + path + ": HTTP " + res.status;
           const text = await res.text();
           let json = null;
           try { json = JSON.parse(text); } catch {}
@@ -153,13 +134,6 @@ assert:
         }
 
         (async () => {
-          for (;;) {
-            try {
-              const root = await call("GET", "/");
-              if (root.status === 200 && root.text.includes("App is running")) break;
-            } catch {}
-            await sleep(5000);
-          }
           const session = await call("POST", "/auth/login", null, { provider: "LOCAL", email: EMAIL, password: PASSWORD });
           if (!session.token) throw new Error("the account " + EMAIL + " cannot sign in: HTTP " + session.status + " " + session.text.slice(0, 100));
           const listed = await call("GET", "/signatures", session.token);
