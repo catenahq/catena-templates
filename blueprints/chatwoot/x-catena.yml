@@ -1,5 +1,5 @@
 schema: 2
-requires_catena: 0.14.0
+requires_catena: 0.15.1
 env:
   DOMAIN_HOST:
     setting: {default: "support.{{ cloudflare_zone }}"}
@@ -19,12 +19,9 @@ images:
   db:
     rule: {kind: pattern, tag_pattern: '(\d+)\.(\d+)\.(\d+)-pg18-trixie'}
 # verify asks the running Rails server for /api, which reports the version and answers for Redis
-# and Postgres. X-Forwarded-Proto keeps FORCE_SSL from redirecting the loopback request. The server
-# listens only once the database is prepared, so the ask is repeated every 4 seconds while the port
-# refuses, until 150 seconds after the hook started; the last answer is then judged.
+# and Postgres. X-Forwarded-Proto keeps FORCE_SSL from redirecting the loopback request.
 hooks:
   service: rails
-  timeout_seconds: 180
   verify:
     - hooks/verify.sh
 # storage-data holds the uploaded attachments, which no new image rewrites.
