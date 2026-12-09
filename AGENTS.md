@@ -212,13 +212,15 @@ deploy` reads these files, not `docker compose up`, and the two loaders
 differ in ways that are not symmetric. Four rules follow, all enforced by
 `catena-applint` (run by app-ci from the catena-admin image):
 
-- **There is no start ordering.** `depends_on` is accepted by the loader,
-  dropped by the deploy, and reported by nothing -- so it is banned outright
-  rather than left to read as if it worked. A service that starts before its
-  database is expected to exit; `deploy.restart_policy` brings it back. Where
-  a crash-restart would be destructive (an installer that half-writes its
-  state and then takes the upgrade branch on the retry) the service waits for
-  its dependency ITSELF, in its entrypoint. Nextcloud is the worked example.
+- **An install or start starts the data tier first.** The deploy starts an
+  app's database and cache services first and the rest once those report
+  healthy, so each of them carries a healthcheck. It reads the image, never
+  `depends_on`, which is accepted by the loader, dropped by the deploy, and
+  reported by nothing -- so it is banned outright rather than left to read as
+  if it worked. A restart of the server starts every service at once: a service
+  that starts before its database is expected to exit, and
+  `deploy.restart_policy` brings it back. A service keeps a wait of its own
+  only where that crash-restart would do damage.
 - **Every service runs until stopped.** `deploy.restart_policy.condition` is
   `any`. A service that finishes stays below its replica count, and its
   finished task never reads running to the host (catena-admin
