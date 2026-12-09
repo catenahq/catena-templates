@@ -1,19 +1,16 @@
 # Test for the plane template: a user, a workspace, a project, an issue and an object
 # in the object store, made through Plane's own Django models and storage class,
 # survive a backup, a restore and the updates. The seed runs `manage.py shell` from
-# /code in the api container, with a script it writes to /tmp, and runs it again every
-# 15 seconds (at most 20 times) while the shell fails, because the migrations of the
-# api's start are not done yet. The script uses the api's own environment and database
+# /code in the api container, with a script it writes to /tmp. The script uses the api's own environment and database
 # connection (no credential is read or printed) and gets or creates, each only when
 # absent: the user catena-<run>@catena.test (no usable password, and no instance
 # administrator is made), the workspace catena-<run> with that user as admin, the
 # project catena-<run> with its default state, the issue catena-<run> holding
 # fixture-<run>, and the object <workspace id>/catena-<run>.txt in the bucket that
 # plane's S3Storage client reaches (the bundled object store, the minio-data volume).
-# A second seed changes nothing. The assert runs the same way and counts exactly one
+# A second seed changes nothing. The assert counts exactly one
 # user, workspace, project and issue of those names, with the issue holding
-# fixture-<run>, and reads the object back through the same client. A failed check
-# exits 3, which ends the retries.
+# fixture-<run>, and reads the object back through the same client.
 #
 # {{ run_id }} is supplied by the bench at execution time and each
 # {{ container_* }} is resolved from `docker ps` before invoking.
@@ -74,17 +71,9 @@ seed:
         print("seeded issue " + NAME + " as " + str(issue.id))
         PY
         cd /code
-        n=0
-        while :; do
-          rc=0
-          python manage.py shell < /tmp/catena-seed.py || rc=$?
-          [ "$rc" -eq 0 ] && break
-          n=$((n + 1))
-          [ "$n" -lt 20 ] || exit "$rc"
-          sleep 15
-        done
+        python manage.py shell < /tmp/catena-seed.py
     expect_stdout_contains: "seeded issue catena-{{ run_id }} as "
-    timeout_s: 1500
+    timeout_s: 600
 
 assert:
   - name: workspace_issue_and_object_through_plane
@@ -130,15 +119,6 @@ assert:
         print("issue ok: " + NAME + " holds " + TEXT + " with its object")
         PY
         cd /code
-        n=0
-        while :; do
-          rc=0
-          python manage.py shell < /tmp/catena-assert.py || rc=$?
-          [ "$rc" -eq 0 ] && break
-          [ "$rc" -ne 3 ] || exit 3
-          n=$((n + 1))
-          [ "$n" -lt 20 ] || exit "$rc"
-          sleep 15
-        done
+        python manage.py shell < /tmp/catena-assert.py
     expect_stdout_contains: "issue ok: catena-{{ run_id }} holds fixture-{{ run_id }}"
-    timeout_s: 1500
+    timeout_s: 600
