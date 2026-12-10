@@ -1,9 +1,11 @@
 name: app-tag
 
-# Tags the apps a passing app-tests run names, on a commit of main. The ops
-# app-tests workflow sends the event `app-passed` with `{sha, apps, run}`: the
-# commit, the apps that passed on it (comma-separated slugs) and the address of
-# the run. `build/versions.py plan --ref <sha>`, from the default branch's own
+# Tags the apps a passing app-tests run names, on a commit of main. The verdict
+# job of the repository's app-tests run (app-tests.yml), or app-dispatch for a
+# commit that carries a run's pass, sends the event `app-passed` with `{sha,
+# apps, run}`: the commit, the apps that passed on it (comma-separated slugs)
+# and the address of the run, a run of the same repository. `build/versions.py
+# plan --ref <sha>`, from the default branch's own
 # checkout, reads each app at the commit against its tags:
 #   create TAG  the app has no tag, or its files differ from its newest tag in
 #               runtime (or in verification together with presentation): an
@@ -36,12 +38,12 @@ name: app-tag
 # changes the presentation alone." follow.
 # The tags are written through the API with the catenahq-renovate GitHub App's
 # token (secrets RENOVATE_APP_CLIENT_ID and RENOVATE_APP_PRIVATE_KEY), the one
-# actor the tag ruleset lets create or move a `*/*` tag; ops sends the event
+# actor the tag ruleset lets create or move a `*/*` tag; the event is sent
 # with the same App. Runs are not queued behind each other, which would drop all
 # but the newest waiting event: a run whose new tag another run created first
 # reads the tags again and plans that app once more.
 # For each app it tags, the artifact `app-tests-<app>` of the run is read with a
-# token limited to `actions: read` on ops; `build/sizing_proposal.py` turns the
+# token limited to `actions: read`; `build/sizing_proposal.py` turns the
 # figures the run measured into a commit on the branch `sizing/<app>` that
 # changes `blueprints/<app>/app.json` alone, and the one open pull request of
 # that branch is opened or updated.
@@ -95,7 +97,7 @@ jobs:
       SHA: ${{ github.event.client_payload.sha }}
       APPS: ${{ github.event.client_payload.apps }}
       RUN: ${{ github.event.client_payload.run }}
-      OWNER: ${{ github.repository_owner }}
+      REPO: ${{ github.repository }}
     steps:
       - name: Validate the payload
         run: |
@@ -103,8 +105,8 @@ jobs:
           [[ "$SHA" =~ ^[0-9a-f]{40}$ ]] || { echo "::error::sha is not 40 lowercase hex"; exit 1; }
           [[ "$APPS" =~ ^[a-z0-9][a-z0-9-]*(,[a-z0-9][a-z0-9-]*)*$ ]] \
             || { echo "::error::apps are not plain app slugs"; exit 1; }
-          [[ "$RUN" =~ ^https://github\.com/$OWNER/ops/actions/runs/[0-9]+$ ]] \
-            || { echo "::error::run is not the address of an ops run"; exit 1; }
+          [[ "$RUN" =~ ^https://github\.com/$REPO/actions/runs/[0-9]+$ ]] \
+            || { echo "::error::run is not the address of a run of this repository"; exit 1; }
       # The default branch's commit: its tools read the passed commit, which may predate them.
       - uses: actions/checkout@9c091bb21b7c1c1d1991bb908d89e4e9dddfe3e0 # v7
         with:
@@ -170,7 +172,6 @@ jobs:
       - name: Write the tags
         env:
           GH_TOKEN: ${{ steps.app-token.outputs.token }}
-          REPO: ${{ github.repository }}
         run: |
           set -euo pipefail
           passed="app-tests passed at $SHA: $RUN"
@@ -202,7 +203,7 @@ jobs:
             done
           done 3< "$RUNNER_TEMP/plan.txt"
       # The sizing an app-tests run measured goes to a pull request, never to main:
-      # the run's artifact lives in the ops repository, read with its own token.
+      # the run's artifact is read with a token of its own.
       - name: Mint a token that reads the app-tests run
         id: run-token
         uses: actions/create-github-app-token@f418cff399f7aef4c2f0ad47e25ca7a6abbdd6fc # v3.4.0
@@ -210,7 +211,7 @@ jobs:
           client-id: ${{ secrets.RENOVATE_APP_CLIENT_ID }}
           private-key: ${{ secrets.RENOVATE_APP_PRIVATE_KEY }}
           owner: ${{ github.repository_owner }}
-          repositories: ops
+          repositories: ${{ github.event.repository.name }}
           permission-actions: read
       - name: Mint a token that opens the sizing pull request
         id: pr-token
@@ -226,7 +227,6 @@ jobs:
         env:
           RUN_TOKEN: ${{ steps.run-token.outputs.token }}
           PR_TOKEN: ${{ steps.pr-token.outputs.token }}
-          REPO: ${{ github.repository }}
           DEFAULT_BRANCH: ${{ github.event.repository.default_branch }}
         run: |
           set -euo pipefail
@@ -238,7 +238,7 @@ jobs:
             [ "$action" = create ] || continue
             dir="$RUNNER_TEMP/sizing-$app"
             rm -rf "$dir"
-            if ! GH_TOKEN="$RUN_TOKEN" gh run download "$run_id" --repo "$OWNER/ops" -n "app-tests-$app" -D "$dir"; then
+            if ! GH_TOKEN="$RUN_TOKEN" gh run download "$run_id" --repo "$REPO" -n "app-tests-$app" -D "$dir"; then
               echo "::warning::$app: run $run_id has no artifact app-tests-$app"; continue
             fi
             figures="$(uv run "$TOOLS/build/sizing_proposal.py" check "$app" "$dir/$app/result.json")"

@@ -79,6 +79,11 @@ the repository, and the checks.
   are listed in `.github/checks.yml` and run by `bash ci/run <name>`.
   The build tools read another tree through
   `TEMPLATES_ROOT`, and the schemas always come from this checkout.
+- `app-tests.yml` calls the app-tests workflow of contracts pinned by its full
+  commit, never a branch, and passes the Docker Hub login to no `adopt/` or
+  `agent/` branch: the jobs that run an app's code hold no other secret. A
+  verdict that needs no run (a carried one, a change of no app) is posted by
+  `app-dispatch.yml`, in the words a run's verdict uses, so a later carry reads it.
 - A change on `main` reaches every new deploy at once, so `main` stays
   deployable. A deployed app keeps the compose, and so the block, it was
   deployed with: a new commit changes no running app.

@@ -1,36 +1,33 @@
 name: app-dispatch
 
-# Asks the app tests to run the apps of a pushed commit: a `repository_dispatch`
-# event `app-test` to the private catenahq/ops repository, whose app-tests
-# workflow runs the lifecycle on the app test runners and posts the commit status
-# `app-tests` back on this commit. Every branch is dispatched, adopt/<pr>
-# branches and the renovate branches included. This repository's own push
-# trigger covers every branch but main; app-main calls this workflow for main
-# with the commits whose app-ci passed. On the default branch each commit of the
-# push is sent on its own, judged from its parent, so a run holds the one app its
-# commit changes; a commit that changes no app, or whose apps the default branch
-# has changed again since (read just before the send), is not sent, since no tag
-# would follow its verdict.
+# Starts the app tests of a pushed commit in the repository that pushed it: a
+# `repository_dispatch` event `app-test` to that repository, whose app-tests.yml
+# runs the apps and posts the commit status `app-tests` on the commit. Every
+# branch is sent, adopt/<pr> branches and the renovate branches included. This
+# repository's own push trigger covers every branch but main; app-main calls
+# this workflow for main with the commits whose app-ci passed. On the default
+# branch each commit of the push is sent on its own, judged from its parent, so
+# a run holds the one app its commit changes; a commit that changes no app, or
+# whose apps the default branch has changed again since (read just before the
+# send), is not sent, since no tag would follow its verdict.
 # Any other branch is sent as a whole, judged from where it left
 # the default branch, and only when it changes one app or none: a branch that
 # changes more fails here and is not sent. The sends of one such branch run one
-# at a time and a newer push cancels an older send still running, so ops gets a
-# branch's commits in the order they were pushed. Setting the repository variable
-# APP_CI_PAUSED to `true` stops the dispatch; no status is then posted and the
-# required `app-tests` check stays pending.
+# at a time and a newer push cancels an older send still running, so the app
+# tests get a branch's commits in the order they were pushed. Setting the
+# repository variable APP_CI_PAUSED to `true` stops the dispatch; no status is
+# then posted and the required `app-tests` check stays pending.
 #
-# The payload is `{sha, base, ids, ref, repo, carry, carry_state, own_images}`: the
-# commit, the commit the change is judged from, the apps it touches
-# (comma-separated slugs), the branch, the name of the repository the event comes
-# from, a verdict the same change already has, and the caller's `own-images`. The
-# ops workflow validates the commit, the base, the apps, the branch, the verdict
-# and the images again before using them, and skips a commit its
-# branch has since moved past. The dispatch needs a token that writes to ops: the
-# catenahq-renovate GitHub App's (secrets RENOVATE_APP_CLIENT_ID and
-# RENOVATE_APP_PRIVATE_KEY).
+# The payload is `{sha, ref, ids}`: the commit, the branch and the apps it
+# touches as a JSON array of slugs. A commit that needs no run gets its verdict
+# here instead: a branch commit that changes no app gets the status success "no
+# app in scope" unless it already has an `app-tests` verdict, and a commit that
+# carries a verdict gets that verdict. Both the event and the statuses take a
+# token of the catenahq-renovate GitHub App (secrets RENOVATE_APP_CLIENT_ID and
+# RENOVATE_APP_PRIVATE_KEY) on the repository that pushed.
 #
-# `carry` is the address of an ops run and `carry_state` its state, `success` or
-# `failure`, both empty when the commit has to run. A commit of one app carries
+# A carry is the address of a run of app-tests.yml of the repository that
+# pushed and its state, `success` or `failure`. A commit of one app carries
 # the `app-tests` status the App posted on the first of these that holds the
 # same change: the commit itself; on the default branch the head of the pull
 # request merged as the commit, on another branch the head the branch had before
@@ -44,6 +41,11 @@ name: app-dispatch
 # statuses read, on the repository that pushed) fetches the
 # candidate and reads its pull requests and statuses. The status description must
 # name exactly the commit's app. Without the read token every commit runs in full.
+# The carried status names the carried run, as the description of a run does
+# (`passed 1 app(s): <app> (the same change as run <id>)`); on the default
+# branch a carried success also closes the app's issue `app-tests failing:
+# <app>` and sends `app-passed` with the carried run, as the verdict job of a
+# run does.
 #
 # The tools (`build/*.py`) always come from a checkout of catena-templates into
 # .tools: at its default branch for this repository's own runs, and at
@@ -208,7 +210,7 @@ jobs:
           shopt -s inherit_errexit
           auth="$(printf 'x-access-token:%s' "$GH_TOKEN" | base64 -w0)"
           echo "::add-mask::$auth"
-          run_url="^https://github\\.com/$OWNER/ops/actions/runs/[0-9]+\$"
+          run_url="^https://github\\.com/$OWNER/$REPO_NAME/actions/runs/[0-9]+\$"
           # Succeeds when commit $1 is in the checkout or can be fetched by its SHA.
           have() {
             git cat-file -e "$1^{commit}" 2>/dev/null && return 0
@@ -308,7 +310,7 @@ jobs:
             fi
             echo "$sha $base ${ids:--} ${carry_url:--} ${carry_state:--}" >> "$RUNNER_TEMP/payloads.txt"
           done 3< "$RUNNER_TEMP/dispatches.txt"
-      - name: Mint a GitHub App token that can dispatch to ops
+      - name: Mint a GitHub App token that can start the app tests and post a verdict
         if: steps.scope.outputs.any == 'true'
         id: app-token
         uses: actions/create-github-app-token@f418cff399f7aef4c2f0ad47e25ca7a6abbdd6fc # v3.4.0
@@ -316,9 +318,11 @@ jobs:
           client-id: ${{ secrets.RENOVATE_APP_CLIENT_ID }}
           private-key: ${{ secrets.RENOVATE_APP_PRIVATE_KEY }}
           owner: ${{ github.repository_owner }}
-          repositories: ops
+          repositories: ${{ github.event.repository.name }}
           permission-contents: write
-      - name: Dispatch app-test to ops
+          permission-statuses: write
+          permission-issues: write
+      - name: Start the app tests, or post the verdict a commit needs no run for
         if: steps.scope.outputs.any == 'true'
         env:
           GH_TOKEN: ${{ steps.app-token.outputs.token }}
@@ -327,7 +331,7 @@ jobs:
           BRANCH: ${{ github.ref_name }}
           DEFAULT_BRANCH: ${{ github.event.repository.default_branch }}
           REPO_NAME: ${{ github.event.repository.name }}
-          OWN_IMAGES: ${{ inputs.own-images }}
+          RUN_URL: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
         run: |
           set -euo pipefail
           shopt -s inherit_errexit
@@ -346,7 +350,27 @@ jobs:
           if [ "$BRANCH" = "$DEFAULT_BRANCH" ] && ! fetch_default 2>/dev/null; then
             echo "::warning::$DEFAULT_BRANCH could not be fetched again: judged as the checkout saw it"
           fi
-          while read -r sha base ids carry state <&3; do
+          repo="$OWNER/$REPO_NAME"
+          # Posts the app-tests status $2 with the link $3 and the description $4 on commit $1.
+          post() {
+            gh api -X POST "repos/$repo/statuses/$1" -f "state=$2" -f context=app-tests \
+              -f "target_url=$3" -f "description=$4" > /dev/null
+          }
+          # Closes the open issue `app-tests failing: <app $1>` with a comment naming the commit
+          # $2 and the run $3 that judged it.
+          close_issue() {
+            local number
+            number="$(gh api "repos/$repo/issues?state=open&labels=app:$1&per_page=50" --jq \
+              "[.[] | select(.pull_request == null and .title == \"app-tests failing: $1\")] | .[0].number // empty")" \
+              || return 1
+            [ -n "$number" ] || return 0
+            gh api -X POST "repos/$repo/issues/$number/comments" \
+              -f "body=\`$1\` passed at \`$2\`."$'\n\n'"Run: $3" > /dev/null || return 1
+            gh api -X PATCH "repos/$repo/issues/$number" -f state=closed -f state_reason=completed > /dev/null \
+              || return 1
+            echo "$1: closed #$number"
+          }
+          while read -r sha _ ids carry state <&3; do
             [ "$ids" != "-" ] || ids=""
             [ "$carry" != "-" ] || carry=""
             [ "$state" != "-" ] || state=""
@@ -363,14 +387,33 @@ jobs:
                 continue
               fi
             fi
-            gh api -X POST "repos/$OWNER/ops/dispatches" \
-              -f event_type=app-test \
-              -f "client_payload[sha]=$sha" \
-              -f "client_payload[base]=$base" \
-              -f "client_payload[ids]=$ids" \
-              -f "client_payload[ref]=$BRANCH" \
-              -f "client_payload[repo]=$REPO_NAME" \
-              -f "client_payload[carry]=$carry" \
-              -f "client_payload[carry_state]=$state" \
-              -f "client_payload[own_images]=$OWN_IMAGES"
+            if [ -n "$carry" ]; then
+              # The run at $carry judged the same change of the one app $ids.
+              if [ "$state" = success ]; then
+                post "$sha" success "$carry" "passed 1 app(s): $ids (the same change as run ${carry##*/})"
+              else
+                post "$sha" failure "$carry" "failed: $ids (the same change as run ${carry##*/})"
+              fi
+              echo "$sha: $state carried from $carry"
+              if [ "$BRANCH" = "$DEFAULT_BRANCH" ] && [ "$state" = success ]; then
+                close_issue "$ids" "$sha" "$carry" || echo "::warning::$ids: its open issue could not be closed"
+                gh api -X POST "repos/$repo/dispatches" -f event_type=app-passed \
+                  -f "client_payload[sha]=$sha" -f "client_payload[apps]=$ids" -f "client_payload[run]=$carry"
+              fi
+            elif [ -z "$ids" ]; then
+              # A change of no app proves nothing: it never replaces a verdict the commit has.
+              had="$(gh api "repos/$repo/commits/$sha/status" \
+                --jq '[.statuses[] | select(.context == "app-tests" and .state != "pending")] | length')"
+              if [ "$had" = 0 ]; then
+                post "$sha" success "$RUN_URL" "no app in scope"
+                echo "$sha: changes no app, success posted"
+              else
+                echo "$sha: changes no app, keeps its app-tests verdict"
+              fi
+            else
+              gh api -X POST "repos/$repo/dispatches" -f event_type=app-test \
+                -f "client_payload[sha]=$sha" -f "client_payload[ref]=$BRANCH" \
+                -f "client_payload[ids]=[\"${ids//,/\",\"}\"]"
+              echo "$sha: app-test sent for $ids"
+            fi
           done 3< "$RUNNER_TEMP/payloads.txt"

@@ -895,3 +895,36 @@ def test_a_skip_line_with_a_tag_and_no_from_writes_nothing(scratch):
     _, _, commit, _ = scratch
     commit("README.md")
     assert _write(scratch, "web skip web/1.0-1\n")[1] == ""
+
+
+# the run that passed
+
+VALIDATE = _step("app-tag.yml", "tag", "Validate the payload")
+
+
+def test_a_pass_of_a_run_of_this_repository_is_taken(scratch):
+    run, *_ = scratch
+    done, _ = run(VALIDATE["run"], SHA="a" * 40, APPS="web", RUN=RUN)
+    assert done.returncode == 0, done.stderr
+
+
+@pytest.mark.parametrize("url", [
+    "https://github.com/o/ops/actions/runs/5",
+    "https://github.com/other/r/actions/runs/5",
+    "https://github.com/o/r/actions/runs/5/x",
+    "",
+])
+def test_a_pass_of_any_other_run_is_refused(scratch, url):
+    run, *_ = scratch
+    done, _ = run(VALIDATE["run"], SHA="a" * 40, APPS="web", RUN=url)
+    assert done.returncode == 1
+    assert "run is not the address of a run of this repository" in done.stdout
+
+
+def test_the_sizing_reads_the_artifact_of_this_repository_s_run():
+    mint = _step("app-tag.yml", "tag", "Mint a token that reads the app-tests run")
+    assert mint["with"]["repositories"] == "${{ github.event.repository.name }}"
+    assert mint["with"]["permission-actions"] == "read"
+    assert _doc("app-tag.yml")["jobs"]["tag"]["env"]["REPO"] == "${{ github.repository }}"
+    sizing = _step("app-tag.yml", "tag", "Open or update the sizing pull request")
+    assert 'gh run download "$run_id" --repo "$REPO" -n "app-tests-$app"' in sizing["run"]

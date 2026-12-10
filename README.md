@@ -375,8 +375,8 @@ block.
      cookies with `stdin: sign_in_cookies`), once the level is taken back
      (`removed`) and last (`cleanup`). Its steps get `{{ sign_in_email }}`, the
      account's address. The leg also walks each access level the block
-     declares. The section's format is ops
-     `automation/test_bench/appci/README.md` "test.yml of a pull request".
+     declares. The section's format is the test.yml reader of catena-admin
+     `payload/engines/apptest` (`fixture.go`).
    - `writer`, for an app whose block declares a backup mode: a long-running
      `command` in a `container` that prints `ack <n>` per write the app
      acknowledged, `after` steps that write `{{ writer_id }}` once the backup is
@@ -412,8 +412,11 @@ per app.
 
 ### What each app-tests leg proves
 
-The app tests run these legs in this order in a test VM (see
-"The app-tests lifecycle"); a leg that cannot run is a failed leg, not a skip.
+The app tests run these legs in this order on a GitHub-hosted runner that
+`catena-app-test` makes a single-node Catena host, with the engines of the newest
+Catena release (see "The app-tests lifecycle"). A leg the app does not have, a
+leg behind a failed leg and a leg the runner cannot prove are skipped, and the
+run's summary names each; any other leg that does not hold fails.
 
 1. `install` -- the app is added at the commit's tag from a repository holding
    its files.
@@ -421,41 +424,53 @@ The app tests run these legs in this order in a test VM (see
    container replaces.
 3. `checks` -- the `seed` steps of `test.yml` run and the `assert` steps pass.
 4. `verify` -- the verify hook answers ok. An app with no verify hook gets a
-   skipped `verify` leg, and the run's summary names it.
-5. `backup` -- a backup holds the seeded data.
-6. `restore` -- the app is removed with its data, then restored from that backup
+   skipped `verify` leg.
+5. `sign_in` -- an app whose main address signs in (`vps.auth.oidc=true`)
+   signs a throwaway Keycloak account in through its own sign-in, then each
+   `sign_in` entry of `test.yml` and each access level the block declares. The
+   walk through the app's sign-in is `blueprints/<id>/signin.yml`, a test-only
+   file beside `test.yml` whose format is the doc comment of `WalkFile` in
+   catena-admin `payload/engines/apptest/signinwalk.go`; an app that signs in
+   without one fails the leg. For an app that does not sign in, the leg checks
+   that it gets no sign-in client.
+6. `addresses` -- each address the compose labels (`vps.route.host`) answers
+   through Traefik and the test edge from inside `catena-network`.
+7. `backup` -- a backup holds the seeded data.
+8. `restore` -- the app is removed with its data, then restored from that backup
    alone: the asserts pass with no seed step, the app runs the commit's tag and
    the verify hook answers ok.
-7. The update legs -- `update_newest` from the newest tag to the commit,
+9. The update legs -- `update_newest` from the newest tag to the commit,
    `update_oldest` from the oldest tag of the last 12 months through the
    versions the block declares as stops, and `update_previous` from the image's
    previous upstream release, for an app with no tag or whose newest tag runs the
    commit's image, so the app's own upgrade between two releases runs. Each ends
    with the asserts and the verify hook.
-8. `data_upgrade:<service>` -- for each service the block declares under
-   `data`, its volume and the seeded data survive the update from the oldest
-   version.
-9. `rollback_migrated` -- for a commit whose major is above the newest tag's: the
-   app is added at the newest tag and seeded, then a next revision whose verify
-   hook fails is deployed by the update engine, which migrates the data, runs the
-   verify and reverts: the tag is quarantined, the app is back on the newest tag,
-   and the asserts pass on the data the replay put back. Skipped when the commit
-   does not move the major, when no verify hook is declared, when `update_newest`
-   did not pass, or when the night offered that update.
-10. `rollback` -- a next revision that cannot start is deployed by the update
+10. `data_upgrade:<service>` -- for each service the block declares under
+    `data`, its volume and the seeded data survive the update from the oldest
+    version.
+11. `rollback_migrated` -- for a commit whose major is above the newest tag's: the
+    app is added at the newest tag and seeded, then a next revision whose verify
+    hook fails is deployed by the update engine, which migrates the data, runs the
+    verify and reverts: the tag is quarantined, the app is back on the newest tag,
+    and the asserts pass on the data the replay put back. Skipped when the commit
+    does not move the major, when no verify hook is declared, when `update_newest`
+    did not pass, or when the night offered that update.
+12. `rollback` -- a next revision that cannot start is deployed by the update
     engine and reverted: the service was redeployed, its image is back, the tag is
     quarantined, the data is as before and the verify hook answers ok.
-11. `egress` -- the clone still drops a connection the app's declared `egress`
-    does not allow.
+13. `egress` -- the runner refuses a connection the app's declared `egress` does
+    not allow. The runner's nft table is the one wall, where a server has two.
 
-A failed `install` skips every leg but `egress`; a failed `checks` skips `verify`, `backup`,
-`restore` and `rollback`.
+A failed `install` skips every leg but `egress`; a failed `checks` skips every
+later leg but `egress`. The backup goes to an S3 server on the runner rather than
+an offsite one; the run's summary names this and the one egress wall.
 
 ### Where to read a failed leg
 
-The `app-tests` status on the commit links to the ops run; the job of the app
-there logs one line per leg with its reason when it failed, and, when the app tests
-held any, the last lines of the evidence about it. On `main`, the failure also opens or rewrites
+The `app-tests` status on the commit links to the run of `app-tests.yml`; the
+job of the app there writes a row per leg to its summary, with its result and
+reason, and its artifact `app-tests-<id>` holds `result.json`,
+`summary.md` and the run's log. On `main`, the failure also opens or rewrites
 the issue `app-tests failing: <id>` of this repository, labelled `app:<id>`,
 with the failing leg's last 200 lines; a branch's failures show on its pull
 request only. See "The app-tests lifecycle".
@@ -494,8 +509,8 @@ presentation runs the lifecycle and gets a new revision.
 
 `.github/workflows/app-ci.yml` runs on GitHub-hosted runners (the `runner`
 input of its `workflow_call` sets another label) for every pull
-request, forks included (no secret, a read-only token). The app-tests lifecycle
-runs later and elsewhere. One job covers the catalog:
+request, forks included (no secret, a read-only token). The app tests run
+later, in `app-tests.yml`. One job covers the catalog:
 
 - `catena-applint --catalog --nodes 2` over `blueprints/`, run from the public
   catena-admin image, then `docker stack config` over each packed compose. The unit tests, the
@@ -565,7 +580,7 @@ the push with `sha` (the commit) and `base` (its parent), so each commit is
 judged on what it introduces, as a pull request is. It posts the commit status
 `app-ci` on each commit (success, or failure naming the jobs that failed) and
 calls `app-dispatch.yml` with the commits that passed: a push sends only
-those to the app tests (the nightly run takes the head of `main`). A merge commit
+those to the app tests. A merge commit
 passes `scope` there, because the commits of its second side are checked on
 their own; a pull request's merge commit is judged as usual. A squash merge is
 a push like any other: app-ci runs on the squash
@@ -599,7 +614,9 @@ defaulting to empty. A caller of `app-ci.yml` grants `contents: read`,
 the app's last runtime change, and GitHub
 refuses a called workflow that asks for more than its caller grants. A repository that posts no `app-ci` status runs the heavy steps
 every time. `app-dispatch.yml` and `app-tag.yml` take the
-secrets `RENOVATE_APP_CLIENT_ID` and `RENOVATE_APP_PRIVATE_KEY`. With `catalog`
+secrets `RENOVATE_APP_CLIENT_ID` and `RENOVATE_APP_PRIVATE_KEY`. `app-dispatch.yml`
+sends `app-test` to the repository that pushed, so a caller holds its own
+`app-tests.yml` that calls the contracts workflow as this repository's does. With `catalog`
 false a called workflow checks out catena-templates at `tools-ref` into
 `.tools` and sets `TEMPLATES_ROOT` to the caller's tree. It runs
 `catena-applint --nodes 2 blueprints` (no `--catalog`) and `docker stack config`;
@@ -616,43 +633,47 @@ token set).
 
 ## The app-tests lifecycle
 
-After the cheap checks, the lifecycle of each app runs on the app test runners (private
-runners this repository cannot reach):
+After the cheap checks, the legs of each app run in this repository's own
+`app-tests.yml`, on GitHub-hosted runners:
 
 - `app-dispatch.yml` runs on a push to any branch but `main`, `adopt/*`
-  included; `app-main.yml` calls it for `main`. It sends
-  the private ops repository the event `app-test` with the commit, the commit
-  the change is judged from, the apps the change touches, the branch and the
-  name of the repository the event comes from (`catena-templates` here; another
-  repository calls this workflow too) and the caller's `own-images`, so the
-  app tests know which images the repository builds itself. On `main`, each commit of the push is sent on its own, judged from its parent,
-  except a commit that changes no app or whose app `main` has changed again since. A
-  branch other than `main` is judged as a whole, from where it left `main`, and
-  is sent only when it changes one app or none; a newer push cancels the send of
-  an older one still running, so ops gets the branch's commits in order. The repository variable
-  `APP_CI_PAUSED=true` stops it.
-- ops keeps one run per branch, and on `main` one per app: a newer commit's run
-  cancels the older one, queued or running.
+  included; `app-main.yml` calls it for `main`. It sends the repository that
+  pushed the event `app-test` with the commit, the branch and the apps the
+  change touches. On `main`, each commit of the push is sent on its own, judged
+  from its parent, except a commit that changes no app or whose app `main` has
+  changed again since. A branch other than `main` is judged as a whole, from
+  where it left `main`, and is sent only when it changes one app or none; a
+  newer push cancels the send of an older one still running, so the app tests
+  get the branch's commits in order. A branch commit that changes no app gets
+  the status `app-tests` success "no app in scope", unless it already has a
+  verdict. The repository variable `APP_CI_PAUSED=true` stops it.
 - A commit of one app whose change already has an `app-tests` verdict carries
-  it: the event holds `carry` (the address of the ops run) and `carry_state`,
-  and ops posts that verdict on the commit without a run. The dispatch looks
-  at the commit itself, then, on `main`, at the head of the merged pull
-  request (for a fork's pull request, whose head carries no status here, the
-  head of its `adopt/<pr>` branch), on another branch at the head the branch had
-  before the push, and then at the run that made the app's newest tag. A candidate counts when the
-  CI GitHub App posted its verdict, and the app's files differ from the
-  commit's, and the files each change is judged from differ, in presentation
-  alone (`build/versions.py same`). A change of presentation alone keeps the
-  verdict; a change of the runtime or of the tests (`test.yml`) runs the
-  lifecycle. A failure is carried only on a branch other than `main`. A carried
-  pass on `main` is tagged with the address of the run that tested the change.
-- ops runs install, checks, backup, restore, rollback, updates and the outbound
-  check, then posts the commit status `app-tests` on the commit (success,
-  failure, or error when the app tests gave no verdict). A commit of a branch other
-  than `main` that its branch has moved past by the time a runner takes it is
-  skipped. For a commit of `main`,
-  ops sends back the event `app-passed` with the apps that passed, and
-  `app-tag.yml` tags them (see "Versions").
+  it: `app-dispatch.yml` posts that verdict on the commit, linked to the run
+  that judged the change, and starts no run. It looks at the commit itself,
+  then, on `main`, at the head of the merged pull request (for a fork's pull
+  request, whose head carries no status here, the head of its `adopt/<pr>`
+  branch), on another branch at the head the branch had before the push, and
+  then at the run that made the app's newest tag. A candidate counts when the
+  CI GitHub App posted its verdict, linked to a run of this repository, and the
+  app's files differ from the commit's, and the files each change is judged
+  from differ, in presentation alone (`build/versions.py same`). A change of
+  presentation alone keeps the verdict; a change of the runtime or of the tests
+  (`test.yml`) runs the legs. A failure is carried only on a branch other than
+  `main`. A carried pass on `main` closes the app's issue and is sent to
+  `app-tag.yml` with the address of the run that tested the change.
+- `app-tests.yml` runs on the event `app-test` and calls the reusable app-tests
+  workflow of contracts, pinned by commit (contracts README.md, "App-tests
+  workflow"). One job per app installs the payload of the newest Catena release
+  on its runner and runs `catena-app-test` (catena-admin
+  `payload/engines/apptest`), which runs the legs above; then the verdict job
+  posts the commit status `app-tests` on the commit (success, failure, or error
+  when the app tests gave no verdict). An app without a verdict, its runner lost,
+  is sent the event `app-test` again, up to the third attempt. For a commit of
+  `main` the verdict job opens or updates the issue of each failing app, closes
+  the issue of each passing app, and sends the event `app-passed` with the apps
+  that passed, which `app-tag.yml` tags (see "Versions").
+- One run per branch, and on `main` one per app: a newer commit's first run
+  cancels the older one, which posts nothing. A retry cancels nothing.
 - `adopt-fork.yml` serves pull requests from forks, which the app tests never see
   directly. When `app-ci` has passed a fork's pull request, it copies the fork's
   files for exactly one app (`blueprints/<id>/**`) onto
@@ -663,12 +684,17 @@ runners this repository cannot reach):
   branch. `adopt/<pr>` is dispatched like any branch, and its `app-tests` status
   is what a maintainer reads before merging the pull request.
 
-`app-dispatch.yml`, `adopt-fork.yml` and `app-tag.yml` use the CI GitHub App's
+The jobs that run an app's code hold a read-only token and, on a branch other
+than `adopt/<pr>` or `agent/<name>`, the read-only Docker Hub login
+(`DOCKERHUB_USERNAME`, `DOCKERHUB_TOKEN`), with which `catena-app-test` pulls
+the commit's images and which it logs out of before the app is added. Only the
+verdict job holds the CI GitHub App's secrets, and it runs nothing of the
+commit. `app-dispatch.yml`, `adopt-fork.yml` and `app-tag.yml` use the same
 secrets (`RENOVATE_APP_CLIENT_ID`, `RENOVATE_APP_PRIVATE_KEY`). `app-dispatch.yml`
 takes its tools from `.tools` for this repository too, checked out at the default
 branch, and reads the pushed tree through `TEMPLATES_ROOT` as data; the workflow
-file that runs is the pushed commit's own. The path end to end, the secrets and how to pause it
-are in ops `internal_docs/tools/app-ci.md`.
+file that runs is the pushed commit's own. `app-tests.yml` runs from the default
+branch, as every `repository_dispatch` does.
 
 ## Versions
 
@@ -683,7 +709,9 @@ No file holds a version string: versions are git tags. A tested app is tagged
   version, so a change that leaves the image alone still gets a new tag. Tags order by
   version, then revision, as numbers.
 - **When.** `app-tag.yml` runs on the event `app-passed`, which the app tests send
-  with the apps that passed on a commit of `main`. An app whose files
+  with the apps that passed on a commit of `main` and the run of this repository
+  that tested them; the run's artifact `app-tests-<app>` gives the sizing pull
+  request its figures. An app whose files
   (`blueprints/<id>/`) differ from its newest tag in the
   runtime (or in verification together with presentation), or that has none,
   gets a new tag on the commit; one that differs in presentation alone gets a
@@ -714,8 +742,7 @@ No file holds a version string: versions are git tags. A tested app is tagged
   files `main` holds differ from that tag in verification alone or not at all,
   `presentation` when they differ in presentation alone, `changed` otherwise,
   and `untested` when it has no tag, or its newest was made by hand and the
-  files differ from it in verification alone or not at all. The nightly
-  app-tests run takes the apps that are neither `tested` nor `presentation` first.
+  files differ from it in verification alone or not at all.
   With `--ci`, an app that is not `tested` and whose last change on `main` failed
   app-ci is `held`: `app-tag` tags nothing from its pass.
 - **Scope.** The `scope` check fails a pull request or a commit of `main` that

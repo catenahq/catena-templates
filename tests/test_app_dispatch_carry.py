@@ -10,7 +10,7 @@ import pytest
 import yaml
 
 ROOT = Path(__file__).resolve().parent.parent
-RUN = "https://github.com/o/ops/actions/runs/5"
+RUN = "https://github.com/o/r/actions/runs/5"
 
 pytestmark = pytest.mark.skipif(shutil.which("uv") is None, reason="the step runs the tools with uv")
 
@@ -50,11 +50,11 @@ def scene(tmp_path):
     gh.chmod(0o755)
     (runner / "dispatches.txt").write_text(f"{sha} {base} web\n")
 
-    def run(description, state="success", token="x", branch="feat", before="0" * 40, head=None):
+    def run(description, state="success", token="x", branch="feat", before="0" * 40, head=None, url=RUN):
         only = before if head else ""
         if head:
             (runner / "dispatches.txt").write_text(f"{head} {base} web\n")
-        status = f"{state}\\tcatenahq-renovate[bot]\\t{RUN}\\t{description}"
+        status = f"{state}\\tcatenahq-renovate[bot]\\t{url}\\t{description}"
         step_env = {**env, "PATH": f"{bin_dir}:{env['PATH']}", "RUNNER_TEMP": str(runner),
                     "TEMPLATES_ROOT": str(repo), "TOOLS": str(ROOT), "GH_TOKEN": token,
                     "APP_SLUG": "catenahq-renovate", "OWNER": "o", "REPO_NAME": "r", "BRANCH": branch,
@@ -98,6 +98,16 @@ def test_a_failure_of_this_app_is_carried_on_a_branch_only(scene):
 @pytest.mark.parametrize("description", ["failed: mail (install)", "failed: web-x", "failed: mail; web (x)"])
 def test_a_failure_that_names_another_app_is_not_carried(scene, description):
     assert scene(description, state="failure")[0][3:] == ["-", "-"]
+
+
+@pytest.mark.parametrize("url", [
+    "https://github.com/o/ops/actions/runs/5",
+    "https://github.com/o/r/actions/runs/5/x",
+    "https://example.com/o/r/actions/runs/5",
+])
+def test_a_verdict_whose_link_is_no_run_of_this_repository_is_not_carried(scene, url):
+    fields, sha, base = scene("passed 1 app(s): web", url=url)
+    assert fields == [sha, base, "web", "-", "-"]
 
 
 def test_without_a_read_token_every_commit_runs_in_full(scene):
