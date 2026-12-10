@@ -404,6 +404,10 @@
         }
       }
     },
+    "mail": {
+      "type": "boolean",
+      "description": "The application sends mail through the server's outgoing mail relay: Catena adds the managed keys SMTP_RELAY_HOST, _PORT, _USER, _PASSWORD, _TLS (ssl or tls), _SENDER, _SSL and _STARTTLS (true or false) and _URL (one address with the credentials), each blank with no relay, except those the block declares itself."
+    },
     "provides": {
       "type": "object",
       "additionalProperties": false,
