@@ -83,7 +83,7 @@ jobs:
   app-tests:
     needs: nightly
     if: ${{ !cancelled() && needs.nightly.result != 'failure' }}
-    uses: catenahq/contracts/.github/workflows/app-tests.yml@3b1496fb928bce036bcc798121bc99b45a713732 # app-tests-harness
+    uses: catenahq/contracts/.github/workflows/app-tests.yml@2b2aceabe2afb68a03d184cd2b192e1c8e1c40b4 # main
     permissions:
       contents: read
       actions: read
