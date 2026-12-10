@@ -2,7 +2,7 @@
 each one becomes.
 
 Updates and vulnerability fixes come first. While a pull request from the
-update bots is open (branches renovate/, engine-bump/ and scanctl/), a wave
+update bots is open (branches renovate/ and scanctl/), a wave
 imports nothing, and neither does it while an import pull request is open:
 one import is in flight at a time. Otherwise a wave is the number asked for.
 
@@ -21,7 +21,7 @@ from dataclasses import dataclass
 from typing import Any, Callable
 
 IMPORT_PREFIX = "import/"
-PRIORITY_PREFIXES = ("renovate/", "engine-bump/", "scanctl/")
+PRIORITY_PREFIXES = ("renovate/", "scanctl/")
 
 Run = Callable[[list[str]], str]
 
