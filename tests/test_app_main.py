@@ -415,7 +415,12 @@ def test_checks_is_a_matrix_of_calls_that_do_not_cancel_each_other():
 def test_dispatch_passes_the_passed_commits_and_explicit_secrets():
     dispatch = _app_main()["jobs"]["dispatch"]
     assert dispatch["uses"] == "catenahq/catena-templates/.github/workflows/app-dispatch.yml@main"
-    assert dispatch["with"] == {**FORWARDED, "commits": "${{ needs.verdict.outputs.passed }}"}
+    forwarded = {k: v for k, v in FORWARDED.items() if k != "own-images"}
+    assert dispatch["with"] == {**forwarded, "commits": "${{ needs.verdict.outputs.passed }}"}
+    assert set(_doc("app-dispatch.yml")[True]["workflow_call"]["inputs"]) == {"catalog", "tools-ref", "runner",
+                                                                              "commits"}
+    assert set(_doc("app-tag.yml")[True]["workflow_call"]["inputs"]) == {"catalog", "tools-ref", "main-gate",
+                                                                         "runner"}
     assert set(dispatch["secrets"]) == {"RENOVATE_APP_CLIENT_ID", "RENOVATE_APP_PRIVATE_KEY"}
     assert dispatch["secrets"] != "inherit"
     assert dispatch["permissions"] == {"contents": "read"}

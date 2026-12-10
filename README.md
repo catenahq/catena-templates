@@ -606,8 +606,9 @@ the commits that passed go to the app tests. Its `app-tag.yml` call sets
 `main-gate: true`, so no tag is written for an app whose last change lacks that
 status (the catalog always holds it back). `app-main.yml` calls `app-ci.yml` and
 `app-dispatch.yml` at `main` of this repository. Their inputs are `catalog`
-(default true), `tools-ref` (default `main`) and `own-images` (default empty);
-`app-ci.yml` also takes `sha` and `base` and `app-dispatch.yml` takes `commits`
+(default true) and `tools-ref` (default `main`); `app-ci.yml` and `app-main.yml`
+also take `own-images` (default empty),
+`app-ci.yml` takes `sha` and `base` and `app-dispatch.yml` takes `commits`
 (the commits of a push to send, default every commit of the push), all
 defaulting to empty. A caller of `app-ci.yml` grants `contents: read`,
 `statuses: read` and `actions: read`: the `app` job reads the `app-ci` status of
@@ -644,23 +645,24 @@ After the cheap checks, the legs of each app run in this repository's own
   changed again since. A branch other than `main` is judged as a whole, from
   where it left `main`, and is sent only when it changes one app or none; a
   newer push cancels the send of an older one still running, so the app tests
-  get the branch's commits in order. A branch commit that changes no app gets
-  the status `app-tests` success "no app in scope", unless it already has a
-  verdict. The repository variable `APP_CI_PAUSED=true` stops it.
-- A commit of one app whose change already has an `app-tests` verdict carries
-  it: `app-dispatch.yml` posts that verdict on the commit, linked to the run
-  that judged the change, and starts no run. It looks at the commit itself,
-  then, on `main`, at the head of the merged pull request (for a fork's pull
-  request, whose head carries no status here, the head of its `adopt/<pr>`
-  branch), on another branch at the head the branch had before the push, and
-  then at the run that made the app's newest tag. A candidate counts when the
-  CI GitHub App posted its verdict, linked to a run of this repository, and the
-  app's files differ from the commit's, and the files each change is judged
-  from differ, in presentation alone (`build/versions.py same`). A change of
-  presentation alone keeps the verdict; a change of the runtime or of the tests
-  (`test.yml`) runs the legs. A failure is carried only on a branch other than
-  `main`. A carried pass on `main` closes the app's issue and is sent to
-  `app-tag.yml` with the address of the run that tested the change.
+  get the branch's commits in order. A branch commit that changes no app is sent
+  with no app, and gets the status `app-tests` success "no app in scope" unless
+  it already has a verdict. The repository variable `APP_CI_PAUSED=true` stops it.
+- A commit of one app whose change already passed `app-tests` carries the
+  pass: `app-dispatch.yml` sends the commit with the run that passed the
+  change, and the app tests post that pass on the commit, linked to that run,
+  and run no app. A failure is never carried: the app runs again. It looks at
+  the commit itself, then, on `main`, at the head of the merged pull request
+  (for a fork's pull request, whose head carries no status here, the head of
+  its `adopt/<pr>` branch), on another branch at the head the branch had before
+  the push, and then at the run that made the app's newest tag. A candidate
+  counts when the CI GitHub App posted its pass, linked to a run of this
+  repository, and the app's files differ from the commit's, and the files each
+  change is judged from differ, in presentation alone (`build/versions.py
+  same`). A change of presentation alone keeps the pass; a change of the
+  runtime or of the tests (`test.yml`) runs the legs. A carried pass on `main`
+  closes the app's issue and is sent to `app-tag.yml` with the address of the
+  run that tested the change.
 - `app-tests.yml` runs on the event `app-test` and calls the reusable app-tests
   workflow of contracts, pinned by commit (contracts README.md, "App-tests
   workflow"). One job per app installs the payload of the newest Catena release
@@ -671,9 +673,16 @@ After the cheap checks, the legs of each app run in this repository's own
   is sent the event `app-test` again, up to the third attempt. For a commit of
   `main` the verdict job opens or updates the issue of each failing app, closes
   the issue of each passing app, and sends the event `app-passed` with the apps
-  that passed, which `app-tag.yml` tags (see "Versions").
+  that passed, which `app-tag.yml` tags (see "Versions"). A carried pass is
+  reported and sent the same way, naming the carried run.
+- Every night `app-tests.yml` also runs three apps on the head of `main`, the
+  apps that need a run first (`build/versions.py nightly`), since a new Catena
+  release can break an app that no commit here changed. The rotation posts no
+  status; its failures and passes reach the app issues and `app-tag.yml` as a
+  run of `main` does.
 - One run per branch, and on `main` one per app: a newer commit's first run
-  cancels the older one, which posts nothing. A retry cancels nothing.
+  cancels the older one, which posts nothing. A retry and the nightly run
+  cancel nothing.
 - `adopt-fork.yml` serves pull requests from forks, which the app tests never see
   directly. When `app-ci` has passed a fork's pull request, it copies the fork's
   files for exactly one app (`blueprints/<id>/**`) onto

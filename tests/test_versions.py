@@ -7,6 +7,7 @@ import json
 import os
 import subprocess
 import sys
+from datetime import date
 from pathlib import Path
 
 import pytest
@@ -442,6 +443,39 @@ def test_tested_lists_the_apps_that_need_a_run(repo, capsys):
     assert capsys.readouterr().out == "web\tuntested\t-\n"
     assert versions.main(["tested", "--needs-run"]) == 0
     assert capsys.readouterr().out == "web\n"
+
+
+# The scheduled rotation of the app tests.
+
+def test_consecutive_days_take_consecutive_windows_of_the_ring_and_every_app_comes_round():
+    known = ["e", "a", "d", "c", "b"]
+    day = date(2026, 12, 10)
+    first = versions.rotation(known, day, 2)
+    nxt = versions.rotation(known, date.fromordinal(day.toordinal() + 1), 2)
+    ring = sorted(known)
+    assert nxt[0] == ring[(ring.index(first[-1]) + 1) % len(ring)]
+    seen = set()
+    for i in range(5):
+        seen |= set(versions.rotation(known, date.fromordinal(day.toordinal() + i), 2))
+    assert seen == set(known)
+    assert versions.rotation(known, day, 9) == versions.rotation(known, day, 5)
+    assert versions.rotation([], day, 3) == versions.rotation(known, day, 0) == []
+
+
+def test_a_night_takes_the_apps_that_need_a_run_first_and_fills_the_rest_from_every_app():
+    day = date(2026, 12, 10)
+    known = [f"app{i}" for i in range(10)]
+    got = versions.nightly(known, day, 3, ["app7"])
+    assert got[0] == "app7" and len(got) == 3 and len(set(got)) == 3
+    assert got[1:] == [a for a in versions.rotation(known, day, 3) if a != "app7"][:2]
+    many = ["app1", "app2", "app3", "app4", "app5"]
+    assert versions.nightly(known, day, 3, many) == versions.rotation(many, day, 3)
+    assert versions.nightly(known, day, 3, ["gone"]) == versions.rotation(known, day, 3)
+
+
+def test_nightly_prints_the_day_s_apps_as_a_json_array(repo, capsys):
+    assert versions.main(["nightly", "--count", "3"]) == 0
+    assert json.loads(capsys.readouterr().out) == ["web"]
 
 
 def test_every_app_in_the_catalog_has_a_readable_version():

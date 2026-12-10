@@ -60,6 +60,9 @@ All of it is read from the checkout's git.
   runtime-change APP --ref REV
                         the newest commit on REV's first-parent line whose change of APP
                         holds RUNTIME, or that added APP; nothing when none did
+  nightly --count N     the N apps the app tests' scheduled rotation runs today (UTC), as a
+                        JSON array: the day's window of the apps `tested --needs-run` lists,
+                        then the day's window of every app for the places left
 
 `scope` is the check that keeps a commit or a pull request to one app, so
 one change is one tag.
@@ -72,6 +75,7 @@ import os
 import re
 import subprocess
 import sys
+from datetime import date, datetime, timezone
 from typing import Any, Iterable
 
 import yaml
@@ -455,6 +459,40 @@ def apps() -> list[str]:
     return sorted(p.parent.name for p in (ROOT / "blueprints").glob("*/docker-compose.yml"))
 
 
+def states(repo: str = "") -> list[tuple[str, str, str | None]]:
+    """(app, state, newest tag) of every app at the checked-out commit; with `repo`, an app
+    that is not tested and whose last change failed app-ci is HELD."""
+    rows = []
+    for app in apps():
+        state, newest = tested_state(app)
+        if state != TESTED and held(app, repo=repo):
+            state = HELD
+        rows.append((app, state, newest))
+    return rows
+
+
+def rotation(known: Iterable[str], day: date, count: int) -> list[str]:
+    """The `count` apps `day` selects: the window of the sorted ring that starts at position
+    ordinal(day) * count, so consecutive days take consecutive windows and every app comes
+    round."""
+    ring = sorted(set(known))
+    count = min(max(count, 0), len(ring))
+    if not count:
+        return []
+    start = (day.toordinal() * count) % len(ring)
+    return [ring[(start + i) % len(ring)] for i in range(count)]
+
+
+def nightly(known: Iterable[str], day: date, count: int, needs_run: Iterable[str]) -> list[str]:
+    """The `count` apps a night runs: the day's window of the apps that need a run, then the
+    day's window of all of them for the places left. A window rather than the first of them,
+    so an app that keeps failing leaves room for the others."""
+    known = set(known)
+    out = rotation(known & set(needs_run), day, count)
+    out += [a for a in rotation(known, day, count) if a not in out][:count - len(out)]
+    return out
+
+
 def main(argv: list[str]) -> int:
     parser = argparse.ArgumentParser(prog="versions")
     sub = parser.add_subparsers(dest="command", required=True)
@@ -486,6 +524,8 @@ def main(argv: list[str]) -> int:
     runtime_cmd = sub.add_parser("runtime-change")
     runtime_cmd.add_argument("app")
     runtime_cmd.add_argument("--ref", required=True)
+    nightly_cmd = sub.add_parser("nightly")
+    nightly_cmd.add_argument("--count", type=int, required=True)
     args = parser.parse_args(argv)
 
     if args.command == "scope":
@@ -494,14 +534,12 @@ def main(argv: list[str]) -> int:
         for error in errors:
             print(error, file=sys.stderr)
         return 1 if errors else 0
+    if args.command == "nightly":
+        needs = [app for app, state, _ in states() if state not in (TESTED, PRESENTATION)]
+        print(json.dumps(nightly(apps(), datetime.now(timezone.utc).date(), args.count, needs)))
+        return 0
     if args.command == "tested":
-        repo = os.environ.get("GITHUB_REPOSITORY", "") if args.ci else ""
-        rows = []
-        for app in apps():
-            state, newest = tested_state(app)
-            if state != TESTED and held(app, repo=repo):
-                state = HELD
-            rows.append((app, state, newest))
+        rows = states(os.environ.get("GITHUB_REPOSITORY", "") if args.ci else "")
         if args.needs_run:
             rows = [row for row in rows if row[1] not in (TESTED, PRESENTATION)]
             rows.sort(key=lambda row: row[1] != HELD)

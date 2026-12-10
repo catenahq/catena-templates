@@ -1,11 +1,21 @@
 name: app-tests
 
-# The app tests of this repository's apps, one run per event `app-test`.
-# app-dispatch.yml sends it for a pushed change, and the run's own verdict job
-# sends it again for the apps left without a verdict. The payload is `{sha, ref,
-# ids, attempt, prior}`: the commit, its branch, the apps (a JSON array of
-# blueprints/<id> folder names), the attempt (1 when absent, at most 3) and the
-# verdicts of the earlier attempts (`a:pass,b:fail`).
+# The app tests of this repository's apps: one run per event `app-test`, and a
+# scheduled rotation.
+#
+# app-dispatch.yml sends `app-test` for a pushed change, and the run's own
+# verdict job sends it again for the apps left without a verdict. The payload is
+# `{sha, ref, ids, attempt, prior, carry, post_status}`: the commit, its branch,
+# the apps (a JSON array of blueprints/<id> folder names, empty for a change of
+# no app), the attempt (1 when absent, at most 3), the verdicts of the earlier
+# attempts (`a:pass,b:fail`), the run of this repository whose pass the same
+# change takes, and `false` for a run that posts no commit status.
+#
+# The schedule runs a window of three apps a day on the default branch's head,
+# the apps that need a run first (`build/versions.py nightly`), and posts no
+# status: the apps run on the newest Catena release, which can break an app with
+# no commit of this repository. Its failures and passes still reach the app
+# issues and app-tag.yml.
 #
 # The run calls the reusable app-tests workflow of contracts, pinned by commit
 # (contracts README.md, "App-tests workflow"): one job per app runs
@@ -13,48 +23,79 @@ name: app-tests
 # app-tests-<id>, then the verdict job posts the commit status `app-tests`,
 # writes the app issues on the default branch, sends `app-test` again for the
 # apps without a verdict and, on the default branch, sends `app-passed`, which
-# app-tag.yml tags.
+# app-tag.yml tags. A carried pass runs no app and is posted, reported and
+# sent the same way, naming the carried run.
 #
-# A repository_dispatch runs the default branch's copy of this file. The jobs
-# that run the app's code hold `contents: read` and the read-only Docker Hub
-# login, which no `adopt/` branch (a fork's change, see adopt-fork.yml) and no
-# `agent/` branch gets. Only the verdict job holds the GitHub App secrets, and
-# it runs nothing of the commit.
+# A repository_dispatch and a schedule run the default branch's copy of this
+# file. The jobs that run the app's code hold `contents: read` and the
+# read-only Docker Hub login, which no `adopt/` branch (a fork's change, see
+# adopt-fork.yml) and no `agent/` branch gets. Only the verdict job holds the
+# GitHub App secrets, and it runs nothing of the commit.
 #
 # A first run shares a concurrency group with the other first runs of its
 # branch, and on the default branch with those of the same apps: the newer run
-# cancels the older one, which then posts nothing. A retry has a group of its own.
+# cancels the older one, which then posts nothing. A retry and the schedule have
+# a group of their own.
 
 on:
   repository_dispatch:
     types: [app-test]
+  schedule:
+    - cron: '43 1 * * *'
 
 run-name: >-
-  app-tests ${{ github.event.client_payload.ref }} ${{ github.event.client_payload.ids }}
-  ${{ github.event.client_payload.sha }} attempt ${{ github.event.client_payload.attempt || 1 }}
+  ${{ github.event_name == 'schedule' && 'app-tests nightly' || format('app-tests {0} {1} {2} attempt {3}',
+  github.event.client_payload.ref, github.event.client_payload.ids, github.event.client_payload.sha,
+  github.event.client_payload.attempt || 1) }}
 
 concurrency:
   group: >-
-    ${{ (github.event.client_payload.attempt || 1) == 1 && format('app-tests:{0}{1}',
-    github.event.client_payload.ref, github.event.client_payload.ref == github.event.repository.default_branch
+    ${{ github.event_name == 'repository_dispatch' && (github.event.client_payload.attempt || 1) == 1
+    && format('app-tests:{0}{1}', github.event.client_payload.ref,
+    github.event.client_payload.ref == github.event.repository.default_branch
     && format(':{0}', github.event.client_payload.ids) || '') || format('app-tests:run:{0}', github.run_id) }}
   cancel-in-progress: true
 
 permissions: {}
 
 jobs:
+  nightly:
+    if: github.event_name == 'schedule'
+    runs-on: ubuntu-26.04
+    permissions:
+      contents: read
+    outputs:
+      ids: ${{ steps.select.outputs.ids }}
+    steps:
+      - uses: actions/checkout@9c091bb21b7c1c1d1991bb908d89e4e9dddfe3e0 # v7
+        with:
+          fetch-depth: 0 # the tags say which apps need a run
+          persist-credentials: false
+      - uses: astral-sh/setup-uv@68559e99cc807c1eb7e9238fd43a15bba460eec2 # v10.3.3
+      # One line of JSON; the app job checks each id.
+      - name: Today's apps
+        id: select
+        run: |
+          set -euo pipefail
+          ids="$(uv run build/versions.py nightly --count 3)"
+          echo "ids=$ids" >> "$GITHUB_OUTPUT"
+
   app-tests:
-    uses: catenahq/contracts/.github/workflows/app-tests.yml@a6366d5abad5b16e29a7c4ea2a2aa8292801492f # app-tests-harness
+    needs: nightly
+    if: ${{ !cancelled() && needs.nightly.result != 'failure' }}
+    uses: catenahq/contracts/.github/workflows/app-tests.yml@3b1496fb928bce036bcc798121bc99b45a713732 # app-tests-harness
     permissions:
       contents: read
       actions: read
     with:
       runs-on: ubuntu-26.04
-      ids: ${{ github.event.client_payload.ids }}
-      sha: ${{ github.event.client_payload.sha }}
-      ref: ${{ github.event.client_payload.ref }}
+      ids: ${{ github.event_name == 'schedule' && needs.nightly.outputs.ids || github.event.client_payload.ids }}
+      sha: ${{ github.event_name == 'schedule' && github.sha || github.event.client_payload.sha }}
+      ref: ${{ github.event_name == 'schedule' && github.ref_name || github.event.client_payload.ref }}
       attempt: ${{ github.event.client_payload.attempt || 1 }}
       prior: ${{ github.event.client_payload.prior || '' }}
+      carry: ${{ github.event.client_payload.carry || '' }}
+      post-status: ${{ github.event_name == 'repository_dispatch' && github.event.client_payload.post_status != 'false' }}
     secrets:
       DOCKERHUB_USERNAME: >-
         ${{ !startsWith(github.event.client_payload.ref, 'adopt/')

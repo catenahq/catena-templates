@@ -302,7 +302,6 @@ jobs:
     with:
       catalog: ${{ format('{0}', inputs.catalog) != 'false' }}
       tools-ref: ${{ inputs.tools-ref || 'main' }}
-      own-images: ${{ inputs.own-images }}
       runner: ${{ inputs.runner || 'ubuntu-26.04' }}
       commits: ${{ needs.verdict.outputs.passed }}
     secrets:

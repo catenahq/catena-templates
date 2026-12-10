@@ -65,10 +65,6 @@ on:
         description: the catena-templates ref the tools are checked out at when catalog is false
         type: string
         default: main
-      own-images:
-        description: comma-separated image repositories (no tag) the caller builds itself
-        type: string
-        default: ''
       main-gate:
         description: true when the caller's main runs app-main, so a tag needs the app-ci status of the app's last change
         type: boolean

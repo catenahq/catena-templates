@@ -18,34 +18,29 @@ name: app-dispatch
 # repository variable APP_CI_PAUSED to `true` stops the dispatch; no status is
 # then posted and the required `app-tests` check stays pending.
 #
-# The payload is `{sha, ref, ids}`: the commit, the branch and the apps it
-# touches as a JSON array of slugs. A commit that needs no run gets its verdict
-# here instead: a branch commit that changes no app gets the status success "no
-# app in scope" unless it already has an `app-tests` verdict, and a commit that
-# carries a verdict gets that verdict. Both the event and the statuses take a
-# token of the catenahq-renovate GitHub App (secrets RENOVATE_APP_CLIENT_ID and
-# RENOVATE_APP_PRIVATE_KEY) on the repository that pushed.
+# The payload is `{sha, ref, ids}`, plus `carry` for a commit that carries a
+# pass: the commit, the branch, the apps it touches as a JSON array of slugs
+# (empty for a branch commit that changes no app) and the run whose pass it
+# takes. The event takes a token of the catenahq-renovate GitHub App (secrets
+# RENOVATE_APP_CLIENT_ID and RENOVATE_APP_PRIVATE_KEY) on the repository that
+# pushed.
 #
 # A carry is the address of a run of app-tests.yml of the repository that
-# pushed and its state, `success` or `failure`. A commit of one app carries
-# the `app-tests` status the App posted on the first of these that holds the
-# same change: the commit itself; on the default branch the head of the pull
-# request merged as the commit, on another branch the head the branch had before
-# the push; and, with the state `success`, the run that made the app's newest tag
-# when the app's files at the commit differ from that tag in presentation alone or
-# not at all. A `failure` is carried only on a branch other than the default
-# branch. A candidate holds the same change when the app's files differ in
+# pushed. A commit of one app carries the `app-tests` success the App posted on
+# the first of these that holds the same change: the commit itself; on the
+# default branch the head of the pull request merged as the commit, on another
+# branch the head the branch had before the push; and the run that made the
+# app's newest tag when the app's files at the commit differ from that tag in
+# presentation alone or not at all. A failure is never carried: the app runs
+# again. A candidate holds the same change when the app's files differ in
 # presentation alone (`build/versions.py same`) between the candidate and the
 # commit and between the points each is judged from: a difference in runtime or
 # tests is never carried. A read token of the App (contents, pull requests and
 # statuses read, on the repository that pushed) fetches the
 # candidate and reads its pull requests and statuses. The status description must
 # name exactly the commit's app. Without the read token every commit runs in full.
-# The carried status names the carried run, as the description of a run does
-# (`passed 1 app(s): <app> (the same change as run <id>)`); on the default
-# branch a carried success also closes the app's issue `app-tests failing:
-# <app>` and sends `app-passed` with the carried run, as the verdict job of a
-# run does.
+# The app tests post, report and send a carried verdict as their own, naming
+# the carried run.
 #
 # The tools (`build/*.py`) always come from a checkout of catena-templates into
 # .tools: at its default branch for this repository's own runs, and at
@@ -69,10 +64,6 @@ on:
         description: the catena-templates ref the tools are checked out at when catalog is false
         type: string
         default: main
-      own-images:
-        description: comma-separated image repositories (no tag) the caller builds itself
-        type: string
-        default: ''
       runner:
         description: runs-on label of every job
         type: string
@@ -225,28 +216,21 @@ jobs:
               '[.[] | select(.context == "app-tests")] | .[0] | select(. != null)
                | [.state, .creator.login, .target_url, .description] | @tsv' || true
           }
-          # Succeeds, and sets state and url, when commit $1 has a verdict of the App for the
-          # change $sha holds (app $2, judged from $base). The status description names the
-          # apps the run judged: only exactly this one qualifies.
+          # Succeeds, and sets carry_url, when commit $1 has a pass of the App for the change
+          # $sha holds (app $2, judged from $base). The status description names the apps the
+          # run judged: only exactly this one qualifies. A failure is never carried.
           qualifies() {
             local state creator url description
             [[ "$1" =~ ^[0-9a-f]{40}$ ]] || return 1
             have "$1" || return 1
             IFS=$'\t' read -r state creator url description <<< "$(verdict "$1")" || true
-            case "$state" in
-              success)
-                [[ "$description" == "passed 1 app(s): $2" || "$description" == "passed 1 app(s): $2 ("* ]] \
-                  || return 1 ;;
-              failure)
-                [ "$BRANCH" != "$DEFAULT_BRANCH" ] || return 1
-                [[ "$description" == "failed: $2" || "$description" == "failed: $2 "* ]] || return 1 ;;
-              *) return 1 ;;
-            esac
+            [ "$state" = success ] || return 1
+            [[ "$description" == "passed 1 app(s): $2" || "$description" == "passed 1 app(s): $2 ("* ]] \
+              || return 1
             [ "$creator" = "${APP_SLUG}[bot]" ] || return 1
             [[ "$url" =~ $run_url ]] || return 1
             uv run "$TOOLS/build/versions.py" same "$2" --ref "$sha" --base "$base" --from "$1" \
               || return 1
-            carry_state="$state"
             carry_url="$url"
           }
           # The head of the pull request merged as commit $1 into the default branch.
@@ -267,7 +251,6 @@ jobs:
           }
           : > "$RUNNER_TEMP/payloads.txt"
           while read -r sha base ids <&3; do
-            carry_state=""
             carry_url=""
             taken=""
             if [ -z "$GH_TOKEN" ]; then
@@ -298,19 +281,18 @@ jobs:
                 tag_run="$(uv run "$TOOLS/build/versions.py" tested-run "$ids" --ref "$sha" || true)"
                 if [[ "$tag_run" =~ $run_url ]]; then
                   taken="the newest tag of $ids"
-                  carry_state="success"
                   carry_url="$tag_run"
                 fi
               fi
             fi
             if [ -n "$taken" ]; then
-              echo "$sha: carries the $carry_state of $taken ($carry_url)"
+              echo "$sha: carries the pass of $taken ($carry_url)"
             else
               echo "$sha: runs"
             fi
-            echo "$sha $base ${ids:--} ${carry_url:--} ${carry_state:--}" >> "$RUNNER_TEMP/payloads.txt"
+            echo "$sha $base ${ids:--} ${carry_url:--}" >> "$RUNNER_TEMP/payloads.txt"
           done 3< "$RUNNER_TEMP/dispatches.txt"
-      - name: Mint a GitHub App token that can start the app tests and post a verdict
+      - name: Mint a GitHub App token that can start the app tests
         if: steps.scope.outputs.any == 'true'
         id: app-token
         uses: actions/create-github-app-token@f418cff399f7aef4c2f0ad47e25ca7a6abbdd6fc # v3.4.0
@@ -320,9 +302,7 @@ jobs:
           owner: ${{ github.repository_owner }}
           repositories: ${{ github.event.repository.name }}
           permission-contents: write
-          permission-statuses: write
-          permission-issues: write
-      - name: Start the app tests, or post the verdict a commit needs no run for
+      - name: Start the app tests
         if: steps.scope.outputs.any == 'true'
         env:
           GH_TOKEN: ${{ steps.app-token.outputs.token }}
@@ -331,7 +311,6 @@ jobs:
           BRANCH: ${{ github.ref_name }}
           DEFAULT_BRANCH: ${{ github.event.repository.default_branch }}
           REPO_NAME: ${{ github.event.repository.name }}
-          RUN_URL: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
         run: |
           set -euo pipefail
           shopt -s inherit_errexit
@@ -350,30 +329,9 @@ jobs:
           if [ "$BRANCH" = "$DEFAULT_BRANCH" ] && ! fetch_default 2>/dev/null; then
             echo "::warning::$DEFAULT_BRANCH could not be fetched again: judged as the checkout saw it"
           fi
-          repo="$OWNER/$REPO_NAME"
-          # Posts the app-tests status $2 with the link $3 and the description $4 on commit $1.
-          post() {
-            gh api -X POST "repos/$repo/statuses/$1" -f "state=$2" -f context=app-tests \
-              -f "target_url=$3" -f "description=$4" > /dev/null
-          }
-          # Closes the open issue `app-tests failing: <app $1>` with a comment naming the commit
-          # $2 and the run $3 that judged it.
-          close_issue() {
-            local number
-            number="$(gh api "repos/$repo/issues?state=open&labels=app:$1&per_page=50" --jq \
-              "[.[] | select(.pull_request == null and .title == \"app-tests failing: $1\")] | .[0].number // empty")" \
-              || return 1
-            [ -n "$number" ] || return 0
-            gh api -X POST "repos/$repo/issues/$number/comments" \
-              -f "body=\`$1\` passed at \`$2\`."$'\n\n'"Run: $3" > /dev/null || return 1
-            gh api -X PATCH "repos/$repo/issues/$number" -f state=closed -f state_reason=completed > /dev/null \
-              || return 1
-            echo "$1: closed #$number"
-          }
-          while read -r sha _ ids carry state <&3; do
+          while read -r sha _ ids carry <&3; do
             [ "$ids" != "-" ] || ids=""
             [ "$carry" != "-" ] || carry=""
-            [ "$state" != "-" ] || state=""
             # A commit of the default branch is sent while it is the last change of one of its
             # apps there, read just before the send: a later push sends the app's newer change.
             if [ "$BRANCH" = "$DEFAULT_BRANCH" ]; then
@@ -387,33 +345,10 @@ jobs:
                 continue
               fi
             fi
-            if [ -n "$carry" ]; then
-              # The run at $carry judged the same change of the one app $ids.
-              if [ "$state" = success ]; then
-                post "$sha" success "$carry" "passed 1 app(s): $ids (the same change as run ${carry##*/})"
-              else
-                post "$sha" failure "$carry" "failed: $ids (the same change as run ${carry##*/})"
-              fi
-              echo "$sha: $state carried from $carry"
-              if [ "$BRANCH" = "$DEFAULT_BRANCH" ] && [ "$state" = success ]; then
-                close_issue "$ids" "$sha" "$carry" || echo "::warning::$ids: its open issue could not be closed"
-                gh api -X POST "repos/$repo/dispatches" -f event_type=app-passed \
-                  -f "client_payload[sha]=$sha" -f "client_payload[apps]=$ids" -f "client_payload[run]=$carry"
-              fi
-            elif [ -z "$ids" ]; then
-              # A change of no app proves nothing: it never replaces a verdict the commit has.
-              had="$(gh api "repos/$repo/commits/$sha/status" \
-                --jq '[.statuses[] | select(.context == "app-tests" and .state != "pending")] | length')"
-              if [ "$had" = 0 ]; then
-                post "$sha" success "$RUN_URL" "no app in scope"
-                echo "$sha: changes no app, success posted"
-              else
-                echo "$sha: changes no app, keeps its app-tests verdict"
-              fi
-            else
-              gh api -X POST "repos/$repo/dispatches" -f event_type=app-test \
-                -f "client_payload[sha]=$sha" -f "client_payload[ref]=$BRANCH" \
-                -f "client_payload[ids]=[\"${ids//,/\",\"}\"]"
-              echo "$sha: app-test sent for $ids"
-            fi
+            json="[]"
+            if [ -n "$ids" ]; then json="[\"${ids//,/\",\"}\"]"; fi
+            fields=(-f "client_payload[sha]=$sha" -f "client_payload[ref]=$BRANCH" -f "client_payload[ids]=$json")
+            if [ -n "$carry" ]; then fields+=(-f "client_payload[carry]=$carry"); fi
+            gh api -X POST "repos/$OWNER/$REPO_NAME/dispatches" -f event_type=app-test "${fields[@]}"
+            echo "$sha: app-test sent for ${ids:-no app}${carry:+, carrying the pass of $carry}"
           done 3< "$RUNNER_TEMP/payloads.txt"

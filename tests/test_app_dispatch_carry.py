@@ -74,7 +74,7 @@ def scene(tmp_path):
 ])
 def test_a_pass_that_names_exactly_this_app_is_carried(scene, description):
     fields, sha, base = scene(description)
-    assert fields == [sha, base, "web", RUN, "success"]
+    assert fields == [sha, base, "web", RUN]
 
 
 @pytest.mark.parametrize("description", [
@@ -86,18 +86,14 @@ def test_a_pass_that_names_exactly_this_app_is_carried(scene, description):
 ])
 def test_a_pass_that_names_another_app_is_not_carried(scene, description):
     fields, sha, base = scene(description)
-    assert fields == [sha, base, "web", "-", "-"]
+    assert fields == [sha, base, "web", "-"]
 
 
-def test_a_failure_of_this_app_is_carried_on_a_branch_only(scene):
-    fields, sha, base = scene("failed: web (install)", state="failure")
-    assert fields[3:] == [RUN, "failure"]
-    assert scene("failed: web (install)", state="failure", branch="main")[0][3:] == ["-", "-"]
-
-
-@pytest.mark.parametrize("description", ["failed: mail (install)", "failed: web-x", "failed: mail; web (x)"])
-def test_a_failure_that_names_another_app_is_not_carried(scene, description):
-    assert scene(description, state="failure")[0][3:] == ["-", "-"]
+@pytest.mark.parametrize("branch", ["feat", "main"])
+@pytest.mark.parametrize("description", ["failed: web (install)", "failed: web (the same change as run 4)"])
+def test_a_failure_is_never_carried_on_any_branch(scene, branch, description):
+    fields, sha, base = scene(description, state="failure", branch=branch)
+    assert fields == [sha, base, "web", "-"]
 
 
 @pytest.mark.parametrize("url", [
@@ -107,12 +103,12 @@ def test_a_failure_that_names_another_app_is_not_carried(scene, description):
 ])
 def test_a_verdict_whose_link_is_no_run_of_this_repository_is_not_carried(scene, url):
     fields, sha, base = scene("passed 1 app(s): web", url=url)
-    assert fields == [sha, base, "web", "-", "-"]
+    assert fields == [sha, base, "web", "-"]
 
 
 def test_without_a_read_token_every_commit_runs_in_full(scene):
     fields, sha, base = scene("passed 1 app(s): web", token="")
-    assert fields == [sha, base, "web", "-", "-"]
+    assert fields == [sha, base, "web", "-"]
 
 
 def _push(scene, path):
@@ -126,18 +122,18 @@ def test_a_branch_push_that_changes_the_presentation_alone_carries_the_previous_
     before = scene.git("rev-parse", "HEAD")
     head = _push(scene, "blueprints/web/logo.png")
     fields, sha, _ = scene("passed 1 app(s): web", before=before, head=head)
-    assert fields[3:] == [RUN, "success"]
+    assert fields[3:] == [RUN]
 
 
 def test_a_branch_push_that_changes_the_runtime_runs_in_full(scene):
     before = scene.git("rev-parse", "HEAD")
     head = _push(scene, "blueprints/web/docker-compose.yml")
     fields, sha, _ = scene("passed 1 app(s): web", before=before, head=head)
-    assert fields[3:] == ["-", "-"]
+    assert fields[3:] == ["-"]
 
 
 def test_a_branch_push_that_changes_the_tests_runs_in_full(scene):
     before = scene.git("rev-parse", "HEAD")
     head = _push(scene, "blueprints/web/test.yml")
     fields, sha, _ = scene("passed 1 app(s): web", before=before, head=head)
-    assert fields[3:] == ["-", "-"]
+    assert fields[3:] == ["-"]

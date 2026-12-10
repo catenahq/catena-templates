@@ -81,9 +81,10 @@ the repository, and the checks.
   `TEMPLATES_ROOT`, and the schemas always come from this checkout.
 - `app-tests.yml` calls the app-tests workflow of contracts pinned by its full
   commit, never a branch, and passes the Docker Hub login to no `adopt/` or
-  `agent/` branch: the jobs that run an app's code hold no other secret. A
-  verdict that needs no run (a carried one, a change of no app) is posted by
-  `app-dispatch.yml`, in the words a run's verdict uses, so a later carry reads it.
+  `agent/` branch: the jobs that run an app's code hold no other secret.
+  `app-dispatch.yml` only sends `app-test`: every status, issue and `app-passed`
+  comes from the contracts workflow, a carried pass and a change of no app
+  included. A failure is never carried.
 - A change on `main` reaches every new deploy at once, so `main` stays
   deployable. A deployed app keeps the compose, and so the block, it was
   deployed with: a new commit changes no running app.
