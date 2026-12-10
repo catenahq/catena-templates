@@ -32,6 +32,8 @@ blueprints/              # ONE directory per template -- what a host fetches at 
     test.yml             # HAND-EDITED; optional; the first-run setup and the
                          # state the CI harness seeds after a deploy and
                          # checks after a restore
+    signin.yml           # HAND-EDITED; optional; test-only; how the app signs a
+                         # Keycloak account in by itself, for an app that signs in
     logo.png             # HAND-PLACED; optional
     logo.svg             # generated placeholder, absent a logo.png
 
@@ -87,8 +89,8 @@ schemas are always read from this checkout. The render writes into that tree and
 
 An app is hand-edited in its own folder: `blueprints/<id>/app.json` (the web address
 is derived from the compose labels and `requires_catena` is a key of `x-catena.yml`),
-`services.yml`, `x-catena.yml`, the script files under `hooks/`, an optional `test.yml`
-and an optional `logo.png`. The compose carries no `vps.homepage.*` label. No README is
+`services.yml`, `x-catena.yml`, the script files under `hooks/`, an optional `test.yml`,
+an optional `signin.yml` and an optional `logo.png`. The compose carries no `vps.homepage.*` label. No README is
 kept per app: the catalog preview page and the panel show the card from `app.json`.
 The packed `docker-compose.yml` and the placeholder `logo.svg` are committed build
 artifacts; CI re-renders on every push and pull request and fails if the committed
@@ -381,6 +383,11 @@ block.
      account's address. The leg also walks each access level the block
      declares. The section's format is ops
      `automation/test_bench/appci/README.md` "test.yml of a pull request".
+   - `blueprints/<id>/signin.yml`, beside `test.yml`, is the sign-in walk of an app whose
+     main service signs in: the requests that take the app from its own "Sign in with
+     Keycloak" to Keycloak's login form and to the account it names, and what the app needs
+     prepared first. The sign-in leg reads it; it is never published with the app. Its format
+     is the `WalkFile` comment in catena-admin `payload/engines/apptest/signinwalk.go`.
    - `writer`, for an app whose block declares a backup mode: a long-running
      `command` in a `container` that prints `ack <n>` per write the app
      acknowledged, `after` steps that write `{{ writer_id }}` once the backup is
@@ -473,7 +480,7 @@ deployed keeps the block it was deployed with.
 A change of an app's files falls in one of three classes. The rule: if this
 changes, could an installed app behave differently, or Catena handle it
 differently? Yes is **runtime**. Changing what app-tests checks is
-**verification** (`test.yml`, the bench fields). Neither is **presentation**
+**verification** (`test.yml`, `signin.yml`, the bench fields). Neither is **presentation**
 (name, descriptions, logo). The table that gives each file and each field
 of `app.json` its class is `FILE_CLASSES` and `FIELD_CLASSES` in
 `lib/versions.py`, the one place that says it; anything unlisted is runtime.

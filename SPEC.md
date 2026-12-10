@@ -8,8 +8,8 @@ resolves each pointer on every change.
 
 The canonical application catalog for Catena. A template is one folder,
 `blueprints/<id>/`, holding its hand-edited `services.yml`, `x-catena.yml`, hook
-scripts under `hooks/`, card (`app.json`), optional `test.yml` and optional
-`logo.png`; the packed `docker-compose.yml` a host deploys is rendered from them, and
+scripts under `hooks/`, card (`app.json`), optional `test.yml`, optional `signin.yml`
+and optional `logo.png`; the packed `docker-compose.yml` a host deploys is rendered from them, and
 the machine catalog is what `build/catalog.py` prints from them.
 
 ## Boundaries
@@ -17,8 +17,8 @@ the machine catalog is what `build/catalog.py` prints from them.
 - **Hand-edited vs rendered.** The hand-edited files are
   `blueprints/<id>/services.yml`, `blueprints/<id>/x-catena.yml`, the script
   files under `blueprints/<id>/hooks/`, `blueprints/<id>/app.json`, an
-  optional `blueprints/<id>/test.yml`, an optional
-  `blueprints/<id>/logo.png` and the shared `snippets/`. Everything else is a
+  optional `blueprints/<id>/test.yml`, an optional `blueprints/<id>/signin.yml`,
+  an optional `blueprints/<id>/logo.png` and the shared `snippets/`. Everything else is a
   build output, committed and drift-gated: each app's packed
   `docker-compose.yml` and placeholder logo. Editing one of those directly fails CI.
 - **The app carries its own declarations.** What the server needs to back
