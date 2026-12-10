@@ -16,7 +16,7 @@ The catalog document and the static preview are built on demand, never written
 into the repository: `build/catalog.py` prints the catalog document and
 `build/preview.py` prints the preview. The catalog document carries the SSO mode,
 the compose's x-catena block (env, quiesce and lifecycle commands), bench
-membership, sizing, and the bilingual prose.
+membership, sizing, the bilingual prose and each app's logo file with its notice.
 
 Idempotency is the contract: rendering twice produces byte-identical
 output, and CI fails the PR when the committed blueprint files drift.
@@ -77,6 +77,10 @@ def render_catalog_entry(entry: Entry) -> dict[str, Any]:
         "sizing": dict(cat["sizing"]),
         "en": cat["en"],
         "fr": cat["fr"],
+        "logo": {
+            "file": f"{BLUEPRINTS.name}/{entry.slug}/{'logo.png' if entry.logo_path.exists() else 'logo.svg'}",
+            "notice": cat.get("logo", {}).get("notice"),
+        },
     }
     if entry.imported:
         out["status"] = cat["status"]
