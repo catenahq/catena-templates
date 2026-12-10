@@ -1,5 +1,5 @@
 schema: 2
-requires_catena: 0.14.0
+requires_catena: 0.15.1
 version_from: app
 privileges: [host_network, docker_socket]
 env:
@@ -25,21 +25,11 @@ env:
     managed: {expr: "{{ alert_intake_token_resources }}"}
   HUB_OIDC_SECRET:
     managed: {expr: "{{ beszel_oidc_client_secret | default('') }}"}
-  SMTP_PASSWORD:
-    managed: {expr: "{{ smtp_password | default('') }}"}
-  SMTP_RELAY_HOST:
-    managed: {expr: "{{ smtp_relay_host | default('') }}"}
-  SMTP_RELAY_PORT:
-    managed: {expr: "{{ smtp_relay_port | default('') }}"}
-  SMTP_RELAY_USER:
-    managed: {expr: "{{ smtp_relay_user | default('') }}"}
-  SMTP_RELAY_TLS:
-    managed: {expr: "{{ smtp_relay_tls | default('') }}"}
-  SMTP_RELAY_SENDER:
-    managed: {expr: "{{ smtp_relay_sender | default('') }}"}
   UPDATE_LEVEL:
     setting: {default: "major", label: {en: "Automatic updates: major, minor, patch or off", fr: "Mises à jour automatiques : major, minor, patch ou off"}}
-secrets: [alert_intake_token_resources, beszel_oidc_client_secret, smtp_password]
+secrets: [alert_intake_token_resources, beszel_oidc_client_secret]
+# mail: true gives the SMTP_RELAY_* keys, filled from the server's mail relay.
+mail: true
 provides:
   beszelgate: {url: HUB_URL}
 # configure runs after every deploy in the relay service: the hub image holds only

@@ -1,6 +1,6 @@
 x-catena:
   schema: 2
-  requires_catena: 0.14.0
+  requires_catena: 0.15.1
   version_from: app
   privileges: [host_network, docker_socket]
   env:
@@ -26,21 +26,11 @@ x-catena:
       managed: {expr: "{{ alert_intake_token_resources }}"}
     HUB_OIDC_SECRET:
       managed: {expr: "{{ beszel_oidc_client_secret | default('') }}"}
-    SMTP_PASSWORD:
-      managed: {expr: "{{ smtp_password | default('') }}"}
-    SMTP_RELAY_HOST:
-      managed: {expr: "{{ smtp_relay_host | default('') }}"}
-    SMTP_RELAY_PORT:
-      managed: {expr: "{{ smtp_relay_port | default('') }}"}
-    SMTP_RELAY_USER:
-      managed: {expr: "{{ smtp_relay_user | default('') }}"}
-    SMTP_RELAY_TLS:
-      managed: {expr: "{{ smtp_relay_tls | default('') }}"}
-    SMTP_RELAY_SENDER:
-      managed: {expr: "{{ smtp_relay_sender | default('') }}"}
     UPDATE_LEVEL:
       setting: {default: "major", label: {en: "Automatic updates: major, minor, patch or off", fr: "Mises à jour automatiques : major, minor, patch ou off"}}
-  secrets: [alert_intake_token_resources, beszel_oidc_client_secret, smtp_password]
+  secrets: [alert_intake_token_resources, beszel_oidc_client_secret]
+  # mail: true gives the SMTP_RELAY_* keys, filled from the server's mail relay.
+  mail: true
   provides:
     beszelgate: {url: HUB_URL}
   # configure runs after every deploy in the relay service: the hub image holds only
@@ -79,9 +69,9 @@ x-catena:
           #   TOKEN                       the universal token the agent connects with
           #   HUB_OIDC_ISSUER, HUB_OIDC_SECRET
           #                               the hub's sign-in with Catena, when both are set
-          #   SMTP_RELAY_HOST, SMTP_RELAY_PORT, SMTP_RELAY_USER, SMTP_RELAY_TLS,
-          #   SMTP_RELAY_SENDER, SMTP_PASSWORD
-          #                               the outgoing mail chosen in Settings
+          #   SMTP_RELAY_HOST, SMTP_RELAY_PORT, SMTP_RELAY_USER, SMTP_RELAY_PASSWORD,
+          #   SMTP_RELAY_TLS, SMTP_RELAY_SENDER
+          #                               the server's mail relay (mail: true)
           #   ALERT_URL, ALERT_TOKEN      the server's alert intake the hub's webhook posts to
           #   STATE_KEY                   keys the fingerprint of the mail password
           # The superuser keeps password sign-in as the break-glass account: this script signs
@@ -374,7 +364,7 @@ x-catena:
                   port = int(os.environ.get("SMTP_RELAY_PORT", "").strip() or "587")
               except ValueError:
                   port = 587
-              password = os.environ.get("SMTP_PASSWORD", "")
+              password = os.environ.get("SMTP_RELAY_PASSWORD", "")
               # tls is implicit TLS from the first byte (ssl); every other mode is STARTTLS.
               desired = {
                   "enabled": bool(host),

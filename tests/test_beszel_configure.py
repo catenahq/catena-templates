@@ -255,7 +255,7 @@ def _hub_settings(enabled=True, tls=False, port=587):
 def _mail_env(monkeypatch, **extra):
     for key, value in {"SMTP_RELAY_HOST": "smtp.resend.com", "SMTP_RELAY_PORT": "587",
                        "SMTP_RELAY_USER": "resend", "SMTP_RELAY_TLS": "tls",
-                       "SMTP_RELAY_SENDER": "no-reply@example.test", "SMTP_PASSWORD": "re_new",
+                       "SMTP_RELAY_SENDER": "no-reply@example.test", "SMTP_RELAY_PASSWORD": "re_new",
                        "STATE_KEY": "state-key", **extra}.items():
         monkeypatch.setenv(key, value)
 
@@ -431,7 +431,7 @@ def test_the_webhook_reaches_the_hub_s_settings_with_the_token_the_block_gives(m
 
 def test_the_state_holds_a_keyed_fingerprint_and_no_password_hash_anyone_can_guess(monkeypatch, tmp_path):
     hub = Hub("admin@example.test")
-    monkeypatch.setenv("SMTP_PASSWORD", "re_new")
+    monkeypatch.setenv("SMTP_RELAY_PASSWORD", "re_new")
     run_main(monkeypatch, tmp_path, hub, "admin@example.test")
     monkeypatch.setenv("SMTP_RELAY_HOST", "smtp.resend.com")
     monkeypatch.setattr(hook, "req", _smtp_hub_with(hub))
