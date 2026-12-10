@@ -50,7 +50,7 @@ HOOKS_DIR = "hooks"
 SNIPPETS_DIR = "snippets"
 
 # The order of the block keys in the packed file, `schema` first.
-ORDER = ("schema", "requires_catena", "version_from", "privileges", "env", "secrets", "access",
+ORDER = ("schema", "requires_catena", "version_from", "privileges", "env", "secrets", "mail", "access",
          "capabilities", "host_paths", "provides", "lifecycle", "quiesce", "probe",
          "needs", "write_hold", "stops", "images", "hooks", "egress", "data",
          "unversioned_volumes")
