@@ -32,7 +32,8 @@ the machine catalog is what `build/catalog.py` prints from them.
   elsewhere in the repository.
 - **One catalog document.** `build/catalog.py` prints the SSO mode, the compose
   block's backup quiesce hooks and update commands, bench membership,
-  sizing and the bilingual prose for the Catena side.
+  sizing, the bilingual prose for the Catena side and each app's logo file
+  with its notice, which the public sites show.
 - **Secrets.** The repository holds no secret; the server mints each
   generated value when it deploys the app.
 - **Public by necessity.** A host fetches an app from this repository by
