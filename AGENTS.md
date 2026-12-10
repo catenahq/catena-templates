@@ -7,7 +7,7 @@ the repository, and the checks.
 
 - A template is one folder, `blueprints/<id>/`, whose hand-edited files are
   `app.json`, `services.yml`, `x-catena.yml`, the script files under `hooks/`, an
-  optional `test.yml` and an optional `logo.png`. The folder name is the app's id
+  optional `test.yml`, an optional `signin.yml` and an optional `logo.png`. The folder name is the app's id
   (an `app.json` has no `id` field). The compose carries no `vps.homepage.*` label
   (`make lint` refuses any) and the app's web address is derived from its labels.
   No README is kept per app: a template's description and setup steps are in its
