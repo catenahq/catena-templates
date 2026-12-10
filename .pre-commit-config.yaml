@@ -7,8 +7,9 @@
 # Behavior: before every commit, gitleaks scans the staged diff and
 # blocks a leaked secret (CI runs gitleaks through scanctl in the scan of ci.yml);
 # `one-app` blocks a commit
-# that changes more than one app; `render` re-renders the generated files
-# and blocks the commit when that changes any of them (stage the render).
+# that changes more than one app; `render` re-renders the generated files and
+# renovate/rules.json, and blocks the commit when that changes any of them
+# (stage the render).
 #
 # Bypass (use sparingly, only for documented false positives):
 #   git commit --no-verify
@@ -34,7 +35,7 @@ repos:
       - id: render
         name: The generated files match their sources
         language: system
-        entry: uv run build/render.py
+        entry: bash -c 'uv run build/render.py && uv run build/renovate_rules.py'
         pass_filenames: false
         stages: [pre-commit]
       # Push-protection parity: scan the exact commit range being pushed, so a
