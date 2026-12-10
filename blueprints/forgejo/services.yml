@@ -30,7 +30,9 @@ services:
       # Catena's sign-in creates the account of a person at the first sign-in,
       # and links it to the account holding the same verified address.
       FORGEJO__oauth2_client__ENABLE_AUTO_REGISTRATION: "true"
-      FORGEJO__oauth2_client__USERNAME: nickname
+      # Keycloak sends no nickname and its username can be an address; this
+      # source cuts the username at the first @, which a Forgejo name allows.
+      FORGEJO__oauth2_client__USERNAME: preferred_username
       FORGEJO__oauth2_client__ACCOUNT_LINKING: auto
       FORGEJO__database__DB_TYPE: postgres
       FORGEJO__database__HOST: db:5432
