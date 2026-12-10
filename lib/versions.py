@@ -102,6 +102,7 @@ FILE_CLASSES = {
     **{name: DERIVED for name in pack.NEAT_FILES},
     f"{pack.HOOKS_DIR}/": DERIVED,
     "test.yml": VERIFICATION,
+    "signin.yml": VERIFICATION,
     "logo.png": PRESENTATION,
     "logo.svg": PRESENTATION,
 }
