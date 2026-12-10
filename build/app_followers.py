@@ -1,19 +1,21 @@
 #!/usr/bin/env -S uv run --quiet
-"""Move the internal images of the app a Renovate branch updates.
+"""Move the internal images of the app an update branch moves.
 
-Usage: build/app_followers.py BRANCH BASE
+Usage: build/app_followers.py BRANCH BASE [PREFIX]
 
-BRANCH is the pull request's branch, BASE the commit where it left the base branch.
+BRANCH is the pull request's branch, BASE the commit where it left the base branch, PREFIX
+the branch prefix of the updates (default renovate/); the rest of the branch names an app
+of blueprints/.
 Thin entrypoint; the work lives in lib/app_followers.py. The engine is the binary
 CATENA_STACK_UPDATE_BIN names (default catena-stack-update-managed on PATH). It
 rewrites the app's services.yml (its docker-compose.yml for an app not held as neat
-files); run the render and build/renovate_rules.py after it. Exits 1 when the branch
+files); run the render (and build/renovate_rules.py where the repository holds
+renovate/rules.json) after it. Exits 1 when the branch
 cannot be completed: a watched image the engine moves elsewhere, or a family image
 lacking its family's tag.
 """
 from __future__ import annotations
 
-import json
 import os
 import subprocess
 import sys
@@ -24,15 +26,16 @@ sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
 from lib import app_followers as af  # noqa: E402
 from lib.model import BLUEPRINTS, COMPOSE_NAME, ROOT  # noqa: E402
 from lib.pack import SERVICES  # noqa: E402
-from lib.renovate_rules import RULES_PATH  # noqa: E402
 
 
 def main(argv: list[str]) -> int:
-    if len(argv) != 2:
+    if len(argv) not in (2, 3):
         print(__doc__, file=sys.stderr)
         return 2
-    branch, base = argv
-    found = af.parse_branch(branch, af.app_groups(json.loads(RULES_PATH.read_text(encoding="utf-8"))))
+    branch, base, *rest = argv
+    prefix = rest[0] if rest else af.PREFIX
+    apps = {p.name for p in BLUEPRINTS.iterdir() if p.is_dir()}
+    found = af.parse_branch(branch, apps, prefix)
     if found is None:
         print(f"{branch}: not the branch of one app; nothing follows")
         return 0
@@ -46,7 +49,7 @@ def main(argv: list[str]) -> int:
         return 1
     engine = af.engine_command(os.environ.get("CATENA_STACK_UPDATE_BIN") or "catena-stack-update-managed")
     try:
-        plan = af.follow(app_id, major, packed.read_text(encoding="utf-8"), shown.stdout, engine)
+        plan = af.follow(app_id, major, packed.read_text(encoding="utf-8"), shown.stdout, engine, prefix)
         for line in plan.notes:
             print(line)
         if plan.edits:

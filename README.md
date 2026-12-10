@@ -799,7 +799,15 @@ merges itself; on its branch Renovate runs `build/render.py` and
 other dependency keeps the org preset's automerge.
 
 `.github/workflows/app-followers.yml` completes each app branch (`build/app_followers.py`,
-`lib/app_followers.py`), with catena-admin's update engine taken from its public image:
+`lib/app_followers.py`), with catena-admin's update engine taken from its public image.
+Another repository with the same layout (ops-templates) calls it from its own `pull_request`
+trigger with `catalog: false`: the branch and repository are the caller's, the tools are a
+checkout of catena-templates at the input `tools-ref` into `.tools`, `runner` is the
+`runs-on` label, `branch-prefix` (default `renovate/`) is the prefix of the branches the
+run is for, with the app id of `blueprints/` after it, and the caller passes the secrets
+`RENOVATE_APP_CLIENT_ID`, `RENOVATE_APP_PRIVATE_KEY`, `DOCKERHUB_USERNAME` and
+`DOCKERHUB_TOKEN`. The run is for the CI GitHub App's branches of the caller's own
+repository only, and regenerates `renovate/rules.json` only in a tree that holds it. The step does three things:
 
 - **Internal images follow.** Each internal image moves to the newest tag its rule and
   policy allow, one major at a time (a database or cache whose block declares no data
@@ -810,7 +818,9 @@ other dependency keeps the org preset's automerge.
 - **The engine's pick.** The same `helper discover` batch asks the engine's pick for each
   watched image the branch moves, from the base's pin: under its policy capped at minor on
   `renovate/<id>`, one major at a time on `renovate/major-<N>-<id>`. The run fails when
-  Renovate's tag differs, which also holds a major branch that skips a major.
+  Renovate's tag differs, which also holds a major branch that skips a major. It runs on
+  Renovate's branches only: a branch of another `branch-prefix` (`image-pin/<id>`) is the
+  release pinning its own build, and no pick is asked.
 - **The commit.** A change is rendered, the rules regenerated, and committed to the
   branch as the CI GitHub App, whose address `renovate.json` lists in
   `gitIgnoredAuthors` so Renovate keeps updating the branch. The push runs app-ci and the

@@ -1,16 +1,19 @@
-"""The internal images of an app follow the app's own update, on Renovate's pull request.
+"""The internal images of an app follow the app's own update, on the update's pull request.
 
 Renovate moves the images of an app's exposed services (renovate/rules.json) on the
 branch `renovate/<id>` (minor and patch moves) or `renovate/major-<N>-<id>` (a move to
-major N), where `<id>` is an app the rules group. Every other image of the app is
+major N), where `<id>` is an app of the repository; a repository whose app images move
+by their release's pin pull request names that branch prefix (`image-pin/<id>`) instead.
+Every other image of the app is
 internal and moves here, on the same branch, by catena-admin's update engine: its
 `helper` verbs (catena-admin payload/engines/stackupdate/FACADE.md) read the packed
 compose (`compose-images`), pick tags (`discover`) and rewrite pins (`rewrite-tag`).
 
 One `discover` batch asks:
-- for each watched image the branch moves, the engine's pick from the base's pin, under
-  its policy capped at minor on `renovate/<id>`, or one major at a time on a major
-  branch; a pick that differs from Renovate's tag fails;
+- on a Renovate branch, for each watched image the branch moves, the engine's pick from
+  the base's pin, under its policy capped at minor on `renovate/<id>`, or one major at a
+  time on a major branch; a pick that differs from Renovate's tag fails (a release pins
+  its own build, so another prefix asks no pick);
 - for each internal image of a family that releases under one tag (its block rule is
   that of a moved watched image and its pin was that image's), the watched image's new
   tag, given as an upgrade stop: a pick short of it fails;
@@ -36,7 +39,8 @@ from .model import BLOCK_KEY
 from .renovate_rules import exposed_services, strictest
 from .versions import version_service
 
-BRANCH = re.compile(r"renovate/(?:major-(?P<major>\d+)-)?(?P<app>[a-z0-9][a-z0-9-]*)")
+PREFIX = "renovate/"
+BRANCH = r"(?:major-(?P<major>\d+)-)?(?P<app>[a-z0-9][a-z0-9-]*)"
 # A database or cache image whose block declares no data upgrade moves no major.
 DATA_TIER_CAP = "patch+minor"
 
@@ -73,16 +77,11 @@ def engine_command(binary: str) -> Engine:
     return call
 
 
-def app_groups(rules: dict[str, Any]) -> set[str]:
-    """The app ids renovate/rules.json groups."""
-    return {r["groupName"] for r in rules.get("packageRules") or [] if r.get("groupName")}
-
-
-def parse_branch(branch: str, groups: set[str]) -> tuple[str, bool] | None:
-    """The app a Renovate branch moves and whether it moves a major; None for any other
-    branch."""
-    found = BRANCH.fullmatch(branch)
-    if not found or found["app"] not in groups:
+def parse_branch(branch: str, apps: set[str], prefix: str = PREFIX) -> tuple[str, bool] | None:
+    """The app a branch of the prefix moves and whether it moves a major; None for any
+    other branch or an app outside `apps`."""
+    found = re.fullmatch(re.escape(prefix) + BRANCH, branch)
+    if not found or found["app"] not in apps:
         return None
     return found["app"], found["major"] is not None
 
@@ -103,9 +102,10 @@ def _services(answer: dict[str, Any], file_id: str) -> list[dict[str, Any]]:
     return [s for s in found.get("services") or [] if "error" not in s]
 
 
-def follow(app_id: str, major: bool, head: str, base: str, engine: Engine) -> Plan:
+def follow(app_id: str, major: bool, head: str, base: str, engine: Engine, prefix: str = PREFIX) -> Plan:
     """What the branch's internal images move to. `head` is the branch's packed compose,
-    `base` the packed compose where the branch left the base branch."""
+    `base` the packed compose where the branch left the base branch, `prefix` the branch's.
+    Only a Renovate branch has the engine's pick asked for each moved watched image."""
     answer = engine("compose-images", {"files": [{"id": "head", "compose": head},
                                                  {"id": "base", "compose": base}]})
     services = _services(answer, "head")
@@ -135,7 +135,7 @@ def follow(app_id: str, major: bool, head: str, base: str, engine: Engine) -> Pl
 
     entries: list[dict[str, Any]] = []
     checks: list[tuple[str, dict[str, Any], str]] = []  # (kind, service, the tag it must reach)
-    for svc, old in moved:
+    for svc, old in moved if prefix == PREFIX else []:
         policy = asked_policy(svc) if major else strictest(asked_policy(svc), "minor")
         rule = dict(svc.get("rule") or {})
         if svc["service"] == version and block.get("stops"):

@@ -1,7 +1,7 @@
 name: app-followers
 
 # On Renovate's pull request for one app (branch renovate/<id> or
-# renovate/major-<N>-<id>, an app renovate/rules.json groups), moves each internal
+# renovate/major-<N>-<id>, an app of blueprints/), moves each internal
 # image of the app to the newest tag its rule and policy allow, and fails when the
 # update engine would not pick the tag Renovate moved a watched image to
 # (build/app_followers.py, lib/app_followers.py; README.md, "Renovate rules"). The
@@ -9,27 +9,65 @@ name: app-followers
 # re-rendered and committed to the same branch as the CI GitHub App, whose commits
 # renovate.json lists in gitIgnoredAuthors, so Renovate keeps the branch; the push
 # runs app-ci and the app tests on the completed change.
+#
+# Another repository with the same layout calls this workflow from its own
+# pull_request trigger with `catalog: false`: the repository, branch and pull request
+# are the caller's, its tools are a checkout of catena-templates at `tools-ref` into
+# .tools, and TEMPLATES_ROOT names the caller's tree. The caller passes the four secrets,
+# and `branch-prefix` when its app updates arrive on another branch (image-pin/<id>).
+# renovate/rules.json is regenerated only in a tree that holds it.
 
 on:
   pull_request:
     types: [opened, synchronize, reopened]
+  workflow_call:
+    inputs:
+      catalog:
+        description: true for the catalog itself, false for another repository's tree
+        type: boolean
+        default: true
+      tools-ref:
+        description: the catena-templates ref the tools are checked out at when catalog is false
+        type: string
+        default: main
+      runner:
+        description: runs-on label of the job
+        type: string
+        default: ubuntu-26.04
+      branch-prefix:
+        description: the prefix of the update branches the job runs on, the app id after it
+        type: string
+        default: renovate/
+    secrets:
+      DOCKERHUB_USERNAME:
+        required: false
+      DOCKERHUB_TOKEN:
+        required: false
+      RENOVATE_APP_CLIENT_ID:
+        required: true
+      RENOVATE_APP_PRIVATE_KEY:
+        required: true
 
 permissions: {}
 
-# A newer push to the branch cancels the run of the older one.
-concurrency:
-  group: app-followers-${{ github.head_ref }}
-  cancel-in-progress: true
+env:
+  TEMPLATES_ROOT: ${{ format('{0}', inputs.catalog) == 'false' && github.workspace || '' }}
+  TOOLS: ${{ format('{0}', inputs.catalog) == 'false' && '.tools' || '.' }}
 
 jobs:
   followers:
     name: app followers
-    # Only Renovate's own branches of this repository: no secret reaches a fork.
+    # A newer push to the branch cancels the run of the older one.
+    concurrency:
+      group: app-followers-${{ github.head_ref }}
+      cancel-in-progress: true
+    # Only the update branches of this repository, opened by the CI GitHub App: no secret
+    # reaches a fork.
     if: >-
-      startsWith(github.head_ref, 'renovate/') &&
+      startsWith(github.head_ref, inputs.branch-prefix || 'renovate/') &&
       github.event.pull_request.head.repo.full_name == github.repository &&
       github.event.pull_request.user.login == 'catenahq-renovate[bot]'
-    runs-on: ubuntu-26.04
+    runs-on: ${{ inputs.runner || 'ubuntu-26.04' }}
     timeout-minutes: 30
     permissions:
       contents: read
@@ -38,6 +76,14 @@ jobs:
         with:
           ref: ${{ github.head_ref }}
           fetch-depth: 0
+          persist-credentials: false
+      - name: Check out the tools
+        if: env.TEMPLATES_ROOT != ''
+        uses: actions/checkout@9c091bb21b7c1c1d1991bb908d89e4e9dddfe3e0 # v7
+        with:
+          repository: catenahq/catena-templates
+          ref: ${{ inputs.tools-ref }}
+          path: .tools
           persist-credentials: false
       - uses: astral-sh/setup-uv@68559e99cc807c1eb7e9238fd43a15bba460eec2 # v10.3.3
       - name: The update engine
@@ -55,6 +101,7 @@ jobs:
         env:
           BRANCH: ${{ github.head_ref }}
           BASE_REF: ${{ github.base_ref }}
+          PREFIX: ${{ inputs.branch-prefix || 'renovate/' }}
           DOCKERHUB_USERNAME: ${{ secrets.DOCKERHUB_USERNAME }}
           DOCKERHUB_TOKEN: ${{ secrets.DOCKERHUB_TOKEN }}
         run: |
@@ -67,9 +114,10 @@ jobs:
           fi
           unset DOCKERHUB_USERNAME DOCKERHUB_TOKEN
           base="$(git merge-base "origin/$BASE_REF" HEAD)"
-          uv run --locked build/app_followers.py "$BRANCH" "$base"
-          uv run --locked build/render.py
-          uv run --locked build/renovate_rules.py
+          run=(uv run --locked --project "$TOOLS")
+          "${run[@]}" "$TOOLS/build/app_followers.py" "$BRANCH" "$base" "$PREFIX"
+          "${run[@]}" "$TOOLS/build/render.py"
+          if [ -f renovate/rules.json ]; then "${run[@]}" "$TOOLS/build/renovate_rules.py"; fi
           if git diff --quiet -- blueprints renovate; then
             echo "changed=false" >> "$GITHUB_OUTPUT"
           else

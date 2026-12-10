@@ -7,7 +7,6 @@ answers each entry from the picks a test gives, else a family image with its fam
 and any other image `up-to-date`."""
 from __future__ import annotations
 
-import json
 import sys
 from pathlib import Path
 
@@ -18,7 +17,6 @@ ROOT = Path(__file__).resolve().parent.parent
 sys.path.insert(0, str(ROOT))
 
 from lib import app_followers as af  # noqa: E402
-from lib import renovate_rules as rr  # noqa: E402
 
 FAMILY = {"kind": "pattern", "tag_pattern": r"stable-(\d+)(?:-(\d+))?"}
 DATA_TIER = {"postgres", "redis"}
@@ -101,6 +99,18 @@ def _follow(head: str, engine: Engine, major: bool = False, base: str | None = N
     return af.follow("meet", major, head, base or _compose(), engine)
 
 
+def test_the_engine_pick_is_checked_on_a_renovate_branch_only():
+    engine = Engine(web="stable-102", jvb="stable-101")
+    with pytest.raises(af.FollowError, match="Renovate moves stable-100 to stable-101"):
+        af.follow("meet", False, _compose(web="stable-101", jvb="stable-101"), _compose(), engine)
+    engine = Engine()
+    plan = af.follow("meet", False, _compose(web="stable-101", jvb="stable-101"), _compose(), engine,
+                     "image-pin/")
+    assert not any(name.startswith("watched:") for name in engine.asked)
+    assert plan.edits == [{"service": "prosody", "new_tag": "stable-101"},
+                          {"service": "jigasi", "new_tag": "stable-101"}]
+
+
 def _moved_jitsi(**kwargs) -> str:
     return _compose(web="stable-101", jvb="stable-101", **kwargs)
 
@@ -108,13 +118,19 @@ def _moved_jitsi(**kwargs) -> str:
 # Branches
 
 
-def test_a_branch_names_one_app_of_the_rules_groups():
-    groups = af.app_groups(json.loads(rr.RULES_PATH.read_text(encoding="utf-8")))
-    assert {"nextcloud", "element", "erpnext-helpdesk"} <= groups
-    assert af.parse_branch("renovate/element", groups) == ("element", False)
-    assert af.parse_branch("renovate/major-17-erpnext-helpdesk", groups) == ("erpnext-helpdesk", True)
-    assert af.parse_branch("renovate/github-actions", groups) is None
-    assert af.parse_branch("import/element", groups) is None
+def test_a_branch_names_one_app_of_the_repository():
+    apps = {"nextcloud", "element", "erpnext-helpdesk"}
+    assert af.parse_branch("renovate/element", apps) == ("element", False)
+    assert af.parse_branch("renovate/major-17-erpnext-helpdesk", apps) == ("erpnext-helpdesk", True)
+    assert af.parse_branch("renovate/github-actions", apps) is None
+    assert af.parse_branch("import/element", apps) is None
+
+
+def test_a_branch_takes_the_prefix_a_repository_names():
+    apps = {"repertoire"}
+    assert af.parse_branch("image-pin/repertoire", apps, "image-pin/") == ("repertoire", False)
+    assert af.parse_branch("renovate/repertoire", apps, "image-pin/") is None
+    assert af.parse_branch("image-pin/other", apps, "image-pin/") is None
 
 
 # Followers
