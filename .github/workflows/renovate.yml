@@ -1,0 +1,22 @@
+name: renovate
+
+# Self-hosted Renovate for this repository, every hour and on demand, through the
+# reusable workflow of catenahq/contracts. renovate.json says what it moves: each
+# app's image pins (one pull request per app version, rendered by the post-upgrade
+# commands) and the repository's other dependencies.
+
+on:
+  schedule:
+    - cron: '7 * * * *'
+  workflow_dispatch:
+
+permissions: {}
+
+jobs:
+  renovate:
+    uses: catenahq/contracts/.github/workflows/apps-renovate.yml@d2d5ae01e2def752746985618afc8f900ce04237 # main
+    secrets:
+      RENOVATE_APP_CLIENT_ID: ${{ secrets.RENOVATE_APP_CLIENT_ID }}
+      RENOVATE_APP_PRIVATE_KEY: ${{ secrets.RENOVATE_APP_PRIVATE_KEY }}
+      DOCKER_USERNAME: ${{ secrets.DOCKERHUB_USERNAME }}
+      DOCKER_PASSWORD: ${{ secrets.DOCKERHUB_TOKEN }}

@@ -111,8 +111,10 @@ the repository, and the checks.
   rules do not read (a partial `18.6-alpine`, a build number, a date stamp) is
   declared by the app itself in `x-catena.images.<service>.rule`, written
   with no `^` or `$` (the whole tag is matched). Each app pins and moves its
-  own database; there is no catalog-wide pin. The engine moves the pins, one
-  app per pull request.
+  own database; there is no catalog-wide pin. Renovate moves the pins of an
+  app's exposed services, one pull request per app version, and the app's
+  internal images follow in the same pull request (README.md, "Renovate
+  rules").
 - An app service's `vps.auto-update` label is `${UPDATE_LEVEL:-major}` and the
   block declares `UPDATE_LEVEL` as a setting with the default `major`; a
   database, a cache and a stateful service no data upgrade covers keep a literal

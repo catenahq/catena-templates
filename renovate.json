@@ -1,11 +1,29 @@
 {
   "$schema": "https://docs.renovatebot.com/renovate-schema.json",
-  "extends": ["github>catenahq/renovate-config"],
-  "docker-compose": {
-    "description": "The catalog's image pins (blueprints/<id>/docker-compose.yml) are moved by the catena-admin update engine's repository job (catena-admin .github/workflows/engine-bump.yml), the same decision a host makes for a running service. Renovate does not manage them, so the two cannot disagree.",
-    "enabled": false
-  },
+  "extends": [
+    "github>catenahq/renovate-config",
+    "github>catenahq/contracts//renovate/apps",
+    "local>catenahq/catena-templates//renovate/rules"
+  ],
+  "description": "The apps preset of contracts turns automerge off for every manager; the org preset's automerge holds again for every dependency but the app images.",
+  "automerge": true,
+  "gitIgnoredAuthors": ["292312939+catenahq-renovate[bot]@users.noreply.github.com"],
   "packageRules": [
+    {
+      "description": "The app images (renovate/rules.json): no release age and no automerge. The branch packs each changed app's docker-compose.yml and regenerates renovate/rules.json; app-followers.yml then moves the app's internal images on the same branch, as the CI GitHub App, whose commits gitIgnoredAuthors names.",
+      "matchManagers": ["docker-compose"],
+      "minimumReleaseAge": null,
+      "automerge": false,
+      "postUpgradeTasks": {
+        "commands": [
+          "uv run --locked build/render.py",
+          "uv run --locked build/renovate_rules.py"
+        ],
+        "fileFilters": ["blueprints/**", "renovate/**"],
+        "installTools": {"python": {}, "uv": {}},
+        "executionMode": "branch"
+      }
+    },
     {
       "matchManagers": ["npm"],
       "matchDepTypes": ["devDependencies"],
@@ -26,8 +44,5 @@
       "groupName": "python (minor+patch)",
       "automerge": true
     }
-  ],
-  "ignorePaths": [
-    "**/node_modules/**"
   ]
 }

@@ -1012,7 +1012,6 @@ def test_a_wave_allowance_waits_for_updates_and_for_an_open_import():
     wait = publish.allowance(5, prs("renovate/x", "import/a"))
     assert wait.size == 0 and "1 update or fix pull requests are open" in wait.reason
     assert publish.allowance(5, prs("scanctl/y")).size == 0
-    assert publish.allowance(5, prs("engine-bump/z")).size == 0
     assert publish.allowance(3, prs("feature/c")).size == 3
     got = publish.allowance(5, prs("import/a"))
     assert got.size == 0 and "one import is in flight" in got.reason

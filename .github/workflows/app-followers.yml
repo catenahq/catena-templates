@@ -1,0 +1,154 @@
+name: app-followers
+
+# On Renovate's pull request for one app (branch renovate/<id> or
+# renovate/major-<N>-<id>, an app of blueprints/), moves each internal
+# image of the app to the newest tag its rule and policy allow, and fails when the
+# update engine would not pick the tag Renovate moved a watched image to
+# (build/app_followers.py, lib/app_followers.py; README.md, "Renovate rules"). The
+# engine is catena-admin's, the static binary of its public image. A change is
+# re-rendered and committed to the same branch as the CI GitHub App, whose commits
+# renovate.json lists in gitIgnoredAuthors, so Renovate keeps the branch; the push
+# runs app-ci and the app tests on the completed change.
+#
+# Another repository with the same layout calls this workflow from its own
+# pull_request trigger with `catalog: false`: the repository, branch and pull request
+# are the caller's, its tools are a checkout of catena-templates at `tools-ref` into
+# .tools, and TEMPLATES_ROOT names the caller's tree. The caller passes the four secrets,
+# and `branch-prefix` when its app updates arrive on another branch (image-pin/<id>).
+# renovate/rules.json is regenerated only in a tree that holds it.
+
+on:
+  pull_request:
+    types: [opened, synchronize, reopened]
+  workflow_call:
+    inputs:
+      catalog:
+        description: true for the catalog itself, false for another repository's tree
+        type: boolean
+        default: true
+      tools-ref:
+        description: the catena-templates ref the tools are checked out at when catalog is false
+        type: string
+        default: main
+      runner:
+        description: runs-on label of the job
+        type: string
+        default: ubuntu-26.04
+      branch-prefix:
+        description: the prefix of the update branches the job runs on, the app id after it
+        type: string
+        default: renovate/
+    secrets:
+      DOCKERHUB_USERNAME:
+        required: false
+      DOCKERHUB_TOKEN:
+        required: false
+      RENOVATE_APP_CLIENT_ID:
+        required: true
+      RENOVATE_APP_PRIVATE_KEY:
+        required: true
+
+permissions: {}
+
+env:
+  TEMPLATES_ROOT: ${{ format('{0}', inputs.catalog) == 'false' && github.workspace || '' }}
+  TOOLS: ${{ format('{0}', inputs.catalog) == 'false' && '.tools' || '.' }}
+
+jobs:
+  followers:
+    name: app followers
+    # A newer push to the branch cancels the run of the older one.
+    concurrency:
+      group: app-followers-${{ github.head_ref }}
+      cancel-in-progress: true
+    # Only the update branches of this repository, opened by the CI GitHub App: no secret
+    # reaches a fork.
+    if: >-
+      startsWith(github.head_ref, inputs.branch-prefix || 'renovate/') &&
+      github.event.pull_request.head.repo.full_name == github.repository &&
+      github.event.pull_request.user.login == 'catenahq-renovate[bot]'
+    runs-on: ${{ inputs.runner || 'ubuntu-26.04' }}
+    timeout-minutes: 30
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@9c091bb21b7c1c1d1991bb908d89e4e9dddfe3e0 # v7
+        with:
+          ref: ${{ github.head_ref }}
+          fetch-depth: 0
+          persist-credentials: false
+      - name: Check out the tools
+        if: env.TEMPLATES_ROOT != ''
+        uses: actions/checkout@9c091bb21b7c1c1d1991bb908d89e4e9dddfe3e0 # v7
+        with:
+          repository: catenahq/catena-templates
+          ref: ${{ inputs.tools-ref }}
+          path: .tools
+          persist-credentials: false
+      - uses: astral-sh/setup-uv@68559e99cc807c1eb7e9238fd43a15bba460eec2 # v10.3.3
+      - name: The update engine
+        run: |
+          set -euo pipefail
+          id="$(docker create ghcr.io/catenahq/catena-admin:latest)"
+          mkdir -p "$RUNNER_TEMP/bin"
+          docker cp "$id:/usr/local/share/catena-ee/bin/catena-stack-update-managed" "$RUNNER_TEMP/bin/"
+          docker rm "$id" > /dev/null
+          # The catalog takes a release at once (no wait), and a server waits from the
+          # image's date; app-ci's image scan judges added vulnerabilities.
+          printf '{"update_soak_days": 0}\n' > "$RUNNER_TEMP/config.json"
+      - name: Move the internal images
+        id: move
+        env:
+          BRANCH: ${{ github.head_ref }}
+          BASE_REF: ${{ github.base_ref }}
+          PREFIX: ${{ inputs.branch-prefix || 'renovate/' }}
+          DOCKERHUB_USERNAME: ${{ secrets.DOCKERHUB_USERNAME }}
+          DOCKERHUB_TOKEN: ${{ secrets.DOCKERHUB_TOKEN }}
+        run: |
+          set -euo pipefail
+          export CATENA_STACK_UPDATE_BIN="$RUNNER_TEMP/bin/catena-stack-update-managed"
+          export CATENA_CONFIG_STORE_PATH="$RUNNER_TEMP/config.json"
+          export MANAGED_CVE_SCAN_MAX_CANDIDATES=0
+          if [ -n "$DOCKERHUB_USERNAME" ] && [ -n "$DOCKERHUB_TOKEN" ]; then
+            export CATENA_REGISTRY_AUTH_DOCKER_IO="$DOCKERHUB_USERNAME:$DOCKERHUB_TOKEN"
+          fi
+          unset DOCKERHUB_USERNAME DOCKERHUB_TOKEN
+          base="$(git merge-base "origin/$BASE_REF" HEAD)"
+          run=(uv run --locked --project "$TOOLS")
+          "${run[@]}" "$TOOLS/build/app_followers.py" "$BRANCH" "$base" "$PREFIX"
+          "${run[@]}" "$TOOLS/build/render.py"
+          if [ -f renovate/rules.json ]; then "${run[@]}" "$TOOLS/build/renovate_rules.py"; fi
+          if git diff --quiet -- blueprints renovate; then
+            echo "changed=false" >> "$GITHUB_OUTPUT"
+          else
+            echo "changed=true" >> "$GITHUB_OUTPUT"
+          fi
+      - name: Mint the GitHub App token
+        id: app-token
+        if: steps.move.outputs.changed == 'true'
+        uses: actions/create-github-app-token@f418cff399f7aef4c2f0ad47e25ca7a6abbdd6fc # v3.4.0
+        with:
+          client-id: ${{ secrets.RENOVATE_APP_CLIENT_ID }}
+          private-key: ${{ secrets.RENOVATE_APP_PRIVATE_KEY }}
+          owner: ${{ github.repository_owner }}
+          repositories: ${{ github.event.repository.name }}
+          permission-contents: write
+      - name: Commit to the pull request's branch
+        if: steps.move.outputs.changed == 'true'
+        env:
+          GH_TOKEN: ${{ steps.app-token.outputs.token }}
+          APP_SLUG: ${{ steps.app-token.outputs.app-slug }}
+          BRANCH: ${{ github.head_ref }}
+        run: |
+          set -euo pipefail
+          user_id="$(gh api "users/${APP_SLUG}%5Bbot%5D" --jq .id)"
+          git config user.name "${APP_SLUG}[bot]"
+          git config user.email "${user_id}+${APP_SLUG}[bot]@users.noreply.github.com"
+          auth="$(printf 'x-access-token:%s' "$GH_TOKEN" | base64 -w0)"
+          echo "::add-mask::$auth"
+          export GIT_CONFIG_COUNT=1
+          export GIT_CONFIG_KEY_0=http.https://github.com/.extraheader
+          export GIT_CONFIG_VALUE_0="AUTHORIZATION: basic $auth"
+          git add -- blueprints renovate
+          git commit -m "chore(deps): move the app's internal images with its update"
+          git push origin "HEAD:refs/heads/$BRANCH"
