@@ -7,7 +7,7 @@ the repository, and the checks.
 
 - A template is one folder, `blueprints/<id>/`, whose hand-edited files are
   `app.json`, `services.yml`, `x-catena.yml`, the script files under `hooks/`, an
-  optional `test.yml` and an optional `logo.png`. The folder name is the app's id
+  optional `test.yml`, an optional `signin.yml` and an optional `logo.png`. The folder name is the app's id
   (an `app.json` has no `id` field). The compose carries no `vps.homepage.*` label
   (`make lint` refuses any) and the app's web address is derived from its labels.
   No README is kept per app: a template's description and setup steps are in its
@@ -368,8 +368,9 @@ search of the workspace finds.
   app signs in with: catenahq/catena-admin's settings sync, from the
   app's sign-in labels.
 - Per-VPS runtime state. All under `/var/lib/catena/` on each VPS.
-- The client docs site. catenahq/docs is hand-written and reads nothing
-  from this repo; a template's description and setup steps are in its `app.json`.
+- The client docs site. catenahq/docs is hand-written, except its catalog
+  page, which lists each app's card and logo from the catalog document; a
+  template's description and setup steps are in its `app.json`.
 
 ## Security invariants (machine-enforced -- do not weaken silently)
 

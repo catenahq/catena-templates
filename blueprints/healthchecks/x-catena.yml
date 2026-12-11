@@ -34,6 +34,10 @@ env:
     setting: {default: "major", label: {en: "Automatic updates: major, minor, patch or off", fr: "Mises à jour automatiques : major, minor, patch ou off"}}
 # smtp_password is the outgoing mail's password.
 secrets: [smtp_password]
+images:
+  app:
+    # The image tags vX.Y, and vX.Y.Z for a hotfix.
+    rule: {kind: pattern, tag_pattern: 'v(\d+)\.(\d+)(?:\.(\d+))?'}
 # configure runs after every deploy in the app's own container: it sets up the one
 # superuser and the project, pins the project's three keys to the generated ones, and
 # keeps the admin's email channel while outgoing mail is on. verify asks the status

@@ -1,0 +1,48 @@
+app: element
+name: Element
+
+keep:
+  - path: /_synapse/client/oidc/callback
+    as: callback_page
+
+start:
+  - require: [env.MATRIX_HOSTNAME]
+    error: "Element: the stack env carries no MATRIX_HOSTNAME"
+  - set: matrix
+    value: "https://{{ env.MATRIX_HOSTNAME }}"
+  - set: client_url
+    value: "{{ base }}/"
+  - request: GET {{ matrix }}/_matrix/client/v3/login/sso/redirect/oidc-keycloak?redirectUrl={{ client_url | uri }}
+
+whoami:
+  - set: login_token
+    first:
+      - "{{ final_url | match 'loginToken=([A-Za-z0-9_.~%-]+)' | unquote }}"
+      - "{{ callback_page | unescape_html | match 'loginToken=([A-Za-z0-9_.~%-]+)' | unquote }}"
+  - require: [login_token]
+    error: "Element: the sign-in ended on {{ final_url }} with no loginToken: {{ last }}"
+  - request: POST {{ matrix }}/_matrix/client/v3/login
+    json:
+      type: m.login.token
+      token: "{{ login_token }}"
+    save:
+      access_token:
+        json: access_token
+      user_id:
+        json: user_id
+        optional: true
+  - request: GET {{ matrix }}/_matrix/client/v3/account/3pid
+    headers:
+      Authorization: "Bearer {{ access_token }}"
+    save:
+      bound:
+        json_find:
+          path: threepids
+          match:
+            medium: email
+        error: "Element: GET /_matrix/client/v3/account/3pid binds no email: {{ last }}"
+
+email: "{{ bound.address }}"
+
+read_facts:
+  user_id: "{{ user_id }}"
