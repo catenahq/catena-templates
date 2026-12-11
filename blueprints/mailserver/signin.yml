@@ -1,0 +1,42 @@
+app: mailserver
+name: Roundcube
+
+domain:
+  steps:
+    - name: read_the_postmaster_address
+      container: "{{ container_dms }}"
+      command: [printenv, POSTMASTER_ADDRESS]
+      capture:
+        name: postmaster
+        text: true
+  value: "{{ postmaster | after '@' }}"
+
+prepare:
+  - name: sync_all
+    sync: true
+  - name: wait_for_the_mailbox
+    container: "{{ container_dms }}"
+    command: [doveadm, user, "{{ sign_in_email }}"]
+    timeout_s: 60
+    retry_for_s: 120
+
+cleanup:
+  - name: delete_the_mailbox
+    container: "{{ container_dms }}"
+    command: [setup, email, del, -y, "{{ sign_in_email }}"]
+    timeout_s: 60
+
+start:
+  - request: GET {{ base }}/
+
+whoami:
+  - request: GET {{ base }}/?_task=mail
+    save:
+      task_mail:
+        regex: 'class="task-mail'
+        error: "Roundcube: GET /?_task=mail does not answer the mail task: {{ last }}"
+      username:
+        regex: '(?s)<span class="header-title username">(.*?)</span>'
+        error: "Roundcube: the mail task names no username: {{ last }}"
+
+email: "{{ username | unescape_html | trim }}"
