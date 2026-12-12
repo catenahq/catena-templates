@@ -368,8 +368,9 @@ search of the workspace finds.
   app signs in with: catenahq/catena-admin's settings sync, from the
   app's sign-in labels.
 - Per-VPS runtime state. All under `/var/lib/catena/` on each VPS.
-- The client docs site. catenahq/docs is hand-written and reads nothing
-  from this repo; a template's description and setup steps are in its `app.json`.
+- The client docs site. catenahq/docs is hand-written, except its catalog
+  page, which lists each app's card and logo from the catalog document; a
+  template's description and setup steps are in its `app.json`.
 
 ## Security invariants (machine-enforced -- do not weaken silently)
 

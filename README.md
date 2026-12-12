@@ -207,6 +207,10 @@ exits 0 when the app answered, and refuses an app with no web address.
 - **The app checker** (`catena-applint --catalog`, catena-admin
   `payload/cmd/catena-applint`) reads the `blueprints/` folders in catena-admin's
   CI.
+- **The public sites** (catenahq/website and catenahq/docs) read each template's
+  `logo` from the catalog document: `file`, the repo-relative path of its
+  `logo.png` or placeholder `logo.svg`, and `notice`, the line its owner's terms
+  ask for, or null.
 
 The composes join the external network `catena-network`, publish no web port,
 are routed by `vps.route.*` labels only Catena's edge reads, and run hooks only
@@ -524,7 +528,6 @@ Then one job per app the change touches (`blueprints/<id>/**`), each running:
   above that has a fixed version, or a secret in an image, fails when the change
   adds it, as in the security scan of a pull request; the ones already there do
   not fail the step and are counted among the job summary's advisory findings.
-  A finding accepted in `.scanctl/baseline.sarif` does not fail it either.
   A change that leaves the compose file as it is scans no image.
 - Provenance (`lib/provenance.py`): each image's `org.opencontainers.image.source`
   repository on GitHub is at least a year old and has three releases, or
@@ -875,9 +878,9 @@ it means filling the stubs, settling `pending`, and deleting both
   its sign-in labels through catenahq/catena-admin's settings sync
   (`payload/lib/oidc_clients.py`), the mail server's from
   catenahq/catena-ce's realm templates.
-- The client docs site, catenahq/docs. It is hand-written and reads
-  nothing from here; a template's description and setup steps are in its
-  `app.json`.
+- The client docs site, catenahq/docs. It is hand-written, except its catalog
+  page, which lists each app's card and logo from the catalog document; a
+  template's description and setup steps are in its `app.json`.
 - Per-VPS state (installed templates, CVE queue, SBOM). Lives at
   `/var/lib/catena/` on each managed VPS.
 
