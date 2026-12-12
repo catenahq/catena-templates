@@ -32,9 +32,8 @@ pinned tag or branch. Apps install on a site in
 that file's order. The template decides which of them a site installs; an app
 the site does not install costs disk only.
 
-Each app's build-only `node_modules` are removed in the build layer, which
-keeps about 740 MiB out of the image. Frappe's own stay: the websocket service
-runs from them.
+The build layer removes `node_modules` throughout `apps/`, keeping the
+`apps/frappe/node_modules` tree the websocket service uses.
 
 The image is repacked at the end of the build. The built image's tree is copied
 into a scratch stage, one `COPY` per group of `LAYERS` in `build.py` (the bench
