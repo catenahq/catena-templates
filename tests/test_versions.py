@@ -500,6 +500,7 @@ def test_every_schema_property_has_a_class():
 @pytest.mark.parametrize("name,expected", [
     ("docker-compose.yml", RUNTIME),
     ("test.yml", VERIFICATION),
+    ("signin.yml", VERIFICATION),
     ("logo.png", PRESENTATION),
     ("logo.svg", PRESENTATION),
     ("notes.txt", RUNTIME),

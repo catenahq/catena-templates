@@ -1,5 +1,5 @@
 schema: 2
-requires_catena: 0.14.0
+requires_catena: 0.15.1
 version_from: app
 env:
   DOMAIN_HOST:
@@ -12,7 +12,6 @@ env:
 # image holds busybox wget.
 hooks:
   service: app
-  timeout_seconds: 60
   verify:
     - hooks/verify.sh
 data:

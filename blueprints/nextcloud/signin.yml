@@ -1,0 +1,31 @@
+app: nextcloud
+name: Nextcloud
+
+prepare:
+  - name: provider_id
+    args: true
+    container: "{{ container_app }}"
+    command:
+      - sh
+      - -c
+      - |
+        occ() { if [ "$(id -u)" -eq 0 ]; then su -s /bin/sh www-data -c "php /var/www/html/occ $*"; else php /var/www/html/occ "$@"; fi; }
+        occ user_oidc:provider keycloak --output=json
+    capture:
+      name: provider_id
+      json: id
+    timeout_s: 60
+    retry_for_s: 300
+
+start:
+  - request: GET {{ base }}/apps/user_oidc/login/{{ provider_id }}
+
+whoami:
+  - request: GET {{ base }}/ocs/v2.php/cloud/user?format=json
+    headers:
+      OCS-APIRequest: "true"
+    save:
+      account:
+        json: ocs.data.email
+
+email: "{{ account }}"

@@ -1,0 +1,39 @@
+app: erpnext-helpdesk
+name: ERPNext helpdesk
+offer_timeout_s: 1200
+
+cleanup:
+  - name: delete_the_user
+    container: "{{ container_backend }}"
+    command:
+      - sh
+      - -c
+      - |
+        cd /home/frappe/frappe-bench
+        bench --site "$SITE_NAME" execute frappe.delete_doc --args '["User", "{{ sign_in_email }}"]' --kwargs '{"force": 1}'
+    timeout_s: 180
+
+expect_facts:
+  system_user: "no"
+
+start:
+  - request: GET {{ base }}/login
+    save:
+      login_anchor:
+        html_anchor: btn-keycloak
+  - set: login_page
+    value: "{{ base }}/login"
+  - set: login_url
+    value: "{{ login_anchor | resolve $login_page }}"
+  - request: GET {{ login_url }}
+
+whoami:
+  - request: GET {{ base }}/api/method/helpdesk.api.auth.get_user
+    save:
+      account:
+        json: message.user_id
+
+email: "{{ account }}"
+
+read_facts:
+  system_user: "{{ cookies.system_user }}"
