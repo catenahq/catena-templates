@@ -39,7 +39,7 @@ def test_the_hook_runs_in_a_service_of_the_stack():
     hooks = _entry().block["hooks"]
     assert hooks["service"] == "api"
     assert hooks["service"] in _compose()["services"]
-    assert set(hooks) - {"service", "user", "timeout_seconds"} == {"verify"}
+    assert set(hooks) == {"service", "verify"}
     assert quiesce_lint.lint_hooks(_entry()) == []
 
 
@@ -64,11 +64,6 @@ def test_the_celery_services_share_a_broker_with_a_generated_password():
     assert mq["environment"]["RABBITMQ_DEFAULT_VHOST"] == "plane"
     assert "mq-data:/var/lib/rabbitmq" in mq["volumes"]
     assert "mq-data" in compose["volumes"]
-
-
-def test_the_wait_ends_inside_the_hook_timeout():
-    assert "time.monotonic() + 330" in _verify()[-1]
-    assert 330 + 15 < _entry().block["hooks"]["timeout_seconds"] <= 600
 
 
 class _Stub(http.server.BaseHTTPRequestHandler):
@@ -111,8 +106,6 @@ def _run(routes: dict[str, tuple[int, bytes]], *, answer: bool = True, swap=(), 
 
 SWAP = [
     ("http://127.0.0.1:8000", "http://127.0.0.1:{port}"),
-    ("time.monotonic() + 330", "time.monotonic() + 2"),
-    ("time.sleep(4)", "time.sleep(0.1)"),
 ]
 STORE = [('os.environ.get("AWS_S3_ENDPOINT_URL", "")', '"http://127.0.0.1:{port}"')]
 # Plane's answer once its instance is registered; before that it answers NO_RECORD.
@@ -151,12 +144,11 @@ def test_verify_skips_the_object_store_without_its_settings():
 
 
 @needs_interpreter
-def test_verify_asks_again_while_the_api_is_starting():
-    routes = {**ROUTES, "/api/instances/": [(502, b""), (503, b""), (200, INSTANCE)]}
+def test_verify_asks_once_and_fails_while_the_api_is_starting():
+    routes = {**ROUTES, "/api/instances/": [(502, b""), (200, INSTANCE)]}
     run, seen = _run(routes, swap=SWAP, env=_env())
-    assert run.returncode == 0, run.stderr
-    assert len(seen) == 3
-    assert run.stdout.count("\n") == 1 and run.stderr == ""
+    assert run.returncode == 1 and "HTTP Error 502" in run.stderr
+    assert len(seen) == 1
 
 
 @needs_interpreter
@@ -172,11 +164,11 @@ def test_verify_fails_at_once_for_a_definite_wrong_answer():
 
 
 @needs_interpreter
-def test_verify_fails_for_a_dead_object_store_and_no_answer_once_the_wait_is_over():
+def test_verify_fails_for_a_dead_object_store_and_no_answer():
     env = _env(USE_MINIO="1")
     run, seen = _run({**ROUTES, "/minio/health/live": (503, b"")}, swap=SWAP + STORE, env=env)
     assert run.returncode == 1 and "/minio/health/live" in run.stderr
-    assert len(seen) > 2
+    assert len(seen) == 2
     run, _ = _run({}, answer=False, swap=SWAP, env=env)
     assert run.returncode == 1 and "Plane does not answer" in run.stderr and "refused" in run.stderr
     assert run.stderr.count("\n") == 1

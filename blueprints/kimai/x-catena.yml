@@ -1,5 +1,5 @@
 schema: 2
-requires_catena: 0.14.0
+requires_catena: 0.15.1
 env:
   DOMAIN_HOST:
     setting: {default: "time.{{ cloudflare_zone }}"}
@@ -13,14 +13,12 @@ env:
     generated: {length: 32, alphabet: alnum}
   DB_ROOT_PASSWORD:
     generated: {length: 32, alphabet: alnum}
-  KIMAI_MAIL_FROM:
-    setting: {default: "time@{{ cloudflare_zone }}"}
-  KIMAI_MAIL_URL:
-    setting: {default: "null://localhost"}
   AUTH_MODE:
     setting: {default: "public", label: {en: "Access: public, private or admin-only", fr: "Accès : public, private ou admin-only"}}
   UPDATE_LEVEL:
     setting: {default: "major", label: {en: "Automatic updates: major, minor, patch or off", fr: "Mises à jour automatiques : major, minor, patch ou off"}}
+# mail: true gives the SMTP_RELAY_* keys, filled from the server's mail relay.
+mail: true
 # verify asks Apache for the sign-in page, which is open to everyone, and looks for the product name.
 hooks:
   service: kimai

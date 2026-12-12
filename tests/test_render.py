@@ -178,6 +178,26 @@ def test_an_entry_without_a_placed_logo_keeps_the_placeholder():
             assert (entry.app_dir / "logo.svg").is_file(), entry.slug
 
 
+def test_every_catalog_entry_names_an_existing_logo_file_and_its_notice():
+    """The public sites read the logo from the catalog document."""
+    sources = {e.slug: e for e in model.load_sources()}
+    noticed = plain = 0
+    for published in _catalog()["templates"]:
+        logo = published["logo"]
+        assert set(logo) == {"file", "notice"}, published["id"]
+        assert (ROOT / logo["file"]).is_file(), published["id"]
+        assert logo["file"] in (
+            f"blueprints/{published['id']}/logo.png", f"blueprints/{published['id']}/logo.svg",
+        ), published["id"]
+        card_notice = sources[published["id"]].catena.get("logo", {}).get("notice")
+        assert logo["notice"] == card_notice, published["id"]
+        if card_notice:
+            noticed += 1
+        else:
+            plain += 1
+    assert noticed > 0 and plain > 0
+
+
 def test_the_required_release_is_a_full_version():
     block_schema = model._schema(model.BLOCK_SCHEMA)
     assert model._validate_schema({"schema": 2, "requires_catena": "0.11.0"}, block_schema, "x") == []
