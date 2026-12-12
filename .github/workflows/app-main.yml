@@ -185,7 +185,7 @@ jobs:
       matrix:
         commit: ${{ fromJSON(needs.list.outputs.commits) }}
     # The absolute form resolves the same for a caller in another repository.
-    uses: catenahq/catena-templates/.github/workflows/app-ci.yml@main
+    uses: catenahq/catena-templates/.github/workflows/app-ci.yml@2fddd1cf357f333a54e3c386fa1e0bc474faa8e0 # main
     with:
       catalog: ${{ format('{0}', inputs.catalog) != 'false' }}
       tools-ref: ${{ inputs.tools-ref || 'main' }}
@@ -298,7 +298,7 @@ jobs:
   dispatch:
     needs: verdict
     if: ${{ !cancelled() && needs.verdict.result == 'success' && needs.verdict.outputs.passed != '' }}
-    uses: catenahq/catena-templates/.github/workflows/app-dispatch.yml@main
+    uses: catenahq/catena-templates/.github/workflows/app-dispatch.yml@2fddd1cf357f333a54e3c386fa1e0bc474faa8e0 # main
     with:
       catalog: ${{ format('{0}', inputs.catalog) != 'false' }}
       tools-ref: ${{ inputs.tools-ref || 'main' }}
