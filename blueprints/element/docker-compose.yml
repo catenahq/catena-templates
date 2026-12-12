@@ -437,7 +437,7 @@ services:
       default: {}
 
   synapse-admin:
-    image: awesometechnologies/synapse-admin:0.11.4
+    image: awesometechnologies/synapse-admin:0.11.5
     deploy:
       restart_policy:
         condition: any

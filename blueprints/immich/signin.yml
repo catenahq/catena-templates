@@ -1,0 +1,27 @@
+app: immich
+name: Immich
+
+start:
+  - request: POST {{ base }}/api/oauth/authorize
+    json:
+      redirectUri: "{{ base }}/auth/login"
+    save:
+      authorize_url:
+        json: url
+  - request: GET {{ authorize_url }}
+
+whoami:
+  - request: POST {{ base }}/api/oauth/callback
+    json:
+      url: "{{ final_url }}"
+    save:
+      access_token:
+        json: accessToken
+  - request: GET {{ base }}/api/users/me
+    headers:
+      Authorization: "Bearer {{ access_token }}"
+    save:
+      account:
+        json: email
+
+email: "{{ account }}"

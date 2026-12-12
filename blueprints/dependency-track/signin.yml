@@ -1,0 +1,74 @@
+app: dependency-track
+name: Dependency-Track
+
+start:
+  - request: GET {{ base }}/static/config.json
+    save:
+      config:
+        json_doc: true
+  - require: [config.OIDC_ISSUER, config.API_BASE_URL, config.OIDC_CLIENT_ID]
+    error: "Dependency-Track: GET /static/config.json carries no OIDC_ISSUER, API_BASE_URL or OIDC_CLIENT_ID: {{ last }}"
+  - set: issuer
+    value: "{{ config.OIDC_ISSUER | rstrip '/' }}"
+  - set: api
+    value: "{{ config.API_BASE_URL | rstrip '/' }}"
+  - request: GET {{ issuer }}/.well-known/openid-configuration
+    name: GET the issuer's discovery document
+    save:
+      discovery:
+        json_doc: true
+  - require: [discovery.token_endpoint, discovery.authorization_endpoint]
+    error: "Dependency-Track: the issuer's discovery document carries no token_endpoint or authorization_endpoint: {{ last }}"
+  - set: redirect_uri
+    value: "{{ base }}/static/oidc-callback.html"
+  - set: verifier
+    random_urlsafe: 48
+  - set: state
+    random_hex: 16
+  - set: authorize_url
+    url: "{{ discovery.authorization_endpoint }}"
+    query:
+      - {name: client_id, value: "{{ config.OIDC_CLIENT_ID }}"}
+      - {name: redirect_uri, value: "{{ redirect_uri }}"}
+      - {name: response_type, value: code}
+      - {name: scope, value: "{{ config.OIDC_SCOPE | default 'openid profile email' }}"}
+      - {name: state, value: "{{ state }}"}
+      - {name: code_challenge, value: "{{ verifier | pkce }}"}
+      - {name: code_challenge_method, value: S256}
+  - request: GET {{ authorize_url }}
+
+whoami:
+  - set: code
+    value: "{{ final_url | query 'code' }}"
+  - require: [code]
+    error: "Dependency-Track: the sign-in ended on {{ final_url }} with no code"
+  - request: POST {{ discovery.token_endpoint }}
+    name: POST the token endpoint
+    form:
+      grant_type: authorization_code
+      code: "{{ code }}"
+      redirect_uri: "{{ redirect_uri }}"
+      client_id: "{{ config.OIDC_CLIENT_ID }}"
+      code_verifier: "{{ verifier }}"
+    save:
+      id_token:
+        json: id_token
+      access_token:
+        json: access_token
+  - request: POST {{ api }}/api/v1/user/oidc/login
+    form:
+      idToken: "{{ id_token }}"
+      accessToken: "{{ access_token }}"
+    save:
+      jwt:
+        text: true
+  - require: [jwt]
+    error: "Dependency-Track: POST /api/v1/user/oidc/login answered no session token: {{ last }}"
+  - request: GET {{ api }}/api/v1/user/self
+    headers:
+      Authorization: "Bearer {{ jwt | trim }}"
+    save:
+      account:
+        json: email
+
+email: "{{ account }}"
