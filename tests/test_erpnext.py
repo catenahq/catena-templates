@@ -257,9 +257,11 @@ def _without_the_differences(slug: str) -> dict:
     hook, the groups the main address admits, the name and description labels
     and     the sign-ups the entry is made
     with), what the helpdesk closes (the web forms setting and its start
-    step, the site setting block_endpoints) and the quiesce block, which each
-    app declares on its own."""
+    step, the site setting block_endpoints), the websocket's start, which
+    only erpnext waits in for redis_socketio, and the quiesce block, which
+    each app declares on its own."""
     compose = copy.deepcopy(_compose(slug))
+    compose["services"]["websocket"]["command"] = "start"
     block = compose["x-catena"]
     block.pop("requires_catena", None)
     block.pop("quiesce", None)
@@ -291,6 +293,82 @@ def _without_the_differences(slug: str) -> dict:
 
 def test_the_two_composes_differ_only_where_the_apps_differ():
     assert _without_the_differences("erpnext") == _without_the_differences("erpnext-helpdesk")
+
+
+# The websocket's start: it waits for the Redis address the backend writes.
+
+WEBSOCKET_WAIT_APPS = ("erpnext",)
+each_websocket_wait_app = pytest.mark.parametrize("slug", WEBSOCKET_WAIT_APPS)
+SOCKETIO = "redis://redis-queue:6379"
+JQ_STUB = '''
+import json, sys
+try:
+    value = json.load(open(sys.argv[3])).get("redis_socketio")
+except Exception as error:
+    sys.exit(f"jq: {error}")
+if isinstance(value, str):
+    print(value)
+'''
+SLEEP_STUB = '''
+import json, pathlib, sys
+steps = pathlib.Path(sys.argv[1])
+config = pathlib.Path("sites/common_site_config.json")
+left = json.loads(steps.read_text())
+with open(sys.argv[2], "a") as log:
+    log.write("sleep\\n")
+if not left:
+    sys.exit(1)
+text = left.pop(0)
+steps.write_text(json.dumps(left))
+if text is None:
+    config.unlink(missing_ok=True)
+else:
+    config.write_text(text)
+'''
+
+
+def _websocket(slug: str, tmp_path: Path, first: str | None, later: list[str | None]) -> tuple[list[str], int]:
+    """The websocket's start with jq, sleep and node standing in as stubs: the
+    config holds `first`, and each sleep writes the next of `later`. Its output
+    lines and the number of sleeps."""
+    shell, flag, body = _compose(slug)["services"]["websocket"]["command"]
+    assert (shell, flag) == ("bash", "-c")
+    (tmp_path / "sites").mkdir()
+    if first is not None:
+        (tmp_path / "sites" / "common_site_config.json").write_text(first)
+    bin_dir = tmp_path / "bin"
+    bin_dir.mkdir()
+    (tmp_path / "steps.json").write_text(json.dumps(later))
+    for name, script in (("jq", JQ_STUB), ("sleep", SLEEP_STUB)):
+        (tmp_path / f"{name}.py").write_text(script)
+    (bin_dir / "jq").write_text(f'#!/bin/sh\nexec {sys.executable} {tmp_path}/jq.py "$@"\n')
+    (bin_dir / "sleep").write_text(f"#!/bin/sh\nexec {sys.executable} {tmp_path}/sleep.py "
+                                   f"{tmp_path}/steps.json {tmp_path}/sleeps\n")
+    for tool in ("jq", "sleep"):
+        (bin_dir / tool).chmod(0o755)
+    body = body.replace("$$", "$").replace("exec node /home/frappe/frappe-bench/apps/frappe/socketio.js",
+                                           'echo "node $(jq -r . sites/common_site_config.json)"')
+    run = subprocess.run([shell, flag, body], cwd=tmp_path, capture_output=True, text=True, timeout=30,
+                         env={"PATH": f"{bin_dir}:{os.environ['PATH']}"})
+    assert run.returncode == 0, run.stderr
+    sleeps = tmp_path / "sleeps"
+    return run.stdout.splitlines(), len(sleeps.read_text().splitlines()) if sleeps.exists() else 0
+
+
+@each_websocket_wait_app
+def test_the_websocket_starts_at_once_when_the_redis_address_is_set(slug, tmp_path):
+    lines, sleeps = _websocket(slug, tmp_path, json.dumps({"redis_socketio": SOCKETIO}), [])
+    assert lines == [f"node {SOCKETIO}"]
+    assert sleeps == 0
+
+
+@each_websocket_wait_app
+def test_the_websocket_waits_without_node_until_the_backend_writes_the_redis_address(slug, tmp_path):
+    unusable = ["{", json.dumps({}), json.dumps({"redis_socketio": None}), json.dumps({"redis_socketio": ""}),
+                json.dumps({"redis_socketio": 6379}), None]
+    lines, sleeps = _websocket(slug, tmp_path, None, [*unusable, json.dumps({"redis_socketio": SOCKETIO})])
+    assert lines == ["catena start: waiting for the backend to write redis_socketio", f"node {SOCKETIO}"]
+    assert sleeps == len(unusable) + 1
 
 
 # Keycloak sign-in: the labels, the scheduler's start and the users hook.
