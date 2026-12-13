@@ -385,11 +385,9 @@ def test_a_literal_level_on_a_database_or_a_cache_needs_no_comment(
     assert L.lint_all() == 0, capsys.readouterr().out
 
 
-def test_a_variable_the_block_does_not_declare_is_refused(monkeypatch, tmp_path, capsys):
+def test_a_level_variable_the_block_does_not_declare_is_core_supplied(monkeypatch, tmp_path, capsys):
     _synthetic_sources(monkeypatch, tmp_path, {}, _auto_update("${UPDATE_LEVEL:-major}", comment=""))
-    assert L.lint_all() == 1
-    assert ("synthetic-bad: the compose reads UPDATE_LEVEL and the block's env does not declare it"
-            in capsys.readouterr().out)
+    assert L.lint_all() == 0, capsys.readouterr().out
 
 
 def test_the_data_tier_match_reads_the_image_name_only():
@@ -468,8 +466,8 @@ def test_a_literal_auth_mode_with_no_comment_is_refused(monkeypatch, tmp_path, c
     ("${AUTH_MODE}", _mode_env("public"), "names AUTH_MODE with no default"),
     ("${AUTH_MODE:-publik}", _mode_env("publik"),
      "has the default 'publik', which is not one of admin-only, private, public"),
-    ("${AUTH_MODE:-public}", _LEVEL_ENV,
-     "reads AUTH_MODE and the block's env does not declare it as a setting"),
+    ("${AUTH_MODE:-public}", {"env": {"AUTH_MODE": {"generated": {"length": 8, "alphabet": "alnum"}}}},
+     "reads AUTH_MODE and the block's env declares it other than as a setting"),
     ("${AUTH_MODE:-public}", _mode_env("admin-only"),
      "reads public while AUTH_MODE is not set, and a new deploy writes 'admin-only'"),
     ("publik", _LEVEL_ENV, "is not one of admin-only, private, public; the host reads it as unknown"),
@@ -487,6 +485,11 @@ def test_a_mode_label_on_a_service_with_no_address_is_not_read(monkeypatch, tmp_
     compose = _auth_mode("publik").replace(
         '      - "vps.route.host=${DOMAIN_HOST}"\n      - "vps.route.port=80"\n', "")
     _synthetic_sources(monkeypatch, tmp_path, {}, compose, block=_LEVEL_ENV)
+    assert L.lint_all() == 0, capsys.readouterr().out
+
+
+def test_a_mode_variable_the_block_does_not_declare_is_core_supplied(monkeypatch, tmp_path, capsys):
+    _synthetic_sources(monkeypatch, tmp_path, {}, _auth_mode("${AUTH_MODE:-public}"), block=_LEVEL_ENV)
     assert L.lint_all() == 0, capsys.readouterr().out
 
 

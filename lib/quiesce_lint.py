@@ -48,11 +48,12 @@ run on every render. This module adds:
   - A vps.auto-update label holds a policy the update engine knows, or a
     variable with a level default. A service other than a database or a cache
     carries ${UPDATE_LEVEL:-major}, or a literal level with a comment beside the
-    label that names why it keeps it, and a compose that reads UPDATE_LEVEL
-    declares it in the block's env.
+    label that names why it keeps it. Core supplies UPDATE_LEVEL to a compose
+    that reads it; a block that declares it keeps its own declaration.
   - A vps.auth.mode label on an address holds a mode the host knows, or a
-    variable with a mode default that the block's env declares as a setting
-    with the same default. A literal mode carries a comment beside the label
+    variable with a mode default; core supplies AUTH_MODE to a compose that
+    reads it, and a block that declares it as a setting gives it the same
+    default. A literal mode carries a comment beside the label
     that names why the address keeps its access.
   - Sign-in labels sit on the main address's service, the only service
     the host reads them from: the one service carrying vps.route.host, or,
@@ -535,9 +536,6 @@ def lint_auto_update(entry) -> list[str]:
     commented = commented_label(text, "vps.auto-update")
     errors = []
     levels = ', '.join(sorted(AUTO_UPDATE_POLICIES))
-    if "${UPDATE_LEVEL" in text and "UPDATE_LEVEL" not in entry.env:
-        errors.append(f"{entry.slug}: the compose reads UPDATE_LEVEL and the block's env does not "
-                      f"declare it; add a setting with the default major")
     for name, service in (doc.get("services") or {}).items():
         value = service_labels(service or {}).get("vps.auto-update")
         if value is None:
@@ -570,7 +568,7 @@ AUTH_MODES = frozenset({"public", "private", "admin-only"})
 
 def lint_auth_mode(entry) -> list[str]:
     """The vps.auth.mode label of an address is a mode the host knows, or a
-    variable with a mode default that the block declares as a setting with
+    variable with a mode default; a block that declares the setting gives it
     the same default."""
     text = entry.compose_path.read_text(encoding="utf-8")
     doc = yaml.safe_load(text) or {}
@@ -600,9 +598,11 @@ def lint_auth_mode(entry) -> list[str]:
         if default not in AUTH_MODES:
             errors.append(f"{label} has the default {default!r}, which is not one of {modes}")
         spec = entry.env.get(key)
+        if spec is None:
+            continue
         if not isinstance(spec, dict) or "setting" not in spec:
-            errors.append(f"{label} reads {key} and the block's env does not declare it as a "
-                          f"setting; add a setting with the default {default}")
+            errors.append(f"{label} reads {key} and the block's env declares it other than as a "
+                          f"setting; make it a setting with the default {default}")
         elif str(spec["setting"].get("default", "")).strip() != default:
             errors.append(f"{label} reads {default} while {key} is not set, and a new deploy "
                           f"writes {spec['setting'].get('default')!r}; the two defaults must be equal")
