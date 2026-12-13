@@ -118,7 +118,7 @@ services:
           echo "catena start: waiting for the backend to write redis_socketio"
           until configured; do sleep 2; done
         fi
-        exec node /home/frappe/frappe-bench/apps/frappe/socketio.js
+        exec node apps/frappe/socketio.js
     environment: *frappe-env
     volumes:
       - sites:/home/frappe/frappe-bench/sites

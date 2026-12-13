@@ -346,7 +346,7 @@ def _websocket(slug: str, tmp_path: Path, first: str | None, later: list[str | N
                                    f"{tmp_path}/steps.json {tmp_path}/sleeps\n")
     for tool in ("jq", "sleep"):
         (bin_dir / tool).chmod(0o755)
-    body = body.replace("$$", "$").replace("exec node /home/frappe/frappe-bench/apps/frappe/socketio.js",
+    body = body.replace("$$", "$").replace("exec node apps/frappe/socketio.js",
                                            'echo "node $(jq -r . sites/common_site_config.json)"')
     run = subprocess.run([shell, flag, body], cwd=tmp_path, capture_output=True, text=True, timeout=30,
                          env={"PATH": f"{bin_dir}:{os.environ['PATH']}"})
