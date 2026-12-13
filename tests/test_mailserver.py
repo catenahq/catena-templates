@@ -99,8 +99,10 @@ def test_the_webmail_signs_in_with_its_own_client():
                   "vps.auth.oidc.redirect_uris=https://${DOMAIN_HOST}/index.php/login/oauth"):
         assert label in labels
     env = _compose()["services"]["roundcube"]["environment"]
-    assert {"OIDC_CLIENT_ID", "OIDC_CLIENT_SECRET", "OIDC_ISSUER_URL"} <= set(env)
-    assert not {k for k in _entry().env if k.startswith("OIDC_CLIENT") or k == "OIDC_ISSUER_URL"}
+    assert {"OIDC_CLIENT_ID", "OIDC_CLIENT_SECRET", "OIDC_AUTH_URL", "OIDC_TOKEN_URL",
+            "OIDC_USERINFO_URL"} <= set(env)
+    assert "OIDC_ISSUER_URL" not in env
+    assert not {k for k in _entry().env if k.startswith("OIDC_")}
 
 
 def test_the_webmail_sends_keycloak_its_https_return_address():
@@ -153,8 +155,7 @@ def test_dovecot_checks_a_token_at_the_realm_userinfo_endpoint(tmp_path):
     compose = _compose()["services"]["dms"]
     assert compose["environment"]["ENABLE_OAUTH2"] == "1"
     assert compose["environment"]["OAUTH2_INTROSPECTION_URL"] == "${OIDC_USERINFO_URL}"
-    default = _entry().block["env"]["OIDC_USERINFO_URL"]["setting"]["default"]
-    assert default.endswith("/realms/{{ keycloak_realm | default('vps') }}/protocol/openid-connect/userinfo")
+    assert "OIDC_USERINFO_URL" not in _entry().block["env"]
     assert "OIDC_INTROSPECTION_URL" not in _entry().block["env"]
     assert not {"OIDC_CLIENT_ID", "OIDC_CLIENT_SECRET", "OIDC_ISSUER_URL"} & set(compose["environment"])
     out = _start(tmp_path, OIDC_CLIENT_ID="app-catena-mailserver", OIDC_CLIENT_SECRET="s3cret",
