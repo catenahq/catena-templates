@@ -1,0 +1,113 @@
+name: app-tests
+
+# Runs the apps of a branch through the reusable app-tests workflow of
+# catenahq/contracts (its README.md, "App-tests workflow") on GitHub-hosted
+# runners: each app's job installs the newest Catena release's payload on its
+# runner and runs catena-app-test, and the verdict job combines the results.
+#
+# A person starts it from the Actions tab or with
+#   gh workflow run app-tests.yml --ref <branch> -f ids='["gatus"]'
+# on any branch but the default branch. post-status false, the default, leaves
+# the commit's app-tests status to the ops app tests. The default branch is
+# refused: there the verdict job writes the app issues the ops app tests also
+# write. The verdict job sends the event app-test back to this repository for
+# the apps with no result, up to the third attempt; that event runs this file
+# again with the payload's commit, branch, apps and attempt, on ubuntu-26.04.
+
+on:
+  workflow_dispatch:
+    inputs:
+      ids:
+        description: The apps to test, a JSON array of blueprints/<id> folder names.
+        type: string
+        default: '["gatus", "erpnext", "zammad"]'
+      runs-on:
+        description: Runner label of every job.
+        type: string
+        default: ubuntu-26.04
+      post-status:
+        description: true to post the verdict as the commit status app-tests.
+        type: boolean
+        default: false
+  repository_dispatch:
+    types: [app-test]
+
+permissions: {}
+
+jobs:
+  scope:
+    runs-on: ubuntu-26.04
+    timeout-minutes: 5
+    outputs:
+      ids: ${{ steps.scope.outputs.ids }}
+      sha: ${{ steps.scope.outputs.sha }}
+      ref: ${{ steps.scope.outputs.ref }}
+      attempt: ${{ steps.scope.outputs.attempt }}
+      prior: ${{ steps.scope.outputs.prior }}
+      post-status: ${{ steps.scope.outputs.post-status }}
+      runs-on: ${{ steps.scope.outputs.runs-on }}
+    steps:
+      - name: The run's commit, branch and apps
+        id: scope
+        env:
+          EVENT: ${{ github.event_name }}
+          DEFAULT_BRANCH: ${{ github.event.repository.default_branch }}
+          INPUT_IDS: ${{ inputs.ids }}
+          INPUT_RUNS_ON: ${{ inputs.runs-on }}
+          INPUT_POST_STATUS: ${{ inputs.post-status }}
+          RUN_SHA: ${{ github.sha }}
+          RUN_REF: ${{ github.ref_name }}
+          PAYLOAD_IDS: ${{ github.event.client_payload.ids }}
+          PAYLOAD_SHA: ${{ github.event.client_payload.sha }}
+          PAYLOAD_REF: ${{ github.event.client_payload.ref }}
+          PAYLOAD_ATTEMPT: ${{ github.event.client_payload.attempt }}
+          PAYLOAD_PRIOR: ${{ github.event.client_payload.prior }}
+          PAYLOAD_POST_STATUS: ${{ github.event.client_payload.post_status }}
+        run: |
+          set -euo pipefail
+          if [ "$EVENT" = repository_dispatch ]; then
+            ids="$PAYLOAD_IDS" sha="$PAYLOAD_SHA" ref="$PAYLOAD_REF"
+            attempt="$PAYLOAD_ATTEMPT" prior="$PAYLOAD_PRIOR" post="$PAYLOAD_POST_STATUS"
+            runs_on=ubuntu-26.04
+          else
+            ids="$INPUT_IDS" sha="$RUN_SHA" ref="$RUN_REF"
+            attempt=1 prior="" post="$INPUT_POST_STATUS"
+            runs_on="$INPUT_RUNS_ON"
+          fi
+          if [ "$ref" = "$DEFAULT_BRANCH" ]; then
+            echo "::error::$DEFAULT_BRANCH is refused: start the run on another branch (gh workflow run app-tests.yml --ref <branch>)"
+            exit 1
+          fi
+          jq -e 'type == "array" and length > 0 and all(.[]; type == "string" and test("^[a-z0-9][a-z0-9-]{0,62}$"))' \
+            <<< "$ids" > /dev/null || { echo "::error::ids is not a JSON array of app ids"; exit 1; }
+          [[ "$post" =~ ^(true|false)$ ]] || { echo "::error::post-status is not true or false"; exit 1; }
+          [[ "$runs_on" =~ ^[A-Za-z0-9._-]+$ ]] || { echo "::error::runs-on is not a runner label"; exit 1; }
+          {
+            echo "ids=$(jq -c . <<< "$ids")"
+            echo "sha=$sha"
+            echo "ref=$ref"
+            echo "attempt=$attempt"
+            echo "prior=$prior"
+            echo "post-status=$post"
+            echo "runs-on=$runs_on"
+          } >> "$GITHUB_OUTPUT"
+
+  app-tests:
+    needs: scope
+    uses: catenahq/contracts/.github/workflows/app-tests.yml@main
+    permissions:
+      contents: read
+      actions: read
+    with:
+      runs-on: ${{ needs.scope.outputs.runs-on }}
+      ids: ${{ needs.scope.outputs.ids }}
+      sha: ${{ needs.scope.outputs.sha }}
+      ref: ${{ needs.scope.outputs.ref }}
+      attempt: ${{ fromJSON(needs.scope.outputs.attempt) }}
+      prior: ${{ needs.scope.outputs.prior }}
+      post-status: ${{ fromJSON(needs.scope.outputs.post-status) }}
+    secrets:
+      DOCKERHUB_USERNAME: ${{ secrets.DOCKERHUB_USERNAME }}
+      DOCKERHUB_TOKEN: ${{ secrets.DOCKERHUB_TOKEN }}
+      RENOVATE_APP_CLIENT_ID: ${{ secrets.RENOVATE_APP_CLIENT_ID }}
+      RENOVATE_APP_PRIVATE_KEY: ${{ secrets.RENOVATE_APP_PRIVATE_KEY }}

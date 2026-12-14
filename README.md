@@ -680,6 +680,16 @@ branch, and reads the pushed tree through `TEMPLATES_ROOT` as data; the workflow
 file that runs is the pushed commit's own. The path end to end, the secrets and how to pause it
 are in ops `internal_docs/tools/app-ci.md`.
 
+`app-tests.yml` runs the apps of a branch on GitHub-hosted runners instead,
+through the reusable app-tests workflow of catenahq/contracts (its README.md,
+"App-tests workflow"). A person starts it on any branch but `main`, which it
+refuses:
+
+    gh workflow run app-tests.yml --ref <branch> -f ids='["gatus", "erpnext", "zammad"]'
+
+It posts no `app-tests` status unless `-f post-status=true` is given, and takes
+the event `app-test` the verdict sends back for the apps with no result.
+
 ## Versions
 
 No file holds a version string: versions are git tags. A tested app is tagged
