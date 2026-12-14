@@ -26,8 +26,6 @@ x-catena:
       managed: {expr: "{{ alert_intake_token_resources }}"}
     HUB_OIDC_SECRET:
       managed: {expr: "{{ beszel_oidc_client_secret | default('') }}"}
-    UPDATE_LEVEL:
-      setting: {default: "major", label: {en: "Automatic updates: major, minor, patch or off", fr: "Mises à jour automatiques : major, minor, patch ou off"}}
   secrets: [alert_intake_token_resources, beszel_oidc_client_secret]
   mail: true
   provides:
