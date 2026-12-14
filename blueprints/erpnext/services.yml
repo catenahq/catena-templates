@@ -76,6 +76,8 @@ services:
       UPSTREAM_REAL_IP_HEADER: X-Forwarded-For
       UPSTREAM_REAL_IP_RECURSIVE: "On"
       PROXY_READ_TIMEOUT: "120"
+      # Frappe builds the post-login address from X-Forwarded-Proto; the nginx of v16.63.0 and later keeps https only when this is on.
+      TRUST_UPSTREAM_FORWARDED_PROTO: "on"
       CLIENT_MAX_BODY_SIZE: 50m
     volumes:
       - sites:/home/frappe/frappe-bench/sites

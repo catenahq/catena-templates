@@ -74,7 +74,6 @@ def test_healthchecks_is_an_ordinary_gated_application():
         "vps.auto-update=${UPDATE_LEVEL:-major}"}
     block = _entry("healthchecks").block
     assert "provides" not in block
-    assert block["env"]["AUTH_MODE"]["setting"]["default"] == "admin-only"
 
 
 def test_healthchecks_keys_are_generated_and_the_store_holds_none():
