@@ -1401,7 +1401,7 @@ PORTAL = '<script>window["csrf_token"] = "tok123";</script>'
 TICKET_CALL = "/api/method/helpdesk.helpdesk.doctype.hd_ticket.api.new"
 OPTIONS = "/api/method/frappe.client.get_list"
 RATE = "/api/method/frappe.client.set_value"
-CUSTOMER = {("GET", "/helpdesk/my-tickets"): (200, PORTAL), ("GET", "/api/method/frappe.auth.get_logged_user"): (403, "{}"),
+CUSTOMER = {("GET", "/help/my-tickets"): (200, PORTAL), ("GET", "/api/method/frappe.auth.get_logged_user"): (403, "{}"),
             ("POST", ACCEPT): NOT_PERMITTED, ("POST", TICKET_CALL): (200, '{"message": {"name": 41}}'),
             ("GET", OPTIONS): (200, '{"message": [{"name": "Fixed"}]}'), ("POST", RATE): (200, '{"message": {}}')}
 
@@ -1436,7 +1436,7 @@ def test_no_customer_step_prints_the_cookies():
     for name in ("guard_refuses_a_call_outside_the_list", "portal_opens_and_forms_are_refused",
                  "customer_raises_and_rates_a_ticket"):
         run = _customer(name, {**CUSTOMER, ("GET", "/api/method/frappe.auth.get_logged_user"): (200, "x"),
-                               ("GET", "/helpdesk/my-tickets"): (500, "x")})
+                               ("GET", "/help/my-tickets"): (500, "x")})
         assert run.returncode != 0
         assert "zzz-session" not in run.stdout + run.stderr
 
@@ -1457,10 +1457,22 @@ def test_the_portal_step_leaves_the_forms_unchecked_while_they_are_on():
     assert [method for method, *_ in _Listener.seen] == ["GET"]
 
 
+def _portal(answer):
+    return {("GET", "/help/my-tickets"): answer, ("GET", "/helpdesk/my-tickets"): answer}
+
+
+def test_the_customer_steps_follow_the_portal_of_a_release_before_v16_63():
+    legacy = {key: value for key, value in CUSTOMER.items() if key != ("GET", "/help/my-tickets")}
+    legacy[("GET", "/helpdesk/my-tickets")] = (200, PORTAL)
+    for name in ("portal_opens_and_forms_are_refused", "customer_raises_and_rates_a_ticket"):
+        run = _customer(name, legacy)
+        assert run.returncode == 0, run.stderr
+
+
 @pytest.mark.parametrize("damage, why", [
-    ({("GET", "/helpdesk/my-tickets"): (403, "")}, "portal answered HTTP 403"),
-    ({("GET", "/helpdesk/my-tickets"): (302, "/login")}, "portal answered HTTP"),
-    ({("GET", "/helpdesk/my-tickets"): (200, "<html></html>")}, "no csrf_token"),
+    (_portal((403, "")), "portal answered HTTP 403"),
+    (_portal((302, "/login")), "portal answered HTTP"),
+    (_portal((200, "<html></html>")), "no csrf_token"),
     ({("POST", ACCEPT): (200, "{}")}, "accept on the issues form got HTTP 200"),
 ])
 def test_the_portal_step_fails_on_a_closed_portal_or_an_open_form(damage, why):
