@@ -257,9 +257,8 @@ def _without_the_differences(slug: str) -> dict:
     hook, the groups the main address admits, the name and description labels
     and     the sign-ups the entry is made
     with), what the helpdesk closes (the web forms setting and its start
-    step, the site setting block_endpoints), the quiesce block, which each
-    app declares on its own, and the frontend's TRUST_UPSTREAM_FORWARDED_PROTO,
-    which only the nginx template of the helpdesk's newer base image reads."""
+    step, the site setting block_endpoints) and the quiesce block, which each
+    app declares on its own."""
     compose = copy.deepcopy(_compose(slug))
     block = compose["x-catena"]
     block.pop("requires_catena", None)
@@ -268,7 +267,6 @@ def _without_the_differences(slug: str) -> dict:
     block.pop("access", None)
     block["hooks"].pop("users", None)
     frontend = compose["services"]["frontend"]
-    frontend["environment"].pop("TRUST_UPSTREAM_FORWARDED_PROTO", None)
     frontend["labels"] = [label for label in frontend["labels"]
                           if not label.startswith(("vps.auth.groups", "vps.auth.mode", "vps.homepage."))]
     scheduler = compose["services"]["scheduler"]
