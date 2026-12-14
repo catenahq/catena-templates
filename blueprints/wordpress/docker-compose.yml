@@ -1,34 +1,22 @@
 x-catena:
   schema: 2
-  requires_catena: 0.14.0
+  requires_catena: 0.15.1
   version_from: wp
   env:
     DOMAIN_HOST:
       setting: {default: "www.{{ cloudflare_zone }}"}
     WORDPRESS_HOSTNAME:
       managed: {expr: "www.{{ cloudflare_zone }}"}
-    WPMS_SMTP_PASS:
-      managed: {expr: "{{ smtp_password | default('') }}"}
     DB_PASSWORD:
       generated: {length: 32, alphabet: alnum}
     DB_ROOT_PASSWORD:
       generated: {length: 32, alphabet: alnum}
-    SMTP_RELAY_HOST:
-      managed: {expr: "{{ smtp_relay_host | default('') }}"}
-    SMTP_RELAY_PORT:
-      managed: {expr: "{{ smtp_relay_port | default('') }}"}
-    SMTP_RELAY_USER:
-      managed: {expr: "{{ smtp_relay_user | default('') }}"}
-    SMTP_RELAY_TLS:
-      managed: {expr: "{{ smtp_relay_tls | default('') }}"}
-    SMTP_RELAY_SENDER:
-      managed: {expr: "{{ smtp_relay_sender | default('') }}"}
-
     AUTH_MODE:
       setting: {default: "public", label: {en: "Access: public, private or admin-only", fr: "Accès : public, private ou admin-only"}}
     UPDATE_LEVEL:
       setting: {default: "major", label: {en: "Automatic updates: major, minor, patch or off", fr: "Mises à jour automatiques : major, minor, patch ou off"}}
-  secrets: [smtp_password]
+  # mail: true gives the SMTP_RELAY_* keys, filled from the server's mail relay.
+  mail: true
   # configure runs after every deploy (add, settings, start, update, rollback,
   # restore) once the install wizard has been run: it installs and activates
   # the curated plugins that are missing, enables the Redis object cache, seeds
@@ -210,7 +198,7 @@ services:
       # panel): WPMS_ON turns its constants on, and only the password is
       # one, so every other setting stays in its option. With the env
       # empty neither is defined and the plugin reads its own option.
-      WPMS_SMTP_PASS: ${WPMS_SMTP_PASS}
+      WPMS_SMTP_PASS: ${SMTP_RELAY_PASSWORD:-}
       WORDPRESS_CONFIG_EXTRA: |
         define( 'FORCE_SSL_ADMIN', true );
         if ( isset( $$_SERVER['HTTP_X_FORWARDED_PROTO'] ) && $$_SERVER['HTTP_X_FORWARDED_PROTO'] === 'https' ) {

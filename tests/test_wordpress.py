@@ -140,11 +140,11 @@ def test_the_body_parses_in_sh():
     subprocess.run(["sh", "-n", "-c", _body()], check=True)
 
 
-def test_the_relay_comes_from_settings_through_managed_values():
-    env = _entry().block["env"]
-    for key in RELAY:
-        assert "managed" in env[key]
-    assert "smtp_relay_host" in env["SMTP_RELAY_HOST"]["managed"]["expr"]
+def test_the_relay_comes_from_the_mail_declaration():
+    block = _entry().block
+    assert block["mail"] is True
+    assert not set(RELAY) & set(block["env"])
+    assert "secrets" not in block
 
 
 def test_the_curated_set_is_the_one_the_body_installs():
