@@ -15,7 +15,7 @@ import urllib.request
 #   HUB_OIDC_ISSUER, HUB_OIDC_SECRET
 #                               the hub's sign-in with Catena, when both are set
 #   SMTP_RELAY_HOST, SMTP_RELAY_PORT, SMTP_RELAY_USER, SMTP_RELAY_TLS,
-#   SMTP_RELAY_SENDER, SMTP_PASSWORD
+#   SMTP_RELAY_SENDER, SMTP_RELAY_PASSWORD
 #                               the outgoing mail chosen in Settings
 #   ALERT_URL, ALERT_TOKEN      the server's alert intake the hub's webhook posts to
 #   STATE_KEY                   keys the fingerprint of the mail password
@@ -309,7 +309,7 @@ def configure_smtp(token, written):
         port = int(os.environ.get("SMTP_RELAY_PORT", "").strip() or "587")
     except ValueError:
         port = 587
-    password = os.environ.get("SMTP_PASSWORD", "")
+    password = os.environ.get("SMTP_RELAY_PASSWORD", "")
     # tls is implicit TLS from the first byte (ssl); every other mode is STARTTLS.
     desired = {
         "enabled": bool(host),
