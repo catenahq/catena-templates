@@ -115,7 +115,7 @@ def test_actualbudget_export(tmp_path):
     env = (out / ".env").read_text()
     lines = env.splitlines()
     assert lines[lines.index("DOMAIN_HOST=") - 1].startswith("# DOMAIN_HOST:")
-    assert lines[-1] == "UPDATE_LEVEL=major"
+    assert lines[-1] == "DOMAIN_HOST="
     assert stat.S_IMODE((out / ".env").stat().st_mode) == 0o600
     assert export.to_fill == ["DOMAIN_HOST"]
 
