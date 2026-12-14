@@ -60,6 +60,11 @@ into the container, after every migration and from its scheduler, so a host
 without them fetches them again after each update. The smoke test fails when
 a migration downloads one.
 
+The backend stage starts from `frappe/base`, whose Debian packages are as old as
+that image. The build runs `apt-get update && apt-get upgrade -y` as root at the
+start of that stage and removes the apt lists, so the image carries the
+security fixes Debian has published at build time.
+
 ## When a new image is built
 
 `.github/workflows/erpnext-helpdesk-image.yml` runs daily and on a manual
