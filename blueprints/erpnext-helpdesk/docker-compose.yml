@@ -137,7 +137,7 @@ services:
   # before the app server starts. The image is built from catena-templates
   # images/erpnext-helpdesk.
   backend:
-    image: ghcr.io/catenahq/erpnext-helpdesk:v16.63.0-2
+    image: ghcr.io/catenahq/erpnext-helpdesk:v16.55.0-1
     deploy:
       restart_policy:
         condition: any
@@ -178,7 +178,6 @@ services:
       ERPNEXT_ADMIN_PASSWORD: ${ERPNEXT_ADMIN_PASSWORD}
       DB_ROOT_PASSWORD: ${DB_ROOT_PASSWORD}
       FRAPPE_APPS: ${FRAPPE_APPS:-erpnext,telephony,helpdesk}
-      GUNICORN_CMD_ARGS: "--access-logfile=- --access-logformat='catena-trace backend %(m)s %(U)s %(s)s %(L)s'"
     volumes:
       - sites:/home/frappe/frappe-bench/sites
       - logs:/home/frappe/frappe-bench/logs
@@ -188,25 +187,14 @@ services:
       - default
 
   frontend:
-    image: ghcr.io/catenahq/erpnext-helpdesk:v16.63.0-2
+    image: ghcr.io/catenahq/erpnext-helpdesk:v16.55.0-1
     deploy:
       restart_policy:
         condition: any
       placement:
         constraints:
           - node.labels.catena.role==data
-    command:
-      - bash
-      - -c
-      - |
-        cat > /etc/nginx/conf.d/00-catena-trace.conf <<'EOF'
-        map $$sent_http_location $$catena_location {
-          "~^(?<target>[^?#]*)" $$target;
-        }
-        log_format catena_trace 'catena-trace frontend $$request_method $$uri $$status $$request_time upstream=$$upstream_addr ustatus=$$upstream_status utime=$$upstream_response_time proto=$$proxy_x_forwarded_proto location=$$catena_location';
-        access_log /dev/stdout catena_trace;
-        EOF
-        exec nginx-entrypoint.sh
+    command: ["nginx-entrypoint.sh"]
     environment:
       BACKEND: backend:8000
       SOCKETIO: websocket:9000
@@ -216,9 +204,10 @@ services:
       UPSTREAM_REAL_IP_RECURSIVE: "On"
       PROXY_READ_TIMEOUT: "120"
       CLIENT_MAX_BODY_SIZE: 50m
-      # Traefik ends TLS and sends X-Forwarded-Proto: https. With "on" nginx
-      # passes it to the backend, which builds the address a sign-in returns
-      # to from it; with the template's default "off" that address is http.
+      # Traefik ends TLS and sends X-Forwarded-Proto: https; the image's nginx
+      # template passes it on to the backend only when this is on. The backend
+      # builds the address a sign-in returns to from it, so without it that
+      # address is http and the browser never reaches the app.
       TRUST_UPSTREAM_FORWARDED_PROTO: "on"
     volumes:
       - sites:/home/frappe/frappe-bench/sites
@@ -243,7 +232,7 @@ services:
   # bench config, then runs the Socket.IO server. Without the value,
   # socketio.js connects to 127.0.0.1:6379 and exits.
   websocket:
-    image: ghcr.io/catenahq/erpnext-helpdesk:v16.63.0-2
+    image: ghcr.io/catenahq/erpnext-helpdesk:v16.55.0-1
     deploy:
       restart_policy:
         condition: any
@@ -272,7 +261,7 @@ services:
       - default
 
   queue-default:
-    image: ghcr.io/catenahq/erpnext-helpdesk:v16.63.0-2
+    image: ghcr.io/catenahq/erpnext-helpdesk:v16.55.0-1
     deploy:
       restart_policy:
         condition: any
@@ -290,7 +279,7 @@ services:
       - default
 
   queue-short:
-    image: ghcr.io/catenahq/erpnext-helpdesk:v16.63.0-2
+    image: ghcr.io/catenahq/erpnext-helpdesk:v16.55.0-1
     deploy:
       restart_policy:
         condition: any
@@ -308,7 +297,7 @@ services:
       - default
 
   queue-long:
-    image: ghcr.io/catenahq/erpnext-helpdesk:v16.63.0-2
+    image: ghcr.io/catenahq/erpnext-helpdesk:v16.55.0-1
     deploy:
       restart_policy:
         condition: any
@@ -334,7 +323,7 @@ services:
   # ships a newer form file publishes it again. The client secret leaves the
   # environment before the scheduler runs.
   scheduler:
-    image: ghcr.io/catenahq/erpnext-helpdesk:v16.63.0-2
+    image: ghcr.io/catenahq/erpnext-helpdesk:v16.55.0-1
     deploy:
       restart_policy:
         condition: any
