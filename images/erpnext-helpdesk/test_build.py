@@ -546,6 +546,14 @@ def test_build_passes_the_frappe_tag_as_frappe_branch(spec, monkeypatch, tmp_pat
     assert [a["branch"] for a in sent] == ["v16.1.0", "develop", "v1.0.0"]
 
 
+def test_build_upgrades_the_packages_of_the_backend_stage(spec, monkeypatch, tmp_path):
+    _build(monkeypatch, tmp_path, "t1")
+    text = (tmp_path / "work" / "frappe_docker" / "images" / "layered" / "Containerfile").read_text()
+    assert "FROM x AS backend\n" + B.UPGRADE in text
+    assert B.UPGRADE.splitlines()[0] == "USER root"
+    assert "apt-get upgrade -y" in B.UPGRADE
+
+
 def test_build_fails_when_a_branch_moved_while_it_ran(spec, monkeypatch, tmp_path):
     with pytest.raises(SystemExit, match="telephony develop moved to t2"):
         _build(monkeypatch, tmp_path, "t2")
