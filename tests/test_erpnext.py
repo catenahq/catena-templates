@@ -267,6 +267,7 @@ def _without_the_differences(slug: str) -> dict:
     block.pop("access", None)
     block["hooks"].pop("users", None)
     frontend = compose["services"]["frontend"]
+    frontend["environment"].pop("TRUST_UPSTREAM_FORWARDED_PROTO", None)
     frontend["labels"] = [label for label in frontend["labels"]
                           if not label.startswith(("vps.auth.groups", "vps.auth.mode", "vps.homepage."))]
     scheduler = compose["services"]["scheduler"]
