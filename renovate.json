@@ -7,6 +7,12 @@
   },
   "packageRules": [
     {
+      "description": "app-main.yml calls this repository's own reusable workflows at @main (tests/test_app_main.py); Renovate does not pin them.",
+      "matchManagers": ["github-actions"],
+      "matchDepNames": ["catenahq/catena-templates"],
+      "enabled": false
+    },
+    {
       "matchManagers": ["npm"],
       "matchDepTypes": ["devDependencies"],
       "matchUpdateTypes": ["minor", "patch"],
