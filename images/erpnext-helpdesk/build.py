@@ -61,9 +61,9 @@ FRAPPE_SERVICES = ("backend", "frontend", "websocket", "queue-default", "queue-s
 # The last command of the builder stage's RUN in images/layered/Containerfile.
 # Build-time steps are appended to it, so removed files never reach a layer.
 ANCHOR = 'find apps -mindepth 1 -path "*/.git" | xargs rm -fr'
-# Build-only node_modules; Frappe's own run the websocket service.
-STRIP = ('find apps -mindepth 2 -maxdepth 4 -type d -name node_modules'
-         ' -not -path "apps/frappe/*" -prune -exec rm -rf {} +')
+# The websocket service uses Frappe's top-level dependency tree.
+STRIP = ('find apps -mindepth 2 -path apps/frappe/node_modules -prune'
+         ' -o -type d -name node_modules -prune -exec rm -rf {} +')
 # NLTK corpora an app loads at runtime, into the bench venv's nltk_data, which
 # NLTK searches. An app that finds none downloads them into its container.
 NLTK = ("env/bin/python -c \"import sys, nltk; [nltk.download(c, download_dir='env/nltk_data',"
