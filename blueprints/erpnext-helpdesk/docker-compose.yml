@@ -204,6 +204,11 @@ services:
       UPSTREAM_REAL_IP_RECURSIVE: "On"
       PROXY_READ_TIMEOUT: "120"
       CLIENT_MAX_BODY_SIZE: 50m
+      # Traefik ends TLS and sends X-Forwarded-Proto: https; the image's nginx
+      # template passes it on to the backend only when this is on. The backend
+      # builds the address a sign-in returns to from it, so without it that
+      # address is http and the browser never reaches the app.
+      TRUST_UPSTREAM_FORWARDED_PROTO: "on"
     volumes:
       - sites:/home/frappe/frappe-bench/sites
       - logs:/home/frappe/frappe-bench/logs
