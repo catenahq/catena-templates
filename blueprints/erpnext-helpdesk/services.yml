@@ -105,6 +105,9 @@ services:
       catena-network: {}
       default: {}
 
+  # Waits until the backend's start has written redis_socketio to the shared
+  # bench config, then runs the Socket.IO server. Without the value,
+  # socketio.js connects to 127.0.0.1:6379 and exits.
   websocket:
     image: ghcr.io/catenahq/erpnext-helpdesk:v16.55.0-1
     deploy:
@@ -113,7 +116,18 @@ services:
       placement:
         constraints:
           - node.labels.catena.role==data
-    command: ["node", "/home/frappe/frappe-bench/apps/frappe/socketio.js"]
+    command:
+      - bash
+      - -c
+      - |
+        configured() {
+          [ -n "$$(jq -r '.redis_socketio // empty | strings' sites/common_site_config.json 2>/dev/null)" ]
+        }
+        if ! configured; then
+          echo "catena start: waiting for the backend to write redis_socketio"
+          until configured; do sleep 2; done
+        fi
+        exec node apps/frappe/socketio.js
     environment: *frappe-env
     volumes:
       - sites:/home/frappe/frappe-bench/sites

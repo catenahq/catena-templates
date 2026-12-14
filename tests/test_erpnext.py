@@ -257,11 +257,9 @@ def _without_the_differences(slug: str) -> dict:
     hook, the groups the main address admits, the name and description labels
     and     the sign-ups the entry is made
     with), what the helpdesk closes (the web forms setting and its start
-    step, the site setting block_endpoints), the websocket's start, which
-    only erpnext waits in for redis_socketio, and the quiesce block, which
-    each app declares on its own."""
+    step, the site setting block_endpoints) and the quiesce block, which each
+    app declares on its own."""
     compose = copy.deepcopy(_compose(slug))
-    compose["services"]["websocket"]["command"] = "start"
     block = compose["x-catena"]
     block.pop("requires_catena", None)
     block.pop("quiesce", None)
@@ -297,8 +295,6 @@ def test_the_two_composes_differ_only_where_the_apps_differ():
 
 # The websocket's start: it waits for the Redis address the backend writes.
 
-WEBSOCKET_WAIT_APPS = ("erpnext",)
-each_websocket_wait_app = pytest.mark.parametrize("slug", WEBSOCKET_WAIT_APPS)
 SOCKETIO = "redis://redis-queue:6379"
 JQ_STUB = '''
 import json, sys
@@ -355,14 +351,14 @@ def _websocket(slug: str, tmp_path: Path, first: str | None, later: list[str | N
     return run.stdout.splitlines(), len(sleeps.read_text().splitlines()) if sleeps.exists() else 0
 
 
-@each_websocket_wait_app
+@each_app
 def test_the_websocket_starts_at_once_when_the_redis_address_is_set(slug, tmp_path):
     lines, sleeps = _websocket(slug, tmp_path, json.dumps({"redis_socketio": SOCKETIO}), [])
     assert lines == [f"node {SOCKETIO}"]
     assert sleeps == 0
 
 
-@each_websocket_wait_app
+@each_app
 def test_the_websocket_waits_without_node_until_the_backend_writes_the_redis_address(slug, tmp_path):
     unusable = ["{", json.dumps({}), json.dumps({"redis_socketio": None}), json.dumps({"redis_socketio": ""}),
                 json.dumps({"redis_socketio": 6379}), None]
