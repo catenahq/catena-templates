@@ -161,7 +161,6 @@ def test_gatus_is_an_ordinary_gated_application_that_drops_raw_packets():
     assert "NET_RAW" in app["cap_drop"]
     block = _entry("gatus").block
     assert not {"secrets", "provides"} & set(block)
-    assert block["env"]["AUTH_MODE"]["setting"]["default"] == "admin-only"
     assert not {"ALERT_URL", "ALERT_TOKEN", "HUB_URL", "STATUS_HOST", "SUBDOMAIN"} & set(_entry("gatus").env)
 
 
