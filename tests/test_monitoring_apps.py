@@ -378,4 +378,5 @@ def test_the_reserved_capabilities_of_the_contract_are_the_table_this_file_holds
 def test_core_writes_no_key_the_block_declares_and_the_block_declares_every_key_core_relies_on(slug):
     entry, wired = _entry(slug), _wired(slug)
     assert not set(wired["env_core_writes"]) & set(entry.env)
-    assert set(wired["env_declared"]) == set(entry.env)
+    # Core supplies UPDATE_LEVEL to every app, so a block need not declare it.
+    assert set(wired["env_declared"]) - {"UPDATE_LEVEL"} == set(entry.env)
