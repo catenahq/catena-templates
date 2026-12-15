@@ -44,6 +44,8 @@ env:
       note: "Used inside the signaling server alone, which takes the new value when the file is saved."
   TALK_LOG_LEVEL:
     setting: {default: "warn", label: {en: "Talk signaling server log level: warn, info or debug (debug shows the Janus offers and ICE candidates; set it back to warn afterwards)", fr: "Niveau de journal du serveur de signalisation Talk : warn, info ou debug (debug montre les offres Janus et les candidats ICE ; remettez warn ensuite)"}}
+  TALK_PUBLIC_IP:
+    managed: {expr: "{{ public_ip }}"}
   TURN_HOSTNAME:
     managed: {expr: "{{ provided.turn.host }}"}
   TURN_PORT:

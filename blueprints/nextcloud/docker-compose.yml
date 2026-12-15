@@ -45,6 +45,8 @@ x-catena:
         note: "Used inside the signaling server alone, which takes the new value when the file is saved."
     TALK_LOG_LEVEL:
       setting: {default: "warn", label: {en: "Talk signaling server log level: warn, info or debug (debug shows the Janus offers and ICE candidates; set it back to warn afterwards)", fr: "Niveau de journal du serveur de signalisation Talk : warn, info ou debug (debug montre les offres Janus et les candidats ICE ; remettez warn ensuite)"}}
+    TALK_PUBLIC_IP:
+      managed: {expr: "{{ public_ip }}"}
     TURN_HOSTNAME:
       managed: {expr: "{{ provided.turn.host }}"}
     TURN_PORT:
@@ -867,36 +869,31 @@ services:
   # participants).
   #
   # Image is the Nextcloud team's official All-In-One HPB bundle:
-  # signaling + janus + nats + an internal eturnal TURN, all under
-  # dinit in one container. Two design choices:
+  # signaling + janus + nats under dinit in one container. Janus runs with
+  # its stock configuration, which names no public address, so a client
+  # outside the server would be offered only the overlay address. The
+  # wrapper below therefore:
   #
-  #   1. Janus inside aio-talk takes its relay candidates from the call
-  #      relay application of this server (TURN_DOMAIN and TALK_PORT name
-  #      its address and its plain TURN port), because Janus has no public
-  #      address of its own. Its start.sh mints ephemeral HMAC-SHA1
-  #      credentials against TURN_SECRET, the secret the relay validates
-  #      with. Clients dialing Talk get the same relay from the configure
-  #      hook, which wires Talk to this service only while the relay runs.
-  #   2. start.sh refuses to start with an empty TURN_SECRET, and Janus
-  #      exits when TURN_DOMAIN does not resolve inside the container
-  #      (start.sh falls back to NC_DOMAIN when it is empty). When the
-  #      relay provides no secret, the wrapper below mints one and sets
-  #      TURN_DOMAIN to 127.0.0.1: Janus then points at aio-talk's bundled
-  #      eturnal, which listens on TALK_PORT inside the container's own
-  #      network namespace, and no name is resolved. Nothing is wired to
-  #      the service while no relay runs. With a relay, the bundled
-  #      eturnal is unused while TURN_DOMAIN resolves inside the container
-  #      (getent, as Janus resolves). When it does not resolve yet, the
-  #      wrapper logs the name and sets TURN_DOMAIN to 127.0.0.1 too: Janus
-  #      uses the bundled eturnal, which takes the same TURN_SECRET, and
-  #      calls get no relay until the service restarts with a name that
-  #      resolves.
+  #   1. publishes Janus's media ports, UDP 20000-20049, on the host (one
+  #      host-mode entry per port, as a swarm stack file allows), and
+  #      declares them in vps.expose.udp so Catena opens them;
+  #   2. writes into Janus's configuration the server's public address
+  #      (TALK_PUBLIC_IP) as nat_1_1_mapping, the container's own address
+  #      as ice_enforce_list (host-mode ports reach that interface only)
+  #      and the media port range;
+  #   3. mints the TURN_SECRET and sets the TALK_PORT that start.sh insists
+  #      on. Nothing in the container uses a call relay: Talk clients get
+  #      the relay from the configure hook.
+  #
+  # The service is pinned to the node that holds the public address, as the
+  # call relay is. The edit of the configuration is idempotent, so a
+  # restarted container (same writable layer) gets the same file.
   #
   # The image's entrypoint is /start.sh and its command the dinit line
   # below. Overriding the entrypoint drops the image's command, so both are
   # written out.
   #
-  # Public exposure: only the signaling HTTP endpoint (port 8081
+  # Public exposure: the signaling HTTP endpoint (port 8081
   # inside the container), the app's address at ${SIGNALING_HOSTNAME}.
   # It is open without the sign-in gate, since the signaling server
   # checks every caller itself; its welcome endpoint is the status check.
@@ -910,36 +907,104 @@ services:
     deploy:
       restart_policy:
         condition: any
+      placement:
+        constraints:
+          - node.labels.catena.role==data
     entrypoint:
       - /bin/sh
       - -ec
       - |
-        if [ -z "$${TURN_SECRET:-}" ]; then
-          TURN_SECRET=$$(openssl rand -hex 24)
-          TURN_DOMAIN=127.0.0.1
-          export TURN_SECRET TURN_DOMAIN
-        elif [ "$${TURN_DOMAIN:-}" != 127.0.0.1 ] && [ -n "$${TURN_DOMAIN:-}" ]; then
-          command -v getent >/dev/null || { echo "catena: getent is missing from the image" >&2; exit 1; }
-          if ! getent hosts "$$TURN_DOMAIN" >/dev/null; then
-            echo "catena: the call relay name $$TURN_DOMAIN does not resolve; Janus uses the bundled relay until the service restarts" >&2
-            TURN_DOMAIN=127.0.0.1
-            export TURN_DOMAIN
-          fi
-        fi
+        fail() { echo "catena: $$1" >&2; exit 1; }
+        [ -n "$${TALK_PUBLIC_IP:-}" ] || fail "TALK_PUBLIC_IP is empty; Janus cannot carry a call without a public address"
+        TURN_SECRET=$$(openssl rand -hex 24)
+        TALK_PORT=3478
+        export TURN_SECRET TALK_PORT
+        cfg=$$(sed -n 's/.*--config=\([^ "'"'"']*\).*/\1/p' /etc/dinit.d/janus | head -n 1)
+        [ -n "$$cfg" ] && [ -f "$$cfg" ] && [ -w "$$cfg" ] || fail "the Janus configuration named in /etc/dinit.d/janus is not found or not writable"
+        addr=$$(ip route get 1.1.1.1 | sed -n 's/.* src \([0-9.]*\).*/\1/p' | head -n 1)
+        [ -n "$$addr" ] || fail "the container address on the default route is not found"
+        tmp=$$(mktemp)
+        awk -v ip="$$TALK_PUBLIC_IP" -v addr="$$addr" '
+          function nat() {
+            print "nat: {"
+            print "\tnat_1_1_mapping = \"" ip "\""
+            print "\tice_enforce_list = \"" addr "\""
+            print "}"
+          }
+          skip { if ($$0 ~ /^[}]/) skip = 0; next }
+          $$0 ~ /^nat: *[{]/ { nat(); seen_nat = 1; skip = 1; next }
+          $$0 ~ /^[ \t]*rtp_port_range[ \t]*=/ { next }
+          $$0 ~ /^media: *[{]/ { print; print "\trtp_port_range = \"20000-20049\""; seen_media = 1; next }
+          { print }
+          END {
+            if (!seen_nat) nat()
+            if (!seen_media) { print "media: {"; print "\trtp_port_range = \"20000-20049\""; print "}" }
+          }
+        ' "$$cfg" > "$$tmp"
+        cat "$$tmp" > "$$cfg" || fail "the Janus configuration cannot be written"
+        rm -f "$$tmp"
         exec /start.sh "$$@"
       - sh
-    command: [dinit, --system, --container, nats-server, eturnal, janus, signaling]
+    command: [dinit, --system, --container, nats-server, janus, signaling]
+    ports:
+      - {target: 20000, published: 20000, protocol: udp, mode: host}
+      - {target: 20001, published: 20001, protocol: udp, mode: host}
+      - {target: 20002, published: 20002, protocol: udp, mode: host}
+      - {target: 20003, published: 20003, protocol: udp, mode: host}
+      - {target: 20004, published: 20004, protocol: udp, mode: host}
+      - {target: 20005, published: 20005, protocol: udp, mode: host}
+      - {target: 20006, published: 20006, protocol: udp, mode: host}
+      - {target: 20007, published: 20007, protocol: udp, mode: host}
+      - {target: 20008, published: 20008, protocol: udp, mode: host}
+      - {target: 20009, published: 20009, protocol: udp, mode: host}
+      - {target: 20010, published: 20010, protocol: udp, mode: host}
+      - {target: 20011, published: 20011, protocol: udp, mode: host}
+      - {target: 20012, published: 20012, protocol: udp, mode: host}
+      - {target: 20013, published: 20013, protocol: udp, mode: host}
+      - {target: 20014, published: 20014, protocol: udp, mode: host}
+      - {target: 20015, published: 20015, protocol: udp, mode: host}
+      - {target: 20016, published: 20016, protocol: udp, mode: host}
+      - {target: 20017, published: 20017, protocol: udp, mode: host}
+      - {target: 20018, published: 20018, protocol: udp, mode: host}
+      - {target: 20019, published: 20019, protocol: udp, mode: host}
+      - {target: 20020, published: 20020, protocol: udp, mode: host}
+      - {target: 20021, published: 20021, protocol: udp, mode: host}
+      - {target: 20022, published: 20022, protocol: udp, mode: host}
+      - {target: 20023, published: 20023, protocol: udp, mode: host}
+      - {target: 20024, published: 20024, protocol: udp, mode: host}
+      - {target: 20025, published: 20025, protocol: udp, mode: host}
+      - {target: 20026, published: 20026, protocol: udp, mode: host}
+      - {target: 20027, published: 20027, protocol: udp, mode: host}
+      - {target: 20028, published: 20028, protocol: udp, mode: host}
+      - {target: 20029, published: 20029, protocol: udp, mode: host}
+      - {target: 20030, published: 20030, protocol: udp, mode: host}
+      - {target: 20031, published: 20031, protocol: udp, mode: host}
+      - {target: 20032, published: 20032, protocol: udp, mode: host}
+      - {target: 20033, published: 20033, protocol: udp, mode: host}
+      - {target: 20034, published: 20034, protocol: udp, mode: host}
+      - {target: 20035, published: 20035, protocol: udp, mode: host}
+      - {target: 20036, published: 20036, protocol: udp, mode: host}
+      - {target: 20037, published: 20037, protocol: udp, mode: host}
+      - {target: 20038, published: 20038, protocol: udp, mode: host}
+      - {target: 20039, published: 20039, protocol: udp, mode: host}
+      - {target: 20040, published: 20040, protocol: udp, mode: host}
+      - {target: 20041, published: 20041, protocol: udp, mode: host}
+      - {target: 20042, published: 20042, protocol: udp, mode: host}
+      - {target: 20043, published: 20043, protocol: udp, mode: host}
+      - {target: 20044, published: 20044, protocol: udp, mode: host}
+      - {target: 20045, published: 20045, protocol: udp, mode: host}
+      - {target: 20046, published: 20046, protocol: udp, mode: host}
+      - {target: 20047, published: 20047, protocol: udp, mode: host}
+      - {target: 20048, published: 20048, protocol: udp, mode: host}
+      - {target: 20049, published: 20049, protocol: udp, mode: host}
     environment:
       # NEXTCLOUD_HOSTNAME owns the public Nextcloud URL; aio-talk
       # advertises this to clients as the parent app's identity.
       NC_DOMAIN: ${NEXTCLOUD_HOSTNAME}
       # Public hostname clients dial for the WSS signaling channel.
       TALK_HOST: ${SIGNALING_HOSTNAME}
-      # The relay Janus takes its relay candidates from: the address,
-      # plain TURN port and secret the call relay application provides.
-      TURN_DOMAIN: ${TURN_HOSTNAME:-}
-      TALK_PORT: ${TURN_PORT:-3478}
-      TURN_SECRET: ${TURN_SECRET:-}
+      # The address Janus offers to clients outside the server.
+      TALK_PUBLIC_IP: ${TALK_PUBLIC_IP:-}
       # Bearer secret between the signaling service and the Talk
       # backend. The configure hook passes this same value to
       # `occ talk:signaling:add`, so the two endpoints share the
@@ -963,6 +1028,7 @@ services:
       # Talk clients reach the signaling server with its own secret.
       - "vps.auth.mode=public"
       - "vps.health.path=/api/v1/welcome"
+      - "vps.expose.udp=20000-20049"
       - "vps.auto-update=${UPDATE_LEVEL:-major}"
     cap_drop:
       - NET_RAW
