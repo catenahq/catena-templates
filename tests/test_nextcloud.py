@@ -855,42 +855,60 @@ def _talk_hpb() -> dict:
 
 
 def _start_wrapper(tmp_path: Path, **env: str) -> subprocess.CompletedProcess:
-    """The wrapper of talk-hpb run against a /start.sh that prints the secret
-    and the arguments it gets."""
+    """The wrapper of talk-hpb run against a /start.sh that prints the secret, the
+    port and the arguments it gets, a fake `ip`, and a Janus configuration."""
     service = _talk_hpb()
     assert service["entrypoint"][:2] == ["/bin/sh", "-ec"]
     tmp_path.mkdir(parents=True, exist_ok=True)
     start = tmp_path / "start.sh"
-    start.write_text('#!/bin/sh\nprintf "secret=%s\\n" "$TURN_SECRET"\nprintf "arg=%s\\n" "$@"\n')
+    start.write_text('#!/bin/sh\nprintf "secret=%s\\n" "$TURN_SECRET"\nprintf "port=%s\\n" "$TALK_PORT"\nprintf "arg=%s\\n" "$@"\n')
     start.chmod(0o755)
-    body = service["entrypoint"][2].replace("$$", "$").replace("/start.sh", str(start))
+    bindir = tmp_path / "bin"
+    bindir.mkdir(exist_ok=True)
+    fake_ip = bindir / "ip"
+    fake_ip.write_text("#!/bin/sh\necho '1.1.1.1 via 10.0.0.1 dev eth0 src 10.0.0.5 uid 0'\n")
+    fake_ip.chmod(0o755)
+    cfg = tmp_path / "janus.jcfg"
+    cfg.write_text("general: {\n\tdebug_level = 4\n}\nnat: {\n\tstun_server = \"x\"\n}\nmedia: {\n\trtp_port_range = \"1-2\"\n}\n")
+    dinit = tmp_path / "janus.dinit"
+    dinit.write_text(f"command = /usr/bin/janus --config={cfg}\n")
+    body = (service["entrypoint"][2].replace("$$", "$").replace("/start.sh", str(start))
+            .replace("/etc/dinit.d/janus", str(dinit)))
     argv = ["sh", "-ec", body, *service["entrypoint"][3:], *service["command"]]
-    return subprocess.run(argv, capture_output=True, text=True, timeout=30,
-                          env={"PATH": os.environ["PATH"], **env})
+    run = subprocess.run(argv, capture_output=True, text=True, timeout=30,
+                         env={"PATH": f"{bindir}:{os.environ['PATH']}", **env})
+    run.cfg = cfg.read_text()
+    return run
 
 
-def test_the_talk_backend_takes_the_relay_the_env_gives_and_keeps_the_images_command():
+def test_the_talk_backend_takes_the_public_address_and_keeps_the_images_command():
     service = _talk_hpb()
     env = service["environment"]
-    assert env["TURN_DOMAIN"] == "${TURN_HOSTNAME:-}"
-    assert env["TALK_PORT"] == "${TURN_PORT:-3478}"
-    assert env["TURN_SECRET"] == "${TURN_SECRET:-}"
-    assert service["command"] == ["dinit", "--system", "--container", "nats-server", "eturnal", "janus", "signaling"]
+    assert env["TALK_PUBLIC_IP"] == "${TALK_PUBLIC_IP:-}"
+    assert "TURN_DOMAIN" not in env and "TURN_SECRET" not in env and "TALK_PORT" not in env
+    assert service["command"] == ["dinit", "--system", "--container", "nats-server", "janus", "signaling"]
     assert "TURN_STATIC_AUTH_SECRET" not in yaml.safe_dump(_compose())
 
 
-def test_the_talk_backend_starts_with_the_secret_of_the_relay(tmp_path):
-    run = _start_wrapper(tmp_path, TURN_SECRET="from-the-relay")
+def test_the_talk_backend_refuses_to_start_without_a_public_address(tmp_path):
+    run = _start_wrapper(tmp_path, TALK_PUBLIC_IP="")
+    assert run.returncode == 1 and "TALK_PUBLIC_IP is empty" in run.stderr
+
+
+def test_the_talk_backend_writes_the_public_address_into_janus(tmp_path):
+    run = _start_wrapper(tmp_path, TALK_PUBLIC_IP="203.0.113.7")
     assert run.returncode == 0, run.stderr
-    assert run.stdout.splitlines()[0] == "secret=from-the-relay"
-    assert run.stdout.splitlines()[1:] == ["arg=dinit", "arg=--system", "arg=--container", "arg=nats-server",
-                                           "arg=eturnal", "arg=janus", "arg=signaling"]
+    assert 'nat_1_1_mapping = "203.0.113.7"' in run.cfg and 'ice_enforce_list = "10.0.0.5"' in run.cfg
+    assert 'rtp_port_range = "20000-20049"' in run.cfg and "stun_server" not in run.cfg
+    assert run.stdout.splitlines()[1] == "port=3478"
+    assert run.stdout.splitlines()[2:] == ["arg=dinit", "arg=--system", "arg=--container", "arg=nats-server",
+                                           "arg=janus", "arg=signaling"]
 
 
-def test_the_talk_backend_mints_a_secret_when_there_is_no_relay(tmp_path):
+def test_the_talk_backend_mints_a_secret_at_each_start(tmp_path):
     secrets = set()
     for n in range(2):
-        run = _start_wrapper(tmp_path / str(n), TURN_SECRET="")
+        run = _start_wrapper(tmp_path / str(n), TALK_PUBLIC_IP="203.0.113.7")
         assert run.returncode == 0, run.stderr
         secrets.add(run.stdout.splitlines()[0])
     assert len(secrets) == 2
