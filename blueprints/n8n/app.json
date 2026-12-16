@@ -25,27 +25,27 @@
   "en": {
     "display_name": "n8n",
     "summary": "Connects apps and services into automated workflows built on a visual canvas.",
-    "what_it_is": "Workflow automation -- visually chain hundreds of integrations (APIs, apps, databases) into no-code/low-code workflows.",
+    "what_it_is": "Workflow automation: visually chain hundreds of integrations (APIs, apps, databases) into no-code/low-code workflows.",
     "replaces": [
       "Zapier",
       "Make (Integromat)",
       "Tray.io"
     ],
     "compose_description": "Workflow automation (400+ integrations). Replaces Zapier / Make.\n",
-    "setup_steps": "1. Press **Deploy application**. Wait ~1 min for Postgres + n8n to initialize; the **Logs** section shows the progress.\n2. Visit the n8n domain and create the owner account via the setup wizard.\n3. Invite additional users in n8n: **Settings** -> **Users** -> **Invite**. Each user receives an email invite.\n4. Start building workflows: **Workflows** -> **+ Add Workflow**. Browse the integrations library for pre-built nodes.\n",
-    "extra_notes": "**Note on sign-in.** n8n's community edition uses email/password user management with invite flows. OIDC and SAML are enterprise-gated, so SSO isn't available here -- each user maintains a per-app login. Fine for an automation team of 1-5 people.\n"
+    "setup_steps": "1. Deploy the application, then wait about a minute for Postgres + n8n to initialize; the **Logs** section shows the progress.\n2. Visit the n8n domain and create the owner account via the setup wizard.\n3. Invite additional users in n8n: **Settings** -> **Users** -> **Invite**. Each user receives an email invite.\n4. Start building workflows: **Workflows** -> **+ Add Workflow**. Browse the integrations library for pre-built nodes.\n",
+    "extra_notes": "**Note on sign-in.** n8n's community edition uses email/password user management with invite flows. OIDC and SAML are enterprise-gated, so SSO isn't available here, so each user maintains a per-app login. Fine for an automation team of one to five people.\n"
   },
   "fr": {
     "display_name": "n8n",
     "summary": "Relie des applications et des services en flux de travail automatis\u00e9s, construits sur un canevas visuel.",
-    "what_it_is": "Automatisation de flux de travail -- encha\u00eenez visuellement des centaines d'int\u00e9grations (APIs, apps, bases de donn\u00e9es) en workflows no-code/low-code.",
+    "what_it_is": "Automatisation de flux de travail : encha\u00eenez visuellement des centaines d'int\u00e9grations (APIs, apps, bases de donn\u00e9es) en workflows no-code/low-code.",
     "replaces": [
       "Zapier",
       "Make (Integromat)",
       "Tray.io"
     ],
     "compose_description": "Automatisation de workflows (400+ int\u00e9grations). Remplace Zapier / Make.\n",
-    "setup_steps": "1. Appuyez sur **D\u00e9ployer l'application**. Patientez ~1 min le temps que Postgres + n8n s'initialisent ; la section **Journaux** montre la progression.\n2. Visitez le domaine n8n et cr\u00e9ez le compte propri\u00e9taire via l'assistant.\n3. Invitez d'autres utilisateurs dans n8n : **Settings** -> **Users** -> **Invite**. Chaque utilisateur re\u00e7oit une invitation par courriel.\n4. Cr\u00e9ez des workflows : **Workflows** -> **+ Add Workflow**. Parcourez la biblioth\u00e8que d'int\u00e9grations pour les n\u0153uds pr\u00eats \u00e0 l'emploi.\n",
-    "extra_notes": "**\u00c0 propos de la connexion.** L'\u00e9dition communautaire de n8n utilise email/mot de passe avec des invitations. OIDC et SAML sont enterprise, donc le SSO n'est pas disponible ici -- chaque utilisateur garde une connexion sp\u00e9cifique. Convient \u00e0 une \u00e9quipe d'automatisation de 1-5 personnes.\n"
+    "setup_steps": "1. D\u00e9ployez l'application, puis patientez environ une minute le temps que Postgres + n8n s'initialisent ; la section **Journaux** montre la progression.\n2. Visitez le domaine n8n et cr\u00e9ez le compte propri\u00e9taire via l'assistant.\n3. Invitez d'autres utilisateurs dans n8n : **Settings** -> **Users** -> **Invite**. Chaque utilisateur re\u00e7oit une invitation par courriel.\n4. Cr\u00e9ez des workflows : **Workflows** -> **+ Add Workflow**. Parcourez la biblioth\u00e8que d'int\u00e9grations pour les n\u0153uds pr\u00eats \u00e0 l'emploi.\n",
+    "extra_notes": "**\u00c0 propos de la connexion.** L'\u00e9dition communautaire de n8n utilise email/mot de passe avec des invitations. OIDC et SAML sont enterprise, donc le SSO n'est pas disponible ici et chaque utilisateur garde une connexion sp\u00e9cifique. Convient \u00e0 une \u00e9quipe d'automatisation d'une \u00e0 cinq personnes.\n"
   }
 }
