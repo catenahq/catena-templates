@@ -7,8 +7,8 @@
   "frappe": {
     "repo": "https://github.com/frappe/frappe",
     "tags": "^v16\\.\\d+\\.\\d+$",
-    "version": "v16.65.0",
-    "sha": "314dec450f578db4f4cd1987b152563648b32010"
+    "version": "v16.66.0",
+    "sha": "e3c5247fffaa20697c84d6acbda7e3d493c01d21"
   },
   "apps": [
     {
@@ -22,7 +22,7 @@
       "name": "telephony",
       "repo": "https://github.com/frappe/telephony",
       "branch": "develop",
-      "sha": "99c0c3b2cbd70246ed33295ebe8548e2ddded17d"
+      "sha": "ce3eed5283b4145c4d9fd9e79f3fc24aff0a5896"
     },
     {
       "name": "helpdesk",
