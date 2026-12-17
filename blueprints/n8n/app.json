@@ -33,7 +33,7 @@
     ],
     "compose_description": "Workflow automation (400+ integrations). Replaces Zapier / Make.\n",
     "setup_steps": "1. Deploy the application, then wait about a minute for Postgres + n8n to initialize; the **Logs** section shows the progress.\n2. Visit the n8n domain and create the owner account via the setup wizard.\n3. Invite additional users in n8n: **Settings** -> **Users** -> **Invite**. Each user receives an email invite.\n4. Start building workflows: **Workflows** -> **+ Add Workflow**. Browse the integrations library for pre-built nodes.\n",
-    "extra_notes": "**Note on sign-in.** n8n's community edition uses email/password user management with invite flows. OIDC and SAML are enterprise-gated, so SSO isn't available here, so each user maintains a per-app login. Fine for an automation team of one to five people.\n"
+    "extra_notes": "**Note on sign-in.** n8n's community edition uses email/password user management with invite flows. OIDC and SAML are enterprise-gated, so SSO isn't available here and each user keeps a separate n8n login. Fine for an automation team of one to five people.\n"
   },
   "fr": {
     "display_name": "n8n",
