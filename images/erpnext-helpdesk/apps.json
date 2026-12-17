@@ -15,8 +15,8 @@
       "name": "erpnext",
       "repo": "https://github.com/frappe/erpnext",
       "tags": "^v16\\.\\d+\\.\\d+$",
-      "version": "v16.63.0",
-      "sha": "316a03a7b660b672b40f23c75c920128a924669e"
+      "version": "v16.64.0",
+      "sha": "d22758970c61af330a666f1e2720eb8ed78750c4"
     },
     {
       "name": "telephony",
