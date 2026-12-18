@@ -170,7 +170,7 @@ x-catena:
             *schedule*) ;;
             *) echo "the scheduler is not the container's first process" >&2; exit 1 ;;
           esac
-          exec /home/frappe/frappe-bench/env/bin/python - <<'PY'
+          exec ~frappe/frappe-bench/env/bin/python - <<'PY'
           import os
           import sys
           import urllib.error
