@@ -16,7 +16,7 @@ and, shared by apps and belonging to none, at the root of the tree:
 `pack` writes `x-catena:`, then every line of `x-catena.yml` indented two spaces, one
 empty line and `services.yml` as it is. An item of a hook list or of the lifecycle
 `before_update`, `migrate` or `after_update` that is the plain path of a script file
-(`- hooks/verify.js`, `- snippets/frappe-verify/2.bash`) becomes
+(`- hooks/verify.js`, `- snippets/frappe-verify/3.bash`) becomes
 `- - <interpreter>`, `  - <flag>`, `  - |` and the file's lines, each indented four past
 the dash and each `$` written `$$`; RUNS gives the interpreter and flag of an extension.
 A hook file is named after its hook or step and its ordinal in the list (`verify.js`,

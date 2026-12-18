@@ -27,7 +27,7 @@ sys.path.insert(0, str(ROOT))
 from lib import model, quiesce_lint  # noqa: E402
 
 SLUGS = ("erpnext", "erpnext-helpdesk")
-VENV_PYTHON = "/home/frappe/frappe-bench/env/bin/python"
+VENV_PYTHON = "~frappe/frappe-bench/env/bin/python"
 FRAPPE_SERVICES = ("backend", "frontend", "websocket", "queue-default", "queue-short",
                    "queue-long", "scheduler")
 
@@ -112,7 +112,7 @@ def _verify(slug: str, tmp_path: Path, *, process: str, answer: bytes, workers: 
         (stubs / "redis.py").write_text(
             "class Redis:\n"
             "    @staticmethod\n"
-            "    def from_url(url):\n"
+            "    def from_url(url, **options):\n"
             "        return url\n")
         (stubs / "rq.py").write_text(
             "class Worker:\n"
