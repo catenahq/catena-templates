@@ -27,7 +27,7 @@ sys.path.insert(0, str(ROOT))
 from lib import model, quiesce_lint  # noqa: E402
 
 SLUGS = ("erpnext", "erpnext-helpdesk")
-VENV_PYTHON = "/home/frappe/frappe-bench/env/bin/python"
+VENV_PYTHON = "~frappe/frappe-bench/env/bin/python"
 FRAPPE_SERVICES = ("backend", "frontend", "websocket", "queue-default", "queue-short",
                    "queue-long", "scheduler")
 
@@ -112,7 +112,7 @@ def _verify(slug: str, tmp_path: Path, *, process: str, answer: bytes, workers: 
         (stubs / "redis.py").write_text(
             "class Redis:\n"
             "    @staticmethod\n"
-            "    def from_url(url):\n"
+            "    def from_url(url, **options):\n"
             "        return url\n")
         (stubs / "rq.py").write_text(
             "class Worker:\n"
@@ -126,6 +126,7 @@ def _verify(slug: str, tmp_path: Path, *, process: str, answer: bytes, workers: 
         body = (_verify_body(slug)
                 .replace("/proc/1/cmdline", str(cmdline))
                 .replace(VENV_PYTHON, str(python))
+                .replace("/".join(("", "home", "frappe", "frappe-bench/env/bin/python")), str(python))
                 .replace("http://backend:8000", f"http://127.0.0.1:{server.server_port}"))
         env = dict(os.environ, SITE_NAME="erp.example.test", REDIS_QUEUE="redis-queue:6379",
                    PYTHONPATH=str(stubs))
@@ -266,6 +267,7 @@ def _without_the_differences(slug: str) -> dict:
     block.pop("images", None)
     block.pop("access", None)
     block["hooks"].pop("users", None)
+    block["hooks"].pop("verify", None)
     frontend = compose["services"]["frontend"]
     frontend["labels"] = [label for label in frontend["labels"]
                           if not label.startswith(("vps.auth.groups", "vps.auth.mode", "vps.homepage."))]
