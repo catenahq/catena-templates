@@ -126,6 +126,7 @@ def _verify(slug: str, tmp_path: Path, *, process: str, answer: bytes, workers: 
         body = (_verify_body(slug)
                 .replace("/proc/1/cmdline", str(cmdline))
                 .replace(VENV_PYTHON, str(python))
+                .replace("/home/frappe/frappe-bench/env/bin/python", str(python))
                 .replace("http://backend:8000", f"http://127.0.0.1:{server.server_port}"))
         env = dict(os.environ, SITE_NAME="erp.example.test", REDIS_QUEUE="redis-queue:6379",
                    PYTHONPATH=str(stubs))
@@ -266,6 +267,7 @@ def _without_the_differences(slug: str) -> dict:
     block.pop("images", None)
     block.pop("access", None)
     block["hooks"].pop("users", None)
+    block["hooks"].pop("verify", None)
     frontend = compose["services"]["frontend"]
     frontend["labels"] = [label for label in frontend["labels"]
                           if not label.startswith(("vps.auth.groups", "vps.auth.mode", "vps.homepage."))]

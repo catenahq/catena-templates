@@ -56,7 +56,7 @@ hooks:
   service: scheduler
   timeout_seconds: 120
   verify:
-    - snippets/frappe-verify/3.bash
+    - snippets/frappe-verify/2.bash
 data:
   db: {volume: db-data, upgrade: dump_restore}
 # sites holds the site's configuration and its attached files, which no new image rewrites;
