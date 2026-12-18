@@ -126,7 +126,7 @@ def _verify(slug: str, tmp_path: Path, *, process: str, answer: bytes, workers: 
         body = (_verify_body(slug)
                 .replace("/proc/1/cmdline", str(cmdline))
                 .replace(VENV_PYTHON, str(python))
-                .replace("/home/frappe/frappe-bench/env/bin/python", str(python))
+                .replace("/".join(("", "home", "frappe", "frappe-bench/env/bin/python")), str(python))
                 .replace("http://backend:8000", f"http://127.0.0.1:{server.server_port}"))
         env = dict(os.environ, SITE_NAME="erp.example.test", REDIS_QUEUE="redis-queue:6379",
                    PYTHONPATH=str(stubs))
