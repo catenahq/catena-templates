@@ -44,14 +44,14 @@ env:
       note: "Used inside the signaling server alone, which takes the new value when the file is saved."
   TALK_LOG_LEVEL:
     setting: {default: "warn", label: {en: "Talk signaling server log level: warn, info or debug (debug shows the Janus offers and ICE candidates; set it back to warn afterwards)", fr: "Niveau de journal du serveur de signalisation Talk : warn, info ou debug (debug montre les offres Janus et les candidats ICE ; remettez warn ensuite)"}}
-  TURN_HOSTNAME:
-    managed: {expr: "{{ provided.turn.host }}"}
-  TURN_PORT:
-    managed: {expr: "{{ provided.turn.port }}"}
-  TURN_TLS_PORT:
-    managed: {expr: "{{ provided.turn.tls_port }}"}
   TURN_SECRET:
-    managed: {expr: "{{ provided.turn.secret }}"}
+    generated:
+      length: 64
+      alphabet: alnum
+      applied_on_deploy: true
+      note: "Shared by Talk and the call relay of its signaling server; both take the new value when the file is saved."
+  TALK_PUBLIC_IP:
+    managed: {expr: "{{ public_ip }}"}
   WEBMAIL_HOSTNAME:
     setting: {default: "webmail.{{ cloudflare_zone }}"}
   ANTIVIRUS_HOST:
@@ -107,9 +107,10 @@ images:
 # restore) and wires Nextcloud to the rest of the server: Keycloak sign-in,
 # Mail, the virus scanner and the office editor the
 # applications on this server provide, Talk with its signaling server and the
-# call relay application, Nextcloud's outgoing mail from the server's mail
-# relay, and the Webmail link. Talk's relay and signaling entries are written
-# only while the relay application runs, and taken away when it goes; the
+# call relay bundled in it, Nextcloud's outgoing mail from the server's mail
+# relay, and the Webmail link. Talk's relay entries name the server's public
+# address and are written on every deploy; the entries an older deploy wired
+# from the call relay application are taken away; the
 # signaling entry waits up to 60 seconds for the signaling server to answer; the
 # mail settings follow the mail relay the same way; the entries written are
 # recorded in the app settings of "catena". It leaves with 0 whenever

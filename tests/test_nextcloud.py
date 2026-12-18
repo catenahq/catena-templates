@@ -24,7 +24,7 @@ ENV = {
     "OIDC_CLIENT_ID": "nextcloud", "OIDC_CLIENT_SECRET": "s3cr3t",
     "OIDC_ISSUER_URL": "https://auth.example.test/realms/vps/",
     "SIGNALING_HOSTNAME": "signaling.example.test", "SIGNALING_SECRET": "sig-secret",
-    "TURN_HOSTNAME": "turn.example.test", "TURN_PORT": "3478", "TURN_TLS_PORT": "5349",
+    "TALK_PUBLIC_IP": "203.0.113.7",
     "TURN_SECRET": "turn-secret",
     "WEBMAIL_HOSTNAME": "webmail.example.test",
     "ANTIVIRUS_HOST": "clamav", "ANTIVIRUS_PORT": "3310",
@@ -260,7 +260,7 @@ def test_the_values_the_hooks_read_come_from_the_env_file_not_the_container():
     app_env = _compose()["services"]["app"]["environment"]
     for key in ("OIDC_CLIENT_ID", "OIDC_CLIENT_SECRET", "OIDC_ISSUER_URL"):
         assert key not in env  # the settings sync is their one writer
-    for key in ("SIGNALING_HOSTNAME", "SIGNALING_SECRET", "TURN_HOSTNAME", "TURN_PORT", "TURN_TLS_PORT",
+    for key in ("SIGNALING_HOSTNAME", "SIGNALING_SECRET", "TALK_PUBLIC_IP",
                 "TURN_SECRET", "ANTIVIRUS_HOST", "ANTIVIRUS_PORT", "OFFICE_EDITOR", "OFFICE_URL", "OFFICE_JWT_SECRET"):
         assert key in env and key not in app_env
     assert not any(k.startswith("NEXTCLOUD_OIDC_") or k == "NEXTCLOUD_USER_OIDC_VERSION" for k in app_env)
@@ -362,14 +362,13 @@ def test_talk_is_given_the_relay_and_the_signaling_server(nc):
     run = nc.run("configure")
     assert run.returncode == 0, run.stderr
     assert _talk(nc) == {
-        "turn": [["turn", "turn.example.test:3478", "udp", "turn-secret"],
-                 ["turns", "turn.example.test:5349", "tcp", "turn-secret"]],
-        "stun": ["turn.example.test:3478"],
+        "turn": [["turn", "203.0.113.7:3480", "udp,tcp", ENV["TURN_SECRET"]]],
+        "stun": ["203.0.113.7:3480"],
         "signaling": [["https://signaling.example.test", "sig-secret"]],
     }
     config = nc.state["appconfig"]
-    assert config["catena/turn_wired"].startswith("turn.example.test 3478 5349 ")
-    assert "turn-secret" not in config["catena/turn_wired"]
+    assert config["catena/turn_wired"].startswith("203.0.113.7 3480 ")
+    assert ENV["TURN_SECRET"] not in config["catena/turn_wired"]
     assert config["catena/signaling_wired"].startswith("https://signaling.example.test ")
     assert "sig-secret" not in config["catena/signaling_wired"]
 
@@ -383,12 +382,11 @@ def test_a_second_configure_adds_nothing_twice(nc):
     assert not any(c.startswith(("talk:turn:add", "talk:stun:add", "talk:signaling:add")) for c in nc.calls())
 
 
-def test_a_changed_secret_or_port_replaces_the_entries_the_hook_wrote(nc):
+def test_a_changed_secret_or_address_replaces_the_entries_the_hook_wrote(nc):
     assert nc.run("configure").returncode == 0
-    assert nc.run("configure", TURN_SECRET="rotated", TURN_PORT="3479").returncode == 0
-    assert _talk(nc)["turn"] == [["turn", "turn.example.test:3479", "udp", "rotated"],
-                                 ["turns", "turn.example.test:5349", "tcp", "rotated"]]
-    assert _talk(nc)["stun"] == ["turn.example.test:3479"]
+    assert nc.run("configure", TURN_SECRET="rotated", TALK_PUBLIC_IP="203.0.113.8").returncode == 0
+    assert _talk(nc)["turn"] == [["turn", "203.0.113.8:3480", "udp,tcp", "rotated"]]
+    assert _talk(nc)["stun"] == ["203.0.113.8:3480"]
     assert nc.run("configure", SIGNALING_SECRET="sig-rotated").returncode == 0
     assert _talk(nc)["signaling"] == [["https://signaling.example.test", "sig-rotated"]]
 
@@ -396,17 +394,32 @@ def test_a_changed_secret_or_port_replaces_the_entries_the_hook_wrote(nc):
 def test_entries_left_by_a_failed_run_are_replaced_not_refused(nc):
     """Talk refuses to add an entry that exists; the hook removes the ones it is
     about to add, so a run that failed half way is mended by the next."""
-    _talk(nc)["turn"].append(["turn", "turn.example.test:3478", "udp", "stale"])
-    _talk(nc)["stun"].append("turn.example.test:3478")
+    _talk(nc)["turn"].append(["turn", "203.0.113.7:3480", "udp,tcp", "stale"])
+    _talk(nc)["stun"].append("203.0.113.7:3480")
     run = nc.run("configure")
     assert run.returncode == 0, run.stderr
-    assert _talk(nc)["turn"][0] == ["turn", "turn.example.test:3478", "udp", "turn-secret"]
-    assert _talk(nc)["stun"] == ["turn.example.test:3478"]
-    assert nc.state["appconfig"]["catena/turn_wired"].startswith("turn.example.test 3478 5349 ")
+    assert _talk(nc)["turn"][0] == ["turn", "203.0.113.7:3480", "udp,tcp", ENV["TURN_SECRET"]]
+    assert _talk(nc)["stun"] == ["203.0.113.7:3480"]
+    assert nc.state["appconfig"]["catena/turn_wired"].startswith("203.0.113.7 3480 ")
 
 
-def test_without_the_relay_talk_gets_no_relay_entry_but_keeps_the_signaling_entry(nc):
-    run = nc.run("configure", TURN_HOSTNAME="", TURN_PORT="", TURN_TLS_PORT="", TURN_SECRET="")
+def test_the_entries_of_the_call_relay_application_are_taken_away(nc):
+    """An earlier deploy wired the call relay application's address, UDP and TLS
+    ports; its record has four fields."""
+    _talk(nc)["turn"] += [["turn", "turn.example.test:3478", "udp", "old"],
+                          ["turns", "turn.example.test:5349", "tcp", "old"],
+                          ["turns", "turn.other.test:443", "tcp", "mine"]]
+    _talk(nc)["stun"].append("turn.example.test:3478")
+    nc.state["appconfig"]["catena/turn_wired"] = "turn.example.test 3478 5349 0123456789abcdef"
+    run = nc.run("configure")
+    assert run.returncode == 0, run.stderr
+    assert _talk(nc)["turn"] == [["turns", "turn.other.test:443", "tcp", "mine"],
+                                 ["turn", "203.0.113.7:3480", "udp,tcp", ENV["TURN_SECRET"]]]
+    assert _talk(nc)["stun"] == ["203.0.113.7:3480"]
+
+
+def test_without_the_relay_values_talk_gets_no_relay_entry_but_keeps_the_signaling_entry(nc):
+    run = nc.run("configure", TALK_PUBLIC_IP="", TURN_SECRET="")
     assert run.returncode == 0, run.stderr
     assert nc.state["apps"]["spreed"] == "enabled"
     assert _talk(nc) == {"turn": [], "stun": [], "signaling": [["https://signaling.example.test", "sig-secret"]]}
@@ -415,11 +428,11 @@ def test_without_the_relay_talk_gets_no_relay_entry_but_keeps_the_signaling_entr
     assert not any(c.startswith(("talk:turn", "talk:stun")) for c in nc.calls() if "delete" in c or "add" in c)
 
 
-def test_a_relay_that_goes_takes_its_entries_away_and_leaves_an_administrators(nc):
+def test_relay_values_that_go_take_the_entries_away_and_leave_an_administrators(nc):
     assert nc.run("configure").returncode == 0
     _talk(nc)["turn"].append(["turns", "turn.other.test:443", "tcp", "mine"])
     _talk(nc)["signaling"].append(["wss://own.example.test", "own"])
-    run = nc.run("configure", TURN_HOSTNAME="", TURN_PORT="", TURN_TLS_PORT="", TURN_SECRET="")
+    run = nc.run("configure", TALK_PUBLIC_IP="", TURN_SECRET="")
     assert run.returncode == 0, run.stderr
     assert _talk(nc) == {"turn": [["turns", "turn.other.test:443", "tcp", "mine"]], "stun": [],
                          "signaling": [["https://signaling.example.test", "sig-secret"],
@@ -453,7 +466,7 @@ def test_a_signaling_server_that_answers_within_the_wait_is_wired(nc):
 
 def test_without_the_relay_values_the_signaling_server_is_still_waited_for(nc):
     nc.state["signaling_up"] = False
-    assert nc.run("configure", TURN_HOSTNAME="", TURN_SECRET="").returncode == 0
+    assert nc.run("configure", TALK_PUBLIC_IP="", TURN_SECRET="").returncode == 0
     assert nc.state["signaling_probes"] == 13
 
 
@@ -854,47 +867,22 @@ def _talk_hpb() -> dict:
     return _compose()["services"]["talk-hpb"]
 
 
-def _start_wrapper(tmp_path: Path, **env: str) -> subprocess.CompletedProcess:
-    """The wrapper of talk-hpb run against a /start.sh that prints the secret
-    and the arguments it gets."""
-    service = _talk_hpb()
-    assert service["entrypoint"][:2] == ["/bin/sh", "-ec"]
-    tmp_path.mkdir(parents=True, exist_ok=True)
-    start = tmp_path / "start.sh"
-    start.write_text('#!/bin/sh\nprintf "secret=%s\\n" "$TURN_SECRET"\nprintf "arg=%s\\n" "$@"\n')
-    start.chmod(0o755)
-    body = service["entrypoint"][2].replace("$$", "$").replace("/start.sh", str(start))
-    argv = ["sh", "-ec", body, *service["entrypoint"][3:], *service["command"]]
-    return subprocess.run(argv, capture_output=True, text=True, timeout=30,
-                          env={"PATH": os.environ["PATH"], **env})
-
-
-def test_the_talk_backend_takes_the_relay_the_env_gives_and_keeps_the_images_command():
+def test_the_talk_backend_runs_the_bundled_relay_on_the_port_the_hook_wires():
     service = _talk_hpb()
     env = service["environment"]
-    assert env["TURN_DOMAIN"] == "${TURN_HOSTNAME:-}"
-    assert env["TALK_PORT"] == "${TURN_PORT:-3478}"
-    assert env["TURN_SECRET"] == "${TURN_SECRET:-}"
+    assert "entrypoint" not in service
     assert service["command"] == ["dinit", "--system", "--container", "nats-server", "eturnal", "janus", "signaling"]
-    assert "TURN_STATIC_AUTH_SECRET" not in yaml.safe_dump(_compose())
+    assert env["TALK_PORT"] == "3480" and env["TURN_SECRET"] == "${TURN_SECRET}"
+    assert "TURN_DOMAIN" not in env and "TURN_STATIC_AUTH_SECRET" not in yaml.safe_dump(_compose())
+    assert re.search(r"^RELAY_PORT=3480$", _body("configure"), re.M)
 
 
-def test_the_talk_backend_starts_with_the_secret_of_the_relay(tmp_path):
-    run = _start_wrapper(tmp_path, TURN_SECRET="from-the-relay")
-    assert run.returncode == 0, run.stderr
-    assert run.stdout.splitlines()[0] == "secret=from-the-relay"
-    assert run.stdout.splitlines()[1:] == ["arg=dinit", "arg=--system", "arg=--container", "arg=nats-server",
-                                           "arg=eturnal", "arg=janus", "arg=signaling"]
-
-
-def test_the_talk_backend_mints_a_secret_when_there_is_no_relay(tmp_path):
-    secrets = set()
-    for n in range(2):
-        run = _start_wrapper(tmp_path / str(n), TURN_SECRET="")
-        assert run.returncode == 0, run.stderr
-        secrets.add(run.stdout.splitlines()[0])
-    assert len(secrets) == 2
-    assert all(len(s) > len("secret=") + 32 for s in secrets)
+def test_the_relay_port_is_published_in_host_mode_over_tcp_and_udp_and_declared():
+    service = _talk_hpb()
+    assert sorted((p["protocol"], p["published"], p["target"], p["mode"]) for p in service["ports"]) == [
+        ("tcp", 3480, 3480, "host"), ("udp", 3480, 3480, "host")]
+    assert "vps.expose.tcp=3480" in service["labels"] and "vps.expose.udp=3480" in service["labels"]
+    assert service["deploy"]["placement"]["constraints"] == ["node.labels.catena.role==data"]
 
 
 def test_each_generated_value_says_what_a_change_does():
