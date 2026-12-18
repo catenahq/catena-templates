@@ -47,7 +47,7 @@ hooks:
   users:
     - hooks/users.bash
   verify:
-    - snippets/frappe-verify/2.bash
+    - snippets/frappe-verify/3.bash
 data:
   db: {volume: db-data, upgrade: dump_restore}
 # sites holds the site's configuration and its attached files, which no new image rewrites;
