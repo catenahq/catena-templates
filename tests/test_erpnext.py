@@ -112,7 +112,7 @@ def _verify(slug: str, tmp_path: Path, *, process: str, answer: bytes, workers: 
         (stubs / "redis.py").write_text(
             "class Redis:\n"
             "    @staticmethod\n"
-            "    def from_url(url):\n"
+            "    def from_url(url, **options):\n"
             "        return url\n")
         (stubs / "rq.py").write_text(
             "class Worker:\n"
