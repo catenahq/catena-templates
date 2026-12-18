@@ -15,13 +15,13 @@
     "hostname_baked": true
   },
   "sizing": {
-    "idle_ram_mb": null,
-    "peak_ram_mb": 1536,
+    "idle_ram_mb": 2100,
+    "peak_ram_mb": 3100,
     "idle_cpu_pct": null,
     "peak_cpu_pct": null,
     "disk_baseline_mb": null,
-    "notes": "Zammad (Rails + Postgres + Elasticsearch + Redis) sizes around the\nElastic JVM heap; budget room for it. Conservative pre-launch\nestimate, not yet a measured value.",
-    "notes_fr": "Zammad (Rails + Postgres + Elasticsearch + Redis) se dimensionne\nautour du heap JVM d'Elastic ; pr\u00e9voyez de la marge. Estimation\nprudente pr\u00e9-lancement, pas encore une mesure r\u00e9elle."
+    "notes": "Zammad (Rails + Postgres + Elasticsearch + Redis) sizes around the\nElastic JVM heap; budget room for it. Idles at about 2.1 GB and\npeaks at about 3.1 GB, measured.",
+    "notes_fr": "Zammad (Rails + Postgres + Elasticsearch + Redis) se dimensionne\nautour du heap JVM d'Elastic ; pr\u00e9voyez de la marge. Au repos environ 2,1 Go,\npic \u00e0 environ 3,1 Go, mesur\u00e9s."
   },
   "en": {
     "display_name": "Zammad",
@@ -34,7 +34,7 @@
     ],
     "compose_description": "Ticket-first help desk. Replaces Zendesk / Freshdesk.\n",
     "setup_steps": "1. Deploy the application. The first deploy is slow (2-3 min): Elasticsearch and Rails migrations run on startup; the **Logs** section shows the progress.\n2. Visit the Zammad domain. Complete the setup wizard (admin account, organization name), keeping the system URL it proposes: Keycloak returns the browser to that address.\n3. Within a few minutes of the first deploy, the server creates Zammad's own sign-in entry in Keycloak and writes its values (`OIDC_CLIENT_ID`, `OIDC_ISSUER_URL`; the entry is a public client, with no secret) into its settings file. Zammad applies them on its restart, and its login page then offers **Keycloak**.\n4. A person signing in with Keycloak for the first time gets Zammad's default role, Customer; an administrator gives the Agent role under **Users** in the admin settings. A Keycloak sign-in whose email matches an existing Zammad account is linked to that account.\n",
-    "extra_notes": "**Resource note:** Zammad bundles Elasticsearch which reserves about 1.5 GB RAM. Zammad alongside other apps needs a VPS with at least 4 GB.\n"
+    "extra_notes": "**Resource note:** Zammad bundles Elasticsearch which reserves about 1.5 GB RAM. The app idles at about 2.1 GB and peaks at about 3.1 GB; alongside other apps it needs a VPS with at least 6 GB.\n"
   },
   "fr": {
     "display_name": "Zammad",
@@ -47,6 +47,6 @@
     ],
     "compose_description": "Helpdesk orient\u00e9 tickets. Remplace Zendesk / Freshdesk.\n",
     "setup_steps": "1. D\u00e9ployez l'application. Le premier d\u00e9ploiement est lent (2-3 min) : Elasticsearch et les migrations Rails se lancent au d\u00e9marrage ; la section **Journaux** montre la progression.\n2. Visitez le domaine Zammad. Compl\u00e9tez l'assistant de configuration (compte admin, nom d'organisation) en gardant l'URL syst\u00e8me qu'il propose : Keycloak renvoie le navigateur \u00e0 cette adresse.\n3. Dans les minutes qui suivent le premier d\u00e9ploiement, le serveur cr\u00e9e l'entr\u00e9e de connexion propre \u00e0 Zammad dans Keycloak et inscrit ses valeurs (`OIDC_CLIENT_ID`, `OIDC_ISSUER_URL` ; l'entr\u00e9e est un client public, sans secret) dans son fichier de r\u00e9glages. Zammad les applique \u00e0 son red\u00e9marrage, et sa page de connexion propose alors **Keycloak**.\n4. Une personne qui se connecte avec Keycloak pour la premi\u00e8re fois re\u00e7oit le r\u00f4le par d\u00e9faut de Zammad, Customer ; un administrateur donne le r\u00f4le Agent sous **Users** dans les r\u00e9glages d'administration. Une connexion Keycloak dont l'adresse courriel correspond \u00e0 un compte Zammad existant est li\u00e9e \u00e0 ce compte.\n",
-    "extra_notes": "**Ressources :** Zammad int\u00e8gre Elasticsearch qui r\u00e9serve environ 1,5 GB de RAM. Zammad avec d'autres apps demande un VPS d'au moins 4 GB.\n"
+    "extra_notes": "**Ressources :** Zammad int\u00e8gre Elasticsearch qui r\u00e9serve environ 1,5 GB de RAM. L'app tourne \u00e0 environ 2,1 GB au repos et monte \u00e0 environ 3,1 GB ; avec d'autres apps elle demande un VPS d'au moins 6 GB.\n"
   }
 }
