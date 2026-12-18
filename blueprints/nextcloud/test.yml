@@ -16,7 +16,10 @@
 # auth.<the zone of the Nextcloud address> resolves from the app container, ask occ
 # for user_oidc enabled at a release of major 8 from 8.11.0 (the configure hook's
 # USER_OIDC_VERSION) and the provider keycloak; the step prints a skip line and passes
-# when the name does not resolve. Every step waits until status.php reports Nextcloud
+# when the name does not resolve. The last asserts record user_oidc as 8.10.0 and then
+# 9.0.0 in its app config and run the app's configure hook (run_hook), which refuses
+# each with exit 1 and its "user_oidc <version> is installed" line; they then put the
+# real version back and the hook passes with exit 0. Every step waits until status.php reports Nextcloud
 # installed and out of maintenance mode (occ status, the lifecycle ready question, also
 # passes before the install), then runs curl inside the app container against its own
 # Apache. The configure hook installs Talk and user_oidc from the app store and leaves
@@ -412,3 +415,80 @@ assert:
         echo "user_oidc check ok: version $have, provider keycloak listed"
     expect_stdout_contains: "user_oidc check "
     timeout_s: 660
+
+  - name: user_oidc_older_release_is_recorded
+    type: docker_exec
+    container: "{{ container_app }}"
+    command:
+      - sh
+      - -c
+      - |
+        set -eu
+        ready() { php -r '$s = json_decode(@file_get_contents("http://localhost/status.php")); exit($s && $s->installed === true && $s->maintenance === false ? 0 : 1);'; }
+        occ() { if [ "$(id -u)" -eq 0 ]; then su -s /bin/sh www-data -c "php /var/www/html/occ $*"; else php /var/www/html/occ "$@"; fi; }
+        waited=0
+        until ready; do
+          [ "$waited" -lt 600 ] || { echo "Nextcloud was not installed and out of maintenance mode within 600 s" >&2; exit 1; }
+          sleep 5
+          waited=$((waited + 5))
+        done
+        real=$(occ config:app:get user_oidc installed_version 2>/dev/null || true)
+        [ -n "$real" ] || { echo "user_oidc is not installed" >&2; exit 1; }
+        if [ -z "$(occ config:app:get catena user_oidc_real_version 2>/dev/null || true)" ]; then
+          occ config:app:set catena user_oidc_real_version --value "$real" >/dev/null
+        fi
+        occ config:app:set user_oidc installed_version --value 8.10.0 >/dev/null
+        echo "user_oidc recorded as 8.10.0, installed is $real"
+    expect_stdout_contains: "user_oidc recorded as 8.10.0"
+    timeout_s: 660
+
+  - name: configure_hook_refuses_the_older_user_oidc
+    type: run_hook
+    hook: configure
+    expect_exit_code: 1
+    expect_stdout_contains: "user_oidc 8.10.0 is installed"
+    timeout_s: 1200
+
+  - name: user_oidc_other_major_release_is_recorded
+    type: docker_exec
+    container: "{{ container_app }}"
+    command:
+      - sh
+      - -c
+      - |
+        set -eu
+        occ() { if [ "$(id -u)" -eq 0 ]; then su -s /bin/sh www-data -c "php /var/www/html/occ $*"; else php /var/www/html/occ "$@"; fi; }
+        occ config:app:set user_oidc installed_version --value 9.0.0 >/dev/null
+        echo "user_oidc recorded as 9.0.0"
+    expect_stdout_contains: "user_oidc recorded as 9.0.0"
+    timeout_s: 60
+
+  - name: configure_hook_refuses_the_other_major_user_oidc
+    type: run_hook
+    hook: configure
+    expect_exit_code: 1
+    expect_stdout_contains: "user_oidc 9.0.0 is installed"
+    timeout_s: 1200
+
+  - name: user_oidc_pinned_release_is_restored
+    type: docker_exec
+    container: "{{ container_app }}"
+    command:
+      - sh
+      - -c
+      - |
+        set -eu
+        occ() { if [ "$(id -u)" -eq 0 ]; then su -s /bin/sh www-data -c "php /var/www/html/occ $*"; else php /var/www/html/occ "$@"; fi; }
+        real=$(occ config:app:get catena user_oidc_real_version 2>/dev/null || true)
+        [ -n "$real" ] || { echo "no installed version was recorded to restore" >&2; exit 1; }
+        occ config:app:set user_oidc installed_version --value "$real" >/dev/null
+        occ config:app:delete catena user_oidc_real_version >/dev/null
+        echo "user_oidc restored to $real"
+    expect_stdout_contains: "user_oidc restored to "
+    timeout_s: 60
+
+  - name: configure_hook_accepts_the_pinned_user_oidc
+    type: run_hook
+    hook: configure
+    expect_exit_code: 0
+    timeout_s: 1200
