@@ -258,12 +258,13 @@ def _without_the_differences(slug: str) -> dict:
     hook, the groups the main address admits, the name and description labels
     and     the sign-ups the entry is made
     with), what the helpdesk closes (the web forms setting and its start
-    step, the site setting block_endpoints) and the quiesce block, which each
+    step, the site setting block_endpoints), the quiesce block and the probe, which each
     app declares on its own."""
     compose = copy.deepcopy(_compose(slug))
     block = compose["x-catena"]
     block.pop("requires_catena", None)
     block.pop("quiesce", None)
+    block.pop("probe", None)
     block.pop("images", None)
     block.pop("access", None)
     block["hooks"].pop("users", None)
