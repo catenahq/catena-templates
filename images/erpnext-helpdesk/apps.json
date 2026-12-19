@@ -7,8 +7,8 @@
   "frappe": {
     "repo": "https://github.com/frappe/frappe",
     "tags": "^v16\\.\\d+\\.\\d+$",
-    "version": "v16.66.0",
-    "sha": "e3c5247fffaa20697c84d6acbda7e3d493c01d21"
+    "version": "v16.67.1",
+    "sha": "ecba56a120e6b251d74146d4f7727887222973db"
   },
   "apps": [
     {
