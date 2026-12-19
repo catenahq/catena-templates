@@ -378,10 +378,27 @@
     "probe": {
       "type": "object",
       "additionalProperties": false,
-      "required": ["service"],
       "description": "How the boot probe checks the application: it starts service alone, with no environment unless env_file is set, capped at memory, and runs check in it until it exits 0 or timeout_seconds pass. Without check, lifecycle.ready answers, which then names the same service. A block holds no $ and names no image of its file.",
       "properties": {
         "service": { "type": "string", "minLength": 1, "description": "Compose service the probe starts." },
+        "services": {
+          "type": "array",
+          "minItems": 1,
+          "description": "Services the probe starts, in this order, after the databases and before service and the verify hook's own container; a block with a verify hook may list them and name no service, and then sets no check, user, memory or env_file.",
+          "items": {
+            "type": "object",
+            "additionalProperties": false,
+            "required": ["service"],
+            "properties": {
+              "service": { "type": "string", "minLength": 1, "description": "Compose service to start." },
+              "memory": {
+                "type": "string",
+                "pattern": "^(?:[1-9][0-9]{0,2}|1[0-9]{3}|20[0-3][0-9]|204[0-8])m$|^[12]g$",
+                "description": "Memory cap of the service: a size in m or g, at most 2g."
+              }
+            }
+          }
+        },
         "user": { "type": "string", "description": "User to exec the check as." },
         "memory": {
           "type": "string",
@@ -392,7 +409,7 @@
           "type": "integer",
           "minimum": 1,
           "maximum": 600,
-          "description": "How long the check is tried before the probe gives up."
+          "description": "How long the check, or the verify hook of the app's own container, is tried before the probe gives up."
         },
         "check": {
           "$ref": "#/$defs/argv",

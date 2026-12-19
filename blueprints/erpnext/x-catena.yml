@@ -1,5 +1,5 @@
 schema: 2
-requires_catena: 0.14.0
+requires_catena: 0.16.2
 env:
   DOMAIN_HOST:
     setting: {default: "erp.{{ cloudflare_zone }}"}
@@ -31,6 +31,17 @@ lifecycle:
     - ["bench", "set-maintenance-mode", "off"]
     - snippets/frappe-wait-ping/1.js
   timeout_seconds: 3600
+# The verify hook needs the app server, both Redis services and the queue workers
+# running; the probe starts them in this order, the backend's start waiting for both Redis services.
+probe:
+  timeout_seconds: 600
+  services:
+    - service: redis-cache
+    - service: redis-queue
+    - {service: backend, memory: 1536m}
+    - service: queue-default
+    - service: queue-short
+    - service: queue-long
 # Once its start has finished, the scheduler's process is the container's first
 # process, so an exec into it proves it runs; while the start waits for the
 # backend the first process is bash. From there the check asks the app server

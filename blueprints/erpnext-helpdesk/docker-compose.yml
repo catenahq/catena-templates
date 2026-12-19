@@ -1,6 +1,6 @@
 x-catena:
   schema: 2
-  requires_catena: 0.14.0
+  requires_catena: 0.16.2
   env:
     DOMAIN_HOST:
       setting: {default: "desk.{{ cloudflare_zone }}"}
@@ -59,6 +59,17 @@ x-catena:
             process.exit(1);
           })();
     timeout_seconds: 3600
+  # The verify hook needs the app server, both Redis services and the queue workers
+  # running; the probe starts them in this order, the backend's start waiting for both Redis services.
+  probe:
+    timeout_seconds: 600
+    services:
+      - service: redis-cache
+      - service: redis-queue
+      - {service: backend, memory: 1536m}
+      - service: queue-default
+      - service: queue-short
+      - service: queue-long
   images:
     backend:
       rule: {kind: build_suffix, registry: ghcr.io, repo: catenahq/erpnext-helpdesk, tag_pattern: 'v16\.\d+\.\d+-\d+'}
