@@ -18,6 +18,9 @@
 # {{ container_* }} is resolved from `docker ps` before invoking.
 
 id: postiz
+# The four postiz images are about 1.5-1.65 GiB each and the update and rollback legs
+# hold two of them at once, so the test VM gets more than the default memory.
+test_vm_mb: 8192
 description: >-
   The account catena-<run>@catena.test signs in to Postiz and its organization lists
   exactly one signature fixture-<run>, before and after the backup, the restore and
