@@ -34,7 +34,8 @@
     "beszel",
     "gatus",
     "dependency-track",
-    "jotty"
+    "jotty",
+    "forgejo"
   ],
   "sizing": {
     "last_measured_at": "2026-04-29",
