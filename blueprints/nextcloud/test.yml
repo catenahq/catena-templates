@@ -282,7 +282,7 @@ assert:
           waited=$((waited + 5))
         done
         # The hook records what it wired in the catena app config (the signaling entry as
-        # "<url> <secret digest>", the relay as "<host> <port> <tls port> <secret digest>"),
+        # "<url> <secret digest>", the relay as "<host> <port> <secret digest>"),
         # so Talk is given time to hold the entry and its secret is compared to that digest.
         waited=0
         until sig=$(occ config:app:get catena signaling_wired 2>/dev/null) && [ -n "$sig" ]; do
@@ -301,10 +301,9 @@ assert:
         turn=$(occ talk:turn:list --output=json 2>&1) || true
         if [ -n "$relay" ]; then
           set -- $relay
-          for want in "$1:$2" "$1:$3"; do
-            printf '%s' "$turn" | grep -qF "$want" || { echo "Talk lists no call relay entry $want: $(printf '%s' "$turn" | tail -n 3)" >&2; exit 1; }
-          done
-          printf '%s' "$turn" | DIGEST="$4" php -r '$d = json_decode(stream_get_contents(STDIN), true); foreach ($d ?: [] as $e) { if (substr(hash("sha256", $e["secret"] ?? ""), 0, 16) !== getenv("DIGEST")) exit(2); }' \
+          want="$1:$2"
+          printf '%s' "$turn" | grep -qF "$want" || { echo "Talk lists no call relay entry $want: $(printf '%s' "$turn" | tail -n 3)" >&2; exit 1; }
+          printf '%s' "$turn" | DIGEST="$3" php -r '$d = json_decode(stream_get_contents(STDIN), true); foreach ($d ?: [] as $e) { if (substr(hash("sha256", $e["secret"] ?? ""), 0, 16) !== getenv("DIGEST")) exit(2); }' \
             || { echo "Talk holds a call relay secret other than the recorded one" >&2; exit 1; }
           echo "Talk wiring: signaling server and call relay $1"
         else

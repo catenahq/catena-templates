@@ -45,14 +45,14 @@ x-catena:
         note: "Used inside the signaling server alone, which takes the new value when the file is saved."
     TALK_LOG_LEVEL:
       setting: {default: "warn", label: {en: "Talk signaling server log level: warn, info or debug (debug shows the Janus offers and ICE candidates; set it back to warn afterwards)", fr: "Niveau de journal du serveur de signalisation Talk : warn, info ou debug (debug montre les offres Janus et les candidats ICE ; remettez warn ensuite)"}}
-    TURN_HOSTNAME:
-      managed: {expr: "{{ provided.turn.host }}"}
-    TURN_PORT:
-      managed: {expr: "{{ provided.turn.port }}"}
-    TURN_TLS_PORT:
-      managed: {expr: "{{ provided.turn.tls_port }}"}
     TURN_SECRET:
-      managed: {expr: "{{ provided.turn.secret }}"}
+      generated:
+        length: 64
+        alphabet: alnum
+        applied_on_deploy: true
+        note: "Shared by Talk and the call relay of its signaling server; both take the new value when the file is saved."
+    TALK_PUBLIC_IP:
+      managed: {expr: "{{ public_ip }}"}
     WEBMAIL_HOSTNAME:
       setting: {default: "webmail.{{ cloudflare_zone }}"}
     ANTIVIRUS_HOST:
@@ -108,9 +108,10 @@ x-catena:
   # restore) and wires Nextcloud to the rest of the server: Keycloak sign-in,
   # Mail, the virus scanner and the office editor the
   # applications on this server provide, Talk with its signaling server and the
-  # call relay application, Nextcloud's outgoing mail from the server's mail
-  # relay, and the Webmail link. Talk's relay and signaling entries are written
-  # only while the relay application runs, and taken away when it goes; the
+  # call relay bundled in it, Nextcloud's outgoing mail from the server's mail
+  # relay, and the Webmail link. Talk's relay entries name the server's public
+  # address and are written on every deploy; the entries an older deploy wired
+  # from the call relay application are taken away; the
   # signaling entry waits up to 60 seconds for the signaling server to answer; the
   # mail settings follow the mail relay the same way; the entries written are
   # recorded in the app settings of "catena". It leaves with 0 whenever
@@ -204,29 +205,36 @@ x-catena:
             occ config:system:set external_sites 0 redirect --value true --type boolean
           }
 
-          # The Talk entries of the call relay: host, ports and a digest of the
-          # secret, recorded once written so a changed relay replaces them and a
-          # removed relay takes them away.
+          # The Talk entries of the relay bundled in the signaling service: the
+          # server's public address, the relay port (TCP and UDP, as published by the
+          # talk-hpb service) and a digest of the secret, recorded once written so a
+          # changed address or secret replaces them. An older record has four fields
+          # (host, UDP port, TLS port, digest): its entries come from the call relay
+          # application, and its "turns" entry is taken away too.
+          RELAY_PORT=3480
           turn_record() {
-            printf '%s %s %s %s' "$$TURN_HOSTNAME" "$$TURN_PORT" "$$TURN_TLS_PORT" "$$(printf %s "$$TURN_SECRET" | sha256sum | cut -c1-16)"
+            printf '%s %s %s' "$$TALK_PUBLIC_IP" "$$RELAY_PORT" "$$(printf %s "$$TURN_SECRET" | sha256sum | cut -c1-16)"
           }
           unwire_turn() {
             set -- $$(occ config:app:get catena turn_wired 2>/dev/null || true)
-            [ "$$#" -eq 4 ] || return 0
-            occ talk:turn:delete turn "$$1:$$2" udp &&
-            occ talk:turn:delete turns "$$1:$$3" tcp &&
-            occ talk:stun:delete "$$1:$$2" &&
+            case "$$#" in
+              0) return 0 ;;
+              4) occ talk:turn:delete turn "$$1:$$2" udp &&
+                 occ talk:turn:delete turns "$$1:$$3" tcp &&
+                 occ talk:stun:delete "$$1:$$2" ;;
+              3) occ talk:turn:delete turn "$$1:$$2" udp,tcp &&
+                 occ talk:stun:delete "$$1:$$2" ;;
+              *) return 0 ;;
+            esac &&
             occ config:app:delete catena turn_wired
           }
           wire_turn() {
             [ "$$(occ config:app:get catena turn_wired 2>/dev/null || true)" != "$$(turn_record)" ] || return 0
             unwire_turn &&
-            occ talk:turn:delete turn "$$TURN_HOSTNAME:$$TURN_PORT" udp &&
-            occ talk:turn:delete turns "$$TURN_HOSTNAME:$$TURN_TLS_PORT" tcp &&
-            occ talk:stun:delete "$$TURN_HOSTNAME:$$TURN_PORT" &&
-            occ talk:turn:add turn "$$TURN_HOSTNAME:$$TURN_PORT" udp --secret="$$TURN_SECRET" &&
-            occ talk:turn:add turns "$$TURN_HOSTNAME:$$TURN_TLS_PORT" tcp --secret="$$TURN_SECRET" &&
-            occ talk:stun:add "$$TURN_HOSTNAME:$$TURN_PORT" &&
+            occ talk:turn:delete turn "$$TALK_PUBLIC_IP:$$RELAY_PORT" udp,tcp &&
+            occ talk:stun:delete "$$TALK_PUBLIC_IP:$$RELAY_PORT" &&
+            occ talk:turn:add turn "$$TALK_PUBLIC_IP:$$RELAY_PORT" udp,tcp --secret="$$TURN_SECRET" &&
+            occ talk:stun:add "$$TALK_PUBLIC_IP:$$RELAY_PORT" &&
             occ config:app:set catena turn_wired --value "$$(turn_record)"
           }
           # The signaling server entry, recorded the same way: Talk adds a
@@ -419,7 +427,7 @@ x-catena:
           fi
 
           if ensure_app spreed; then
-            if [ -n "$${TURN_HOSTNAME:-}" ] && [ -n "$${TURN_SECRET:-}" ]; then
+            if [ -n "$${TALK_PUBLIC_IP:-}" ] && [ -n "$${TURN_SECRET:-}" ]; then
               step "the Talk relay entries" wire_turn
             else
               step "the Talk relay entries removal" unwire_turn
@@ -867,37 +875,28 @@ services:
   # participants).
   #
   # Image is the Nextcloud team's official All-In-One HPB bundle:
-  # signaling + janus + nats + an internal eturnal TURN, all under
-  # dinit in one container. Two design choices:
+  # signaling + janus + nats + an eturnal TURN relay, all under dinit in
+  # one container, run as Nextcloud All-in-One runs it. Janus has no public
+  # address of its own and offers its container address only; a client
+  # reaches it through the bundled relay, which sits in the same container
+  # and whose peer allow-list holds the container's own address:
   #
-  #   1. Janus inside aio-talk takes its relay candidates from the call
-  #      relay application of this server (TURN_DOMAIN and TALK_PORT name
-  #      its address and its plain TURN port), because Janus has no public
-  #      address of its own. Its start.sh mints ephemeral HMAC-SHA1
-  #      credentials against TURN_SECRET, the secret the relay validates
-  #      with. Clients dialing Talk get the same relay from the configure
-  #      hook, which wires Talk to this service only while the relay runs.
-  #   2. start.sh refuses to start with an empty TURN_SECRET, and Janus
-  #      exits when TURN_DOMAIN does not resolve inside the container
-  #      (start.sh falls back to NC_DOMAIN when it is empty). When the
-  #      relay provides no secret, the wrapper below mints one and sets
-  #      TURN_DOMAIN to 127.0.0.1: Janus then points at aio-talk's bundled
-  #      eturnal, which listens on TALK_PORT inside the container's own
-  #      network namespace, and no name is resolved. Nothing is wired to
-  #      the service while no relay runs. With a relay, the bundled
-  #      eturnal is unused while TURN_DOMAIN resolves inside the container
-  #      (getent, as Janus resolves). When it does not resolve yet, the
-  #      wrapper logs the name and sets TURN_DOMAIN to 127.0.0.1 too: Janus
-  #      uses the bundled eturnal, which takes the same TURN_SECRET, and
-  #      calls get no relay until the service restarts with a name that
-  #      resolves.
+  #   1. The relay listens on TALK_PORT, TCP and UDP, published in host
+  #      mode on the node that holds the public address (the same port
+  #      number as in the configure hook). Both entries are declared in
+  #      vps.expose so Catena opens them.
+  #   2. start.sh takes the relay's secret from TURN_SECRET, a value the
+  #      server generates and keeps in the app's .env; the configure hook
+  #      passes the same secret to Talk with TALK_PUBLIC_IP and the port,
+  #      so Talk hands clients the relay at the server's public address.
+  #      start.sh refuses to start without TURN_SECRET or TALK_PORT.
   #
-  # The image's entrypoint is /start.sh and its command the dinit line
-  # below. Overriding the entrypoint drops the image's command, so both are
-  # written out.
+  # The image's entrypoint is /start.sh. The command is written out
+  # (it is the image's own).
   #
-  # Public exposure: only the signaling HTTP endpoint (port 8081
-  # inside the container), the app's address at ${SIGNALING_HOSTNAME}.
+  # Public exposure: the signaling HTTP endpoint (port 8081
+  # inside the container), the app's address at ${SIGNALING_HOSTNAME},
+  # and the relay port.
   # It is open without the sign-in gate, since the signaling server
   # checks every caller itself; its welcome endpoint is the status check.
   #
@@ -910,36 +909,22 @@ services:
     deploy:
       restart_policy:
         condition: any
-    entrypoint:
-      - /bin/sh
-      - -ec
-      - |
-        if [ -z "$${TURN_SECRET:-}" ]; then
-          TURN_SECRET=$$(openssl rand -hex 24)
-          TURN_DOMAIN=127.0.0.1
-          export TURN_SECRET TURN_DOMAIN
-        elif [ "$${TURN_DOMAIN:-}" != 127.0.0.1 ] && [ -n "$${TURN_DOMAIN:-}" ]; then
-          command -v getent >/dev/null || { echo "catena: getent is missing from the image" >&2; exit 1; }
-          if ! getent hosts "$$TURN_DOMAIN" >/dev/null; then
-            echo "catena: the call relay name $$TURN_DOMAIN does not resolve; Janus uses the bundled relay until the service restarts" >&2
-            TURN_DOMAIN=127.0.0.1
-            export TURN_DOMAIN
-          fi
-        fi
-        exec /start.sh "$$@"
-      - sh
+      placement:
+        constraints:
+          - node.labels.catena.role==data
     command: [dinit, --system, --container, nats-server, eturnal, janus, signaling]
+    ports:
+      - {target: 3480, published: 3480, protocol: tcp, mode: host}
+      - {target: 3480, published: 3480, protocol: udp, mode: host}
     environment:
       # NEXTCLOUD_HOSTNAME owns the public Nextcloud URL; aio-talk
       # advertises this to clients as the parent app's identity.
       NC_DOMAIN: ${NEXTCLOUD_HOSTNAME}
       # Public hostname clients dial for the WSS signaling channel.
       TALK_HOST: ${SIGNALING_HOSTNAME}
-      # The relay Janus takes its relay candidates from: the address,
-      # plain TURN port and secret the call relay application provides.
-      TURN_DOMAIN: ${TURN_HOSTNAME:-}
-      TALK_PORT: ${TURN_PORT:-3478}
-      TURN_SECRET: ${TURN_SECRET:-}
+      # The relay's port and secret: the same values Talk is given.
+      TALK_PORT: "3480"
+      TURN_SECRET: ${TURN_SECRET}
       # Bearer secret between the signaling service and the Talk
       # backend. The configure hook passes this same value to
       # `occ talk:signaling:add`, so the two endpoints share the
@@ -963,6 +948,8 @@ services:
       # Talk clients reach the signaling server with its own secret.
       - "vps.auth.mode=public"
       - "vps.health.path=/api/v1/welcome"
+      - "vps.expose.tcp=3480"
+      - "vps.expose.udp=3480"
       - "vps.auto-update=${UPDATE_LEVEL:-major}"
     cap_drop:
       - NET_RAW

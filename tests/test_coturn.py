@@ -175,8 +175,7 @@ def test_what_the_relay_provides_is_all_the_readers_ask_for():
                         for capability, name in quiesce_lint.provided_reads(expr) if capability == "turn"}
                for e in entries}
     assert {slug: names for slug, names in readers.items() if names} == {
-        "element": {"host", "port", "secret", "tls_port"},
-        "nextcloud": {"host", "port", "secret", "tls_port"}}
+        "element": {"host", "port", "secret", "tls_port"}}
 
 
 # --- the start script ---------------------------------------------------------
