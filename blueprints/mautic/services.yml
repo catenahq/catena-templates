@@ -20,13 +20,6 @@ services:
       PHP_INI_VALUE_MEMORY_LIMIT: 512M
       PHP_INI_VALUE_UPLOAD_MAX_FILESIZE: 64M
       PHP_INI_VALUE_POST_MAX_SIZE: 64M
-      # Exposed for operator reference. Mautic persists SMTP settings
-      # in its DB-backed config once the admin saves them in the UI.
-      SMTP_HOST: ${SMTP_HOST}
-      SMTP_PORT: ${SMTP_PORT}
-      SMTP_USERNAME: ${SMTP_USERNAME}
-      SMTP_PASSWORD: ${SMTP_PASSWORD}
-      SMTP_FROM_ADDRESS: ${SMTP_FROM_ADDRESS}
     volumes:
       - config-data:/var/www/html/config
       - logs-data:/var/www/html/var/logs
