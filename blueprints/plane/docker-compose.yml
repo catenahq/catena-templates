@@ -16,10 +16,6 @@ x-catena:
       generated: {length: 20, alphabet: alnum}
     PLANE_MINIO_SECRET_KEY:
       generated: {length: 40, alphabet: alnum}
-    AUTH_MODE:
-      setting: {default: "public", label: {en: "Access: public, private or admin-only", fr: "Accès : public, private ou admin-only"}}
-    UPDATE_LEVEL:
-      setting: {default: "major", label: {en: "Automatic updates: major, minor, patch or off", fr: "Mises à jour automatiques : major, minor, patch ou off"}}
   images:
     minio:
       rule: {kind: pattern, tag_pattern: 'RELEASE\.(\d{4})-(\d{2})-(\d{2})T(\d{2})-(\d{2})-(\d{2})Z', flat: true}
