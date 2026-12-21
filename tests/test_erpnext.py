@@ -40,7 +40,7 @@ SIGN_UPS = {"erpnext": "Deny", "erpnext-helpdesk": "Allow"}
 HOOKS = {"erpnext": {"verify", "users"}, "erpnext-helpdesk": {"verify"}}
 ENDPOINT_KEYS = {"OIDC_AUTH_URL", "OIDC_TOKEN_URL", "OIDC_USERINFO_URL"}
 OIDC_KEYS = {"erpnext": {"OIDC_CLIENT_ID", "OIDC_CLIENT_SECRET", "OIDC_ISSUER_URL"} | ENDPOINT_KEYS,
-             "erpnext-helpdesk": {"OIDC_CLIENT_ID", "OIDC_CLIENT_SECRET", "OIDC_ISSUER_URL"}}
+             "erpnext-helpdesk": {"OIDC_CLIENT_ID", "OIDC_CLIENT_SECRET", "OIDC_ISSUER_URL"} | ENDPOINT_KEYS}
 HOST_VARS = {"erpnext": "ERPNEXT_HOSTNAME", "erpnext-helpdesk": "DOMAIN_HOST"}
 
 
