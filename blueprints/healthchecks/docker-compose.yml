@@ -17,6 +17,11 @@ x-catena:
       generated: {length: 32, alphabet: alnum}
     SUPERUSER_PASSWORD:
       generated: {length: 32, alphabet: alnum}
+    # Healthchecks reads these two as True or False; the relay facts are true or false.
+    EMAIL_USE_TLS:
+      managed: {expr: "{{ smtp_relay_starttls | default('false') | capitalize }}"}
+    EMAIL_USE_SSL:
+      managed: {expr: "{{ smtp_relay_ssl | default('false') | capitalize }}"}
   # mail: true gives the SMTP_RELAY_* keys, filled from the server's mail relay.
   mail: true
   images:
@@ -190,9 +195,8 @@ services:
       EMAIL_HOST_USER: ${SMTP_RELAY_USER:-}
       EMAIL_HOST_PASSWORD: ${SMTP_RELAY_PASSWORD:-}
       DEFAULT_FROM_EMAIL: ${SMTP_RELAY_SENDER:-}
-      # Healthchecks reads these as True or False; its default is STARTTLS.
-      EMAIL_USE_TLS: ${SMTP_RELAY_STARTTLS:-True}
-      EMAIL_USE_SSL: ${SMTP_RELAY_SSL:-False}
+      EMAIL_USE_TLS: ${EMAIL_USE_TLS:-False}
+      EMAIL_USE_SSL: ${EMAIL_USE_SSL:-False}
     labels:
       - "vps.route.host=${DOMAIN_HOST}"
       - "vps.route.port=8000"

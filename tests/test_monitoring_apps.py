@@ -91,8 +91,8 @@ def test_healthchecks_takes_the_outgoing_mail_from_the_relay_keys():
     assert env["EMAIL_HOST_USER"] == "${SMTP_RELAY_USER:-}"
     assert env["EMAIL_HOST_PASSWORD"] == "${SMTP_RELAY_PASSWORD:-}"
     assert env["DEFAULT_FROM_EMAIL"] == "${SMTP_RELAY_SENDER:-}"
-    assert env["EMAIL_USE_TLS"] == "${SMTP_RELAY_STARTTLS:-True}"
-    assert env["EMAIL_USE_SSL"] == "${SMTP_RELAY_SSL:-False}"
+    assert env["EMAIL_USE_TLS"] == "${EMAIL_USE_TLS:-False}"
+    assert env["EMAIL_USE_SSL"] == "${EMAIL_USE_SSL:-False}"
     assert "command" not in _compose("healthchecks")["services"]["app"]
 
 

@@ -27,9 +27,8 @@ services:
       EMAIL_HOST_USER: ${SMTP_RELAY_USER:-}
       EMAIL_HOST_PASSWORD: ${SMTP_RELAY_PASSWORD:-}
       DEFAULT_FROM_EMAIL: ${SMTP_RELAY_SENDER:-}
-      # Healthchecks reads these as True or False; its default is STARTTLS.
-      EMAIL_USE_TLS: ${SMTP_RELAY_STARTTLS:-True}
-      EMAIL_USE_SSL: ${SMTP_RELAY_SSL:-False}
+      EMAIL_USE_TLS: ${EMAIL_USE_TLS:-False}
+      EMAIL_USE_SSL: ${EMAIL_USE_SSL:-False}
     labels:
       - "vps.route.host=${DOMAIN_HOST}"
       - "vps.route.port=8000"
