@@ -38,7 +38,9 @@ HELPDESK_APPS = ("erpnext-helpdesk",)
 GROUPS = {"erpnext": "staff", "erpnext-helpdesk": "staff,client"}
 SIGN_UPS = {"erpnext": "Deny", "erpnext-helpdesk": "Allow"}
 HOOKS = {"erpnext": {"verify", "users"}, "erpnext-helpdesk": {"verify"}}
-OIDC_KEYS = {"OIDC_CLIENT_ID", "OIDC_CLIENT_SECRET", "OIDC_ISSUER_URL"}
+ENDPOINT_KEYS = {"OIDC_AUTH_URL", "OIDC_TOKEN_URL", "OIDC_USERINFO_URL"}
+OIDC_KEYS = {"erpnext": {"OIDC_CLIENT_ID", "OIDC_CLIENT_SECRET", "OIDC_ISSUER_URL"} | ENDPOINT_KEYS,
+             "erpnext-helpdesk": {"OIDC_CLIENT_ID", "OIDC_CLIENT_SECRET", "OIDC_ISSUER_URL"}}
 HOST_VARS = {"erpnext": "ERPNEXT_HOSTNAME", "erpnext-helpdesk": "DOMAIN_HOST"}
 
 
@@ -274,6 +276,9 @@ def _without_the_differences(slug: str) -> dict:
                           if not label.startswith(("vps.auth.groups", "vps.auth.mode", "vps.homepage."))]
     scheduler = compose["services"]["scheduler"]
     scheduler["environment"].pop("SIGNIN_SIGN_UPS")
+    scheduler["environment"].pop("FRAPPE_SIGNIN_PY")
+    for key in ENDPOINT_KEYS:
+        scheduler["environment"].pop(key, None)
     scheduler["environment"].pop("ERPNEXT_WEB_FORMS", None)
     scheduler["environment"].pop("FRAPPE_FORMS_PY", None)
     scheduler["command"] = "start"
@@ -409,9 +414,9 @@ def test_the_sign_ups_the_entry_is_made_with_follow_the_app(slug):
 def test_only_the_scheduler_reads_the_sign_in_values(slug):
     for name, service in _compose(slug)["services"].items():
         env = service.get("environment") or {}
-        assert (OIDC_KEYS <= set(env)) == (name == "scheduler"), name
-        assert not (OIDC_KEYS & set(env)) or name == "scheduler"
-    assert not OIDC_KEYS & set(_entry(slug).env)
+        assert (OIDC_KEYS[slug] <= set(env)) == (name == "scheduler"), name
+        assert not (OIDC_KEYS[slug] & set(env)) or name == "scheduler"
+    assert not OIDC_KEYS[slug] & set(_entry(slug).env)
 
 
 def _scheduler(slug: str) -> dict:
@@ -597,6 +602,9 @@ def get_doc(doctype, name):
 '''
 
 ISSUER = "https://auth.a.example/realms/vps"
+ENDPOINTS = {"OIDC_AUTH_URL": ISSUER + "/protocol/openid-connect/auth",
+             "OIDC_TOKEN_URL": ISSUER + "/protocol/openid-connect/token",
+             "OIDC_USERINFO_URL": ISSUER + "/protocol/openid-connect/userinfo"}
 IN_STEP = {
     "client_id": "app-x", "base_url": ISSUER, "custom_base_url": 0,
     "authorize_url": ISSUER + "/protocol/openid-connect/auth",
@@ -641,7 +649,8 @@ class _Site:
                               capture_output=True, text=True, timeout=30, env=self._env(**env))
 
     def sign_in(self, slug: str, **env: str) -> subprocess.CompletedProcess:
-        values = {"OIDC_CLIENT_ID": "app-x", "OIDC_CLIENT_SECRET": "s3cret", "OIDC_ISSUER_URL": ISSUER}
+        values = {"OIDC_CLIENT_ID": "app-x", "OIDC_CLIENT_SECRET": "s3cret", "OIDC_ISSUER_URL": ISSUER,
+                  **ENDPOINTS}
         values.update(env)
         return subprocess.run([sys.executable, "-c", _signin_script(slug)], capture_output=True, text=True,
                               timeout=30, env=self._env(SIGNIN_SIGN_UPS="Deny", **values))
@@ -694,7 +703,7 @@ def test_the_entry_takes_its_sign_ups_from_the_environment(slug, tmp_path):
     other = _Site(tmp_path / "other")
     run = subprocess.run([sys.executable, "-c", _signin_script(slug)], capture_output=True, text=True, timeout=30,
                          env=other._env(OIDC_CLIENT_ID="app-x", OIDC_CLIENT_SECRET="s3cret",
-                                        OIDC_ISSUER_URL=ISSUER, SIGNIN_SIGN_UPS="Allow"))
+                                        OIDC_ISSUER_URL=ISSUER, SIGNIN_SIGN_UPS="Allow", **ENDPOINTS))
     assert run.returncode == 0, run.stderr
     assert other.docs("Social Login Key")["keycloak"]["sign_ups"] == "Allow"
 
