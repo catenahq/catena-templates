@@ -31,14 +31,14 @@ services:
       # password from the in-app Settings -> Account Management page.
       IN_USER_EMAIL: ${INVOICENINJA_ADMIN_EMAIL}
       IN_PASSWORD: ${INVOICENINJA_ADMIN_PASSWORD}
-      # SMTP. Operator pastes managed-relay creds here.
+      # SMTP, from the server's mail relay.
       MAIL_MAILER: smtp
-      MAIL_HOST: ${INVOICENINJA_SMTP_HOST}
-      MAIL_PORT: ${INVOICENINJA_SMTP_PORT}
-      MAIL_USERNAME: ${INVOICENINJA_SMTP_USERNAME}
-      MAIL_PASSWORD: ${INVOICENINJA_SMTP_PASSWORD}
-      MAIL_ENCRYPTION: tls
-      MAIL_FROM_ADDRESS: ${INVOICENINJA_MAIL_FROM}
+      MAIL_HOST: ${SMTP_RELAY_HOST:-}
+      MAIL_PORT: ${SMTP_RELAY_PORT:-587}
+      MAIL_USERNAME: ${SMTP_RELAY_USER:-}
+      MAIL_PASSWORD: ${SMTP_RELAY_PASSWORD:-}
+      MAIL_ENCRYPTION: ${SMTP_RELAY_TLS:-tls}
+      MAIL_FROM_ADDRESS: ${SMTP_RELAY_SENDER:-invoice@localhost}
       MAIL_FROM_NAME: ${INVOICENINJA_MAIL_FROM_NAME}
     volumes:
       - app_public:/var/www/html/public
