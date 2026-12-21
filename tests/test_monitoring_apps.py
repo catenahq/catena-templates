@@ -91,9 +91,12 @@ def test_healthchecks_takes_the_outgoing_mail_from_the_relay_keys():
     assert env["EMAIL_HOST_USER"] == "${SMTP_RELAY_USER:-}"
     assert env["EMAIL_HOST_PASSWORD"] == "${SMTP_RELAY_PASSWORD:-}"
     assert env["DEFAULT_FROM_EMAIL"] == "${SMTP_RELAY_SENDER:-}"
-    assert env["EMAIL_USE_TLS"] == "${EMAIL_USE_TLS:-False}"
-    assert env["EMAIL_USE_SSL"] == "${EMAIL_USE_SSL:-False}"
-    assert "command" not in _compose("healthchecks")["services"]["app"]
+    assert env["SMTP_RELAY_TLS"] == "${SMTP_RELAY_TLS:-}"
+    assert env["EMAIL_USE_TLS"] == "False"
+    assert env["EMAIL_USE_SSL"] == "False"
+    command = _compose("healthchecks")["services"]["app"]["command"]
+    assert "EMAIL_USE_SSL=True" in command[-1]
+    assert "EMAIL_USE_TLS=True" in command[-1]
 
 
 def test_the_hub_is_on_its_own_networks_beside_its_private_one():
