@@ -16,20 +16,8 @@ env:
     generated: {length: 32, alphabet: alnum}
   SUPERUSER_PASSWORD:
     generated: {length: 32, alphabet: alnum}
-  EMAIL_HOST:
-    managed: {expr: "{{ smtp_relay_host | default('') }}"}
-  EMAIL_PORT:
-    managed: {expr: "{{ smtp_relay_port | default('') }}"}
-  EMAIL_HOST_USER:
-    managed: {expr: "{{ smtp_relay_user | default('') }}"}
-  EMAIL_HOST_PASSWORD:
-    managed: {expr: "{{ smtp_password | default('') }}"}
-  SMTP_RELAY_TLS:
-    managed: {expr: "{{ smtp_relay_tls | default('') }}"}
-  DEFAULT_FROM_EMAIL:
-    managed: {expr: "{{ smtp_relay_sender | default('') }}"}
-# smtp_password is the outgoing mail's password.
-secrets: [smtp_password]
+# mail: true gives the SMTP_RELAY_* keys, filled from the server's mail relay.
+mail: true
 images:
   app:
     # The image tags vX.Y, and vX.Y.Z for a hotfix.

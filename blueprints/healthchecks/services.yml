@@ -22,21 +22,14 @@ services:
       REGISTRATION_OPEN: "False"
       DB: sqlite
       DB_NAME: /data/hc.sqlite
-      EMAIL_HOST: ${EMAIL_HOST:-}
-      EMAIL_PORT: ${EMAIL_PORT:-587}
-      EMAIL_HOST_USER: ${EMAIL_HOST_USER:-}
-      EMAIL_HOST_PASSWORD: ${EMAIL_HOST_PASSWORD:-}
-      DEFAULT_FROM_EMAIL: ${DEFAULT_FROM_EMAIL:-}
-      SMTP_RELAY_TLS: ${SMTP_RELAY_TLS:-}
-    # Healthchecks reads EMAIL_USE_TLS and EMAIL_USE_SSL as True or False, and the
-    # relay fact is tls or ssl: the wrapper maps it, then starts the image's own
-    # command. Its default is STARTTLS, which is the tls fact.
-    command:
-      - sh
-      - -c
-      - |
-        if [ "$$SMTP_RELAY_TLS" = ssl ]; then export EMAIL_USE_TLS=False EMAIL_USE_SSL=True; fi
-        exec /opt/healthchecks/run.sh
+      EMAIL_HOST: ${SMTP_RELAY_HOST:-}
+      EMAIL_PORT: ${SMTP_RELAY_PORT:-587}
+      EMAIL_HOST_USER: ${SMTP_RELAY_USER:-}
+      EMAIL_HOST_PASSWORD: ${SMTP_RELAY_PASSWORD:-}
+      DEFAULT_FROM_EMAIL: ${SMTP_RELAY_SENDER:-}
+      # Healthchecks reads these as True or False; its default is STARTTLS.
+      EMAIL_USE_TLS: ${SMTP_RELAY_STARTTLS:-True}
+      EMAIL_USE_SSL: ${SMTP_RELAY_SSL:-False}
     labels:
       - "vps.route.host=${DOMAIN_HOST}"
       - "vps.route.port=8000"

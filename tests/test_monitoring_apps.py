@@ -80,21 +80,20 @@ def test_healthchecks_keys_are_generated_and_the_store_holds_none():
     block = _entry("healthchecks").block
     for key in ("PING_KEY", "READ_KEY", "API_KEY"):
         assert block["env"][key] == {"generated": {"length": 32, "alphabet": "alnum"}}
-    assert block["secrets"] == ["smtp_password"]
+    assert "secrets" not in block
 
 
-def test_healthchecks_takes_the_outgoing_mail_from_the_relay_facts():
-    env = _entry("healthchecks").managed_env
-    assert env["EMAIL_HOST"] == "{{ smtp_relay_host | default('') }}"
-    assert env["EMAIL_PORT"] == "{{ smtp_relay_port | default('') }}"
-    assert env["EMAIL_HOST_USER"] == "{{ smtp_relay_user | default('') }}"
-    assert env["EMAIL_HOST_PASSWORD"] == "{{ smtp_password | default('') }}"
-    assert env["DEFAULT_FROM_EMAIL"] == "{{ smtp_relay_sender | default('') }}"
-    assert env["SMTP_RELAY_TLS"] == "{{ smtp_relay_tls | default('') }}"
-    service = _compose("healthchecks")["services"]["app"]
-    assert "EMAIL_USE_TLS" not in service["environment"]
-    assert "EMAIL_USE_SSL=True" in service["command"][2]
-    assert service["command"][2].rstrip().endswith("exec /opt/healthchecks/run.sh")
+def test_healthchecks_takes_the_outgoing_mail_from_the_relay_keys():
+    assert _entry("healthchecks").block["mail"] is True
+    env = _compose("healthchecks")["services"]["app"]["environment"]
+    assert env["EMAIL_HOST"] == "${SMTP_RELAY_HOST:-}"
+    assert env["EMAIL_PORT"] == "${SMTP_RELAY_PORT:-587}"
+    assert env["EMAIL_HOST_USER"] == "${SMTP_RELAY_USER:-}"
+    assert env["EMAIL_HOST_PASSWORD"] == "${SMTP_RELAY_PASSWORD:-}"
+    assert env["DEFAULT_FROM_EMAIL"] == "${SMTP_RELAY_SENDER:-}"
+    assert env["EMAIL_USE_TLS"] == "${SMTP_RELAY_STARTTLS:-True}"
+    assert env["EMAIL_USE_SSL"] == "${SMTP_RELAY_SSL:-False}"
+    assert "command" not in _compose("healthchecks")["services"]["app"]
 
 
 def test_the_hub_is_on_its_own_networks_beside_its_private_one():
