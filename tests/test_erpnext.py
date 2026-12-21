@@ -38,8 +38,9 @@ HELPDESK_APPS = ("erpnext-helpdesk",)
 GROUPS = {"erpnext": "staff", "erpnext-helpdesk": "staff,client"}
 SIGN_UPS = {"erpnext": "Deny", "erpnext-helpdesk": "Allow"}
 HOOKS = {"erpnext": {"verify", "users"}, "erpnext-helpdesk": {"verify"}}
-OIDC_KEYS = {"OIDC_CLIENT_ID", "OIDC_CLIENT_SECRET", "OIDC_ISSUER_URL", "OIDC_AUTH_URL", "OIDC_TOKEN_URL",
-             "OIDC_USERINFO_URL"}
+ENDPOINT_KEYS = {"OIDC_AUTH_URL", "OIDC_TOKEN_URL", "OIDC_USERINFO_URL"}
+OIDC_KEYS = {"erpnext": {"OIDC_CLIENT_ID", "OIDC_CLIENT_SECRET", "OIDC_ISSUER_URL"} | ENDPOINT_KEYS,
+             "erpnext-helpdesk": {"OIDC_CLIENT_ID", "OIDC_CLIENT_SECRET", "OIDC_ISSUER_URL"}}
 HOST_VARS = {"erpnext": "ERPNEXT_HOSTNAME", "erpnext-helpdesk": "DOMAIN_HOST"}
 
 
@@ -275,6 +276,9 @@ def _without_the_differences(slug: str) -> dict:
                           if not label.startswith(("vps.auth.groups", "vps.auth.mode", "vps.homepage."))]
     scheduler = compose["services"]["scheduler"]
     scheduler["environment"].pop("SIGNIN_SIGN_UPS")
+    scheduler["environment"].pop("FRAPPE_SIGNIN_PY")
+    for key in ENDPOINT_KEYS:
+        scheduler["environment"].pop(key, None)
     scheduler["environment"].pop("ERPNEXT_WEB_FORMS", None)
     scheduler["environment"].pop("FRAPPE_FORMS_PY", None)
     scheduler["command"] = "start"
@@ -409,9 +413,9 @@ def test_the_sign_ups_the_entry_is_made_with_follow_the_app(slug):
 def test_only_the_scheduler_reads_the_sign_in_values(slug):
     for name, service in _compose(slug)["services"].items():
         env = service.get("environment") or {}
-        assert (OIDC_KEYS <= set(env)) == (name == "scheduler"), name
-        assert not (OIDC_KEYS & set(env)) or name == "scheduler"
-    assert not OIDC_KEYS & set(_entry(slug).env)
+        assert (OIDC_KEYS[slug] <= set(env)) == (name == "scheduler"), name
+        assert not (OIDC_KEYS[slug] & set(env)) or name == "scheduler"
+    assert not OIDC_KEYS[slug] & set(_entry(slug).env)
 
 
 def _scheduler(slug: str) -> dict:
