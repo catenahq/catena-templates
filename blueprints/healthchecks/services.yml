@@ -27,8 +27,15 @@ services:
       EMAIL_HOST_USER: ${SMTP_RELAY_USER:-}
       EMAIL_HOST_PASSWORD: ${SMTP_RELAY_PASSWORD:-}
       DEFAULT_FROM_EMAIL: ${SMTP_RELAY_SENDER:-}
-      EMAIL_USE_TLS: ${EMAIL_USE_TLS:-False}
-      EMAIL_USE_SSL: ${EMAIL_USE_SSL:-False}
+      SMTP_RELAY_TLS: ${SMTP_RELAY_TLS:-}
+      EMAIL_USE_TLS: "False"
+      EMAIL_USE_SSL: "False"
+    # Healthchecks reads EMAIL_USE_TLS and EMAIL_USE_SSL as booleans; the relay
+    # gives one word, ssl or tls, so the start maps it before uwsgi runs.
+    command:
+      - sh
+      - -c
+      - 'case "$${SMTP_RELAY_TLS:-}" in ssl) export EMAIL_USE_SSL=True ;; tls) export EMAIL_USE_TLS=True ;; esac; exec uwsgi /opt/healthchecks/docker/uwsgi.ini'
     labels:
       - "vps.route.host=${DOMAIN_HOST}"
       - "vps.route.port=8000"
