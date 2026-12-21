@@ -280,6 +280,7 @@ def _without_the_differences(slug: str) -> dict:
     block["env"].pop("FRAPPE_APPS", None)
     block["env"].pop("ERPNEXT_WEB_FORMS", None)
     block["env"].pop("AUTH_MODE", None)
+    block["env"].pop("UPDATE_LEVEL", None)
     block["env"].pop("ERPNEXT_HOSTNAME", None)
     block["env"]["DOMAIN_HOST"] = "address"
     for service in compose["services"].values():
