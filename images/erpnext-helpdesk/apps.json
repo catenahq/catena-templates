@@ -6,7 +6,7 @@
   },
   "frappe": {
     "repo": "https://github.com/frappe/frappe",
-    "tags": "^v16\\.\\d+\\.\\d+$",
+    "tags": "^v16\\.(?!68\\.0$)\\d+\\.\\d+$",
     "version": "v16.67.1",
     "sha": "ecba56a120e6b251d74146d4f7727887222973db"
   },
