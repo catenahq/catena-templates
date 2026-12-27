@@ -1,0 +1,13 @@
+app: windshift
+name: Windshift
+
+start:
+  - request: GET {{ base }}/api/sso/login/keycloak?redirect_uri=/
+
+whoami:
+  - request: GET {{ base }}/api/auth/me
+    save:
+      account:
+        json: user.email
+
+email: "{{ account }}"

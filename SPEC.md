@@ -8,8 +8,8 @@ resolves each pointer on every change.
 
 The canonical application catalog for Catena. A template is one folder,
 `blueprints/<id>/`, holding its hand-edited `services.yml`, `x-catena.yml`, hook
-scripts under `hooks/`, card (`app.json`), optional `test.yml` and optional
-`logo.png`; the packed `docker-compose.yml` a host deploys is rendered from them, and
+scripts under `hooks/`, card (`app.json`), optional `test.yml`, optional `signin.yml`
+and optional `logo.png`; the packed `docker-compose.yml` a host deploys is rendered from them, and
 the machine catalog is what `build/catalog.py` prints from them.
 
 ## Boundaries
@@ -17,8 +17,8 @@ the machine catalog is what `build/catalog.py` prints from them.
 - **Hand-edited vs rendered.** The hand-edited files are
   `blueprints/<id>/services.yml`, `blueprints/<id>/x-catena.yml`, the script
   files under `blueprints/<id>/hooks/`, `blueprints/<id>/app.json`, an
-  optional `blueprints/<id>/test.yml`, an optional
-  `blueprints/<id>/logo.png` and the shared `snippets/`. Everything else is a
+  optional `blueprints/<id>/test.yml`, an optional `blueprints/<id>/signin.yml`,
+  an optional `blueprints/<id>/logo.png` and the shared `snippets/`. Everything else is a
   build output, committed and drift-gated: each app's packed
   `docker-compose.yml` and placeholder logo. Editing one of those directly fails CI.
 - **The app carries its own declarations.** What the server needs to back
@@ -32,7 +32,8 @@ the machine catalog is what `build/catalog.py` prints from them.
   elsewhere in the repository.
 - **One catalog document.** `build/catalog.py` prints the SSO mode, the compose
   block's backup quiesce hooks and update commands, bench membership,
-  sizing and the bilingual prose for the Catena side.
+  sizing, the bilingual prose for the Catena side and each app's logo file
+  with its notice, which the public sites show.
 - **Secrets.** The repository holds no secret; the server mints each
   generated value when it deploys the app.
 - **Public by necessity.** A host fetches an app from this repository by
@@ -50,10 +51,10 @@ the machine catalog is what `build/catalog.py` prints from them.
 | When an app has another URL that only works with one fixed access, such as the mail policy page that every sending mail server reads, that URL keeps its fixed access, and the reason is written next to it | `checks:python` |
 | Every catalog image reference is CVE-scanned | `checks:scan`, `scanctl:trivy` |
 | Source is scanned on every change (secrets, vulnerable deps, static analysis, rendered config) | `checks:scan`, `scanctl:gitleaks`, `scanctl:osv-scanner`, `scanctl:semgrep`, `scanctl:trivy` |
-| A push to `main` sends only the commits that passed the app checks to the app tests, and an app is tagged only when they passed at its last change | `workflow:app-main.yml`, `workflow:app-tag.yml` |
-| A change of an app's presentation alone keeps its last app-tests verdict and is tagged without an app-tests run; a change of what runs or of its tests runs the app tests | `workflow:app-dispatch.yml`, `workflow:app-tag.yml` |
-| The compose a host deploys for an app held as neat files is the one the render packs from them, and a change whose compose differs from that render fails | `workflow:app-ci.yml` |
-| A catalog app that opts in exports to a folder plain Docker starts, and it answers on its published port on a machine without Catena | `workflow:app-ci.yml` |
+| An app is tagged only when the app tests passed on the pull request merged as its commit of `main` | `workflow:app-tag.yml` |
+| A change of an app's presentation alone keeps its last app-tests verdict and is tagged without an app-tests run; a change of what runs or of its tests runs the app tests | `workflow:ci.yml`, `workflow:app-tag.yml` |
+| The compose a host deploys for an app held as neat files is the one the render packs from them, and a change whose compose differs from that render fails | `checks:render` |
+| A catalog app that opts in exports to a folder plain Docker starts, and it answers on its published port on a machine without Catena | `workflow:ci.yml` |
 | Templates deploy and run end-to-end on real servers | `bench:ce_install_suite` |
 
 Gate pointer grammar: `workflow:<file>` = a CI workflow in this

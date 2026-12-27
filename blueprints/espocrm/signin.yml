@@ -1,0 +1,50 @@
+app: espocrm
+name: EspoCRM
+
+start:
+  - request: GET {{ base }}/api/v1/Oidc/authorizationData
+    save:
+      data:
+        json_doc: true
+  - require: [data.endpoint, data.clientId, data.redirectUri, data.scopes]
+    error: "EspoCRM: Oidc/authorizationData carries no endpoint, client id, redirect URI or scopes: {{ last }}"
+  - set: nonce
+    random_hex: 8
+  - set: state
+    random_hex: 8
+  - set: authorize_url
+    url: "{{ data.endpoint }}"
+    query:
+      - {name: client_id, value: "{{ data.clientId }}"}
+      - {name: redirect_uri, value: "{{ data.redirectUri }}"}
+      - {name: response_type, value: code}
+      - {name: scope, value: "{{ data.scopes | join ' ' }}"}
+      - {name: state, value: "{{ state }}"}
+      - {name: nonce, value: "{{ nonce }}"}
+      - {name: prompt, value: "{{ data.prompt }}"}
+      - {name: code_challenge, value: "{{ data.codeChallenge }}", if: "{{ data.codeChallenge }}"}
+      - {name: code_challenge_method, value: "{{ data.codeChallengeMethod }}", if: "{{ data.codeChallengeMethod }}"}
+      - {name: max_age, value: "{{ data.maxAge }}", if: "{{ data.maxAge }}"}
+      - {name: claims, value: "{{ data.claims }}", if: "{{ data.claims }}"}
+  - request: GET {{ authorize_url }}
+
+whoami:
+  - set: code
+    value: "{{ final_url | query 'code' }}"
+  - require: [code]
+    error: "EspoCRM: the sign-in ended on {{ final_url }} with no code"
+  - set: oidc_text
+    value: "**oidc:{{ code }}"
+  - set: auth
+    value: "{{ oidc_text | b64 }}"
+  - request: GET {{ base }}/api/v1/App/user
+    headers:
+      Espo-Authorization: "{{ auth }}"
+      Authorization: "Basic {{ auth }}"
+      X-Oidc-Authorization-Nonce: "{{ nonce }}"
+      Espo-Authorization-By-Token: "false"
+    save:
+      account:
+        json: user.userName
+
+email: "{{ account }}"

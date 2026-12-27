@@ -1,15 +1,11 @@
 x-catena:
   schema: 2
-  requires_catena: 0.14.0
+  requires_catena: 0.15.1
   env:
     DOMAIN_HOST:
       setting: {default: "help.{{ cloudflare_zone }}"}
     DB_PASSWORD:
       generated: {length: 32, alphabet: alnum}
-    AUTH_MODE:
-      setting: {default: "public", label: {en: "Access: public, private or admin-only", fr: "Accès : public, private ou admin-only"}}
-    UPDATE_LEVEL:
-      setting: {default: "major", label: {en: "Automatic updates: major, minor, patch or off", fr: "Mises à jour automatiques : major, minor, patch ou off"}}
   images:
     zammad-init:
       rule: {kind: build_suffix, tag_pattern: '\d+\.\d+\.\d+-\d+'}
@@ -71,7 +67,7 @@ services:
   # on each request, so they need no restart for them. A step that fails
   # exits, and swarm starts the task again; TERM ends the wait at once.
   zammad-init:
-    image: zammad/zammad:7.3.1-0029
+    image: zammad/zammad:7.3.1-0034
     deploy:
       restart_policy:
         condition: any
@@ -119,7 +115,7 @@ services:
       - "vps.auto-update=${UPDATE_LEVEL:-major}"
 
   zammad-railsserver:
-    image: zammad/zammad:7.3.1-0029
+    image: zammad/zammad:7.3.1-0034
     deploy:
       restart_policy:
         condition: any
@@ -136,7 +132,7 @@ services:
       - default
 
   zammad-websocket:
-    image: zammad/zammad:7.3.1-0029
+    image: zammad/zammad:7.3.1-0034
     deploy:
       restart_policy:
         condition: any
@@ -148,7 +144,7 @@ services:
       - default
 
   zammad-scheduler:
-    image: zammad/zammad:7.3.1-0029
+    image: zammad/zammad:7.3.1-0034
     deploy:
       restart_policy:
         condition: any
@@ -166,7 +162,7 @@ services:
 
   # Public-facing: fronts railsserver + websocket under a single vhost.
   zammad-nginx:
-    image: zammad/zammad:7.3.1-0029
+    image: zammad/zammad:7.3.1-0034
     deploy:
       restart_policy:
         condition: any
@@ -241,7 +237,7 @@ services:
       - default
 
   elasticsearch:
-    image: docker.elastic.co/elasticsearch/elasticsearch:8.19.25
+    image: docker.elastic.co/elasticsearch/elasticsearch:8.19.26
     deploy:
       restart_policy:
         condition: any

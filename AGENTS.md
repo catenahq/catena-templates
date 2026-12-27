@@ -7,7 +7,7 @@ the repository, and the checks.
 
 - A template is one folder, `blueprints/<id>/`, whose hand-edited files are
   `app.json`, `services.yml`, `x-catena.yml`, the script files under `hooks/`, an
-  optional `test.yml` and an optional `logo.png`. The folder name is the app's id
+  optional `test.yml`, an optional `signin.yml` and an optional `logo.png`. The folder name is the app's id
   (an `app.json` has no `id` field). The compose carries no `vps.homepage.*` label
   (`make lint` refuses any) and the app's web address is derived from its labels.
   No README is kept per app: a template's description and setup steps are in its
@@ -70,13 +70,13 @@ the repository, and the checks.
   in `app.json`, which the catalog and the panel show. Comments inside
   `services.yml` and `x-catena.yml` explain a construct that does not
   read as written, beside that construct.
-- The workflows `app-ci.yml`, `app-dispatch.yml`, `app-tag.yml` and
-  `app-main.yml` also serve other repositories through `workflow_call`; their
-  steps run unchanged for this repository (`catalog` true), and a change to
-  them keeps both paths working.
-  A caller of `app-ci.yml` grants `actions: read`. The other checks of this
-  repository run through `ci.yml`, the shared PR workflow of contracts, and
-  are listed in `.github/checks.yml` and run by `bash ci/run <name>`.
+- The checks run through `ci.yml`, the shared PR workflow of contracts, which
+  runs those listed in `.github/checks.yml` (`bash ci/run <name>`) and, with
+  `apps: true`, the app checks and app tests; `app-tag.yml` calls the shared tag
+  workflow. An app's own tests are `tests/test_<id>.py` (and
+  `tests/test_<id>_*.py`), run by its check `app-<id>`, whose `inputs` name
+  every file they read and assert on; a test that reads every app belongs in a
+  file no app check names.
   The build tools read another tree through
   `TEMPLATES_ROOT`, and the schemas always come from this checkout.
 - A change on `main` reaches every new deploy at once, so `main` stays
@@ -348,8 +348,9 @@ README.md, "How to add a template", says how; these are the rules.
   fix the app or its declaration.
 - One app or none per branch, pull request and commit.
 - A `blueprints/<id>/test.yml` change goes up as its own pull request and merges
-  once app-tests passes; any other change of an app is one commit on main. Each
-  main commit is judged by app-ci, and a failed commit gets no tag.
+  once app-tests passes; so does any other change of an app, one pull request
+  per app change. A commit of main with no app-tests pass of its pull request
+  gets no tag.
 
 ## Changing the catalog document
 
@@ -370,8 +371,9 @@ search of the workspace finds.
   app signs in with: catenahq/catena-admin's settings sync, from the
   app's sign-in labels.
 - Per-VPS runtime state. All under `/var/lib/catena/` on each VPS.
-- The client docs site. catenahq/docs is hand-written and reads nothing
-  from this repo; a template's description and setup steps are in its `app.json`.
+- The client docs site. catenahq/docs is hand-written, except its catalog
+  page, which lists each app's card and logo from the catalog document; a
+  template's description and setup steps are in its `app.json`.
 
 ## Security invariants (machine-enforced -- do not weaken silently)
 

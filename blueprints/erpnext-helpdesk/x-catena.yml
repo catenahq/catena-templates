@@ -1,5 +1,5 @@
 schema: 2
-requires_catena: 0.14.0
+requires_catena: 0.16.2
 env:
   DOMAIN_HOST:
     setting: {default: "desk.{{ cloudflare_zone }}"}
@@ -13,10 +13,6 @@ env:
     setting:
       default: "off"
       label: {en: "ERPNext issue and task forms", fr: "Formulaires d'incident et de tâche d'ERPNext"}
-  AUTH_MODE:
-    setting: {default: "public", label: {en: "Access: public, private or admin-only", fr: "Accès : public, private ou admin-only"}}
-  UPDATE_LEVEL:
-    setting: {default: "major", label: {en: "Automatic updates: major, minor, patch or off", fr: "Mises à jour automatiques : major, minor, patch ou off"}}
 lifecycle:
   service: "backend"
   ready: ["bash", "-c", ": > /dev/tcp/127.0.0.1/8000"]
@@ -32,6 +28,17 @@ lifecycle:
     - ["bench", "set-maintenance-mode", "off"]
     - snippets/frappe-wait-ping/1.js
   timeout_seconds: 3600
+# The verify hook needs the app server, both Redis services and the queue workers
+# running; the probe starts them in this order, the backend's start waiting for both Redis services.
+probe:
+  timeout_seconds: 600
+  services:
+    - service: redis-cache
+    - service: redis-queue
+    - {service: backend, memory: 1536m}
+    - service: queue-default
+    - service: queue-short
+    - service: queue-long
 images:
   backend:
     rule: {kind: build_suffix, registry: ghcr.io, repo: catenahq/erpnext-helpdesk, tag_pattern: 'v16\.\d+\.\d+-\d+'}

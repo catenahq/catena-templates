@@ -1,0 +1,19 @@
+app: zammad
+name: Zammad
+
+start:
+  - request: GET {{ base }}/api/v1/signshow
+    save:
+      csrf:
+        header: CSRF-TOKEN
+  - request: POST {{ base }}/auth/openid_connect
+    form:
+      authenticity_token: "{{ csrf }}"
+
+whoami:
+  - request: GET {{ base }}/api/v1/users/me
+    save:
+      account:
+        json: email
+
+email: "{{ account }}"

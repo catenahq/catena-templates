@@ -1,0 +1,14 @@
+app: outline
+name: Outline
+
+start:
+  - request: GET {{ base }}/auth/oidc
+
+whoami:
+  - request: POST {{ base }}/api/auth.info
+    json: {}
+    save:
+      account:
+        json: data.user.email
+
+email: "{{ account }}"

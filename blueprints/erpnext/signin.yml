@@ -1,0 +1,50 @@
+app: erpnext
+name: ERPNext
+offer_timeout_s: 1200
+
+prepare:
+  - name: make_the_system_manager
+    container: "{{ container_backend }}"
+    command:
+      - sh
+      - -c
+      - |
+        cd /home/frappe/frappe-bench
+        bench --site "$SITE_NAME" add-system-manager "{{ sign_in_email }}" --first-name Bench --last-name Staff
+    timeout_s: 180
+
+cleanup:
+  - name: delete_the_user
+    container: "{{ container_backend }}"
+    command:
+      - sh
+      - -c
+      - |
+        cd /home/frappe/frappe-bench
+        bench --site "$SITE_NAME" execute frappe.delete_doc --args '["User", "{{ sign_in_email }}"]' --kwargs '{"force": 1}'
+    timeout_s: 180
+
+expect_facts:
+  system_user: "yes"
+
+start:
+  - request: GET {{ base }}/login
+    save:
+      login_anchor:
+        html_anchor: btn-keycloak
+  - set: login_page
+    value: "{{ base }}/login"
+  - set: login_url
+    value: "{{ login_anchor | resolve $login_page }}"
+  - request: GET {{ login_url }}
+
+whoami:
+  - request: GET {{ base }}/api/method/frappe.auth.get_logged_user
+    save:
+      account:
+        json: message
+
+email: "{{ account }}"
+
+read_facts:
+  system_user: "{{ cookies.system_user }}"
