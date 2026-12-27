@@ -119,7 +119,7 @@ services:
       - default
 
   proxy:
-    image: makeplane/plane-proxy:v1.5.1
+    image: makeplane/plane-proxy:v1.5.3
     deploy:
       restart_policy:
         condition: any
