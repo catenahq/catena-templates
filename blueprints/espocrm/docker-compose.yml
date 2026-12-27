@@ -55,7 +55,7 @@ x-catena:
 
 services:
   espocrm:
-    image: espocrm/espocrm:10.1.5
+    image: espocrm/espocrm:10.1.10
     deploy:
       restart_policy:
         condition: any
@@ -115,7 +115,7 @@ services:
       default: {}
 
   cron:
-    image: espocrm/espocrm:10.1.5
+    image: espocrm/espocrm:10.1.10
     deploy:
       restart_policy:
         condition: any
