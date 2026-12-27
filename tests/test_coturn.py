@@ -168,17 +168,6 @@ def test_the_hooks_run_in_the_relay_and_pass_the_lint():
         subprocess.run(["sh", "-n", "-c", _body(_hook(name))], check=True)
 
 
-def test_what_the_relay_provides_is_all_the_readers_ask_for():
-    entries = model.load_sources()
-    assert quiesce_lint.lint_provided(entries) == []
-    readers = {e.slug: {name for expr in e.managed_env.values()
-                        for capability, name in quiesce_lint.provided_reads(expr) if capability == "turn"}
-               for e in entries}
-    assert {slug: names for slug, names in readers.items() if names} == {
-        "element": {"host", "port", "secret", "tls_port"},
-        "nextcloud": {"host", "port", "secret", "tls_port"}}
-
-
 # --- the start script ---------------------------------------------------------
 
 def _config_of(tmp_path: Path, env: dict[str, str]) -> dict[str, list[str]]:

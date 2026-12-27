@@ -409,17 +409,14 @@ block.
    is still to be rewritten. Real example: `blueprints/erpnext`.
 10. `make` -- renders, lints, and runs the tests. Commit the packed
     `blueprints/<id>/docker-compose.yml` with the source change.
-11. Open a PR from a branch that changes this one app and nothing else, or, as
-    a repository admin, push the one commit to `main`. CI runs
-    the checks of `.github/checks.yml` through `ci.yml` (the render drift, the
-    schemas, the tests, the scan and the gates), and `app-ci.yml` (see "Checks
-    on every pull request"); the app tests then run the legs below.
+11. Open a PR from a branch that changes this one app and nothing else, a
+    change of `test.yml` included. CI runs `ci.yml` (see "Checks on every pull
+    request"): the checks of `.github/checks.yml`, the app checks and the app
+    tests.
 
-A change of an app is one pull request or one commit of `main`, touching that
-app alone: the `scope` check fails a pull request or a commit that touches two,
-and the app tests judge a branch only when it changes one app or none. Several
-changes of different apps go to `main` as one commit each, never as a branch
-per app.
+A change of an app is one pull request, touching that app alone: the `scope`
+check fails a pull request that touches two. Changes of different apps are one
+pull request each.
 
 ### What each app-tests leg proves
 
@@ -490,8 +487,8 @@ classes of a change.
 | Class | Heavy app-ci steps | app-tests | Tag |
 |---|---|---|---|
 | runtime | run | the lifecycle | a new revision |
-| verification | skipped when the app's last runtime change passed app-ci | the lifecycle | none |
-| presentation | skipped when the app's last runtime change passed app-ci | the verdict is carried, no lifecycle | a new revision recording the carried run |
+| verification | skipped | the lifecycle | none |
+| presentation | skipped | the verdict is carried, no lifecycle | a new revision recording the carried run |
 
 The neat files of an app (`services.yml`, `x-catena.yml`, the script files under
 `hooks/`) add no class of their own: the packed `docker-compose.yml` is judged byte for
@@ -501,184 +498,61 @@ A change in several classes takes the strongest entry of each column: runtime
 with presentation runs everything and gets a new revision; verification with
 presentation runs the lifecycle and gets a new revision.
 
-## Checks on every pull request and every push to main
+## Checks on every pull request
 
-`.github/workflows/app-ci.yml` runs on GitHub-hosted runners (the `runner`
-input of its `workflow_call` sets another label) for every pull
-request, forks included (no secret, a read-only token). The app-tests lifecycle
-runs later and elsewhere. One job covers the catalog:
+`.github/workflows/ci.yml` calls the shared PR workflow of catenahq/contracts
+(its README.md, "Shared PR workflow") for every pull request, forks included,
+and daily. `.github/checks.yml` names what it runs, and `bash ci/run <name>` runs
+one check locally:
 
-- `catena-applint --catalog --nodes 2` over `blueprints/`, run from the public
-  catena-admin image, then `docker stack config` over each packed compose. The unit tests, the
-  lints and the render drift check (the render packs each app held as neat files,
-  and the committed `docker-compose.yml` must equal that render) run in
-  the checks of `.github/checks.yml` only (`bash ci/run render`, `schema` and
-  `python`).
+- `render`, `schema`, the contracts gates and the security scan.
+- `app-<id>`, one per app with tests of its own: `tests/test_<id>.py` and
+  `tests/test_<id>_*.py`. Its `inputs` name the files those tests read, and an
+  earlier pass on the same inputs is reused, so a change of one app runs that
+  app's check and no other app's.
+- `python`: every other unit test and the quiesce lint.
 
-Then one job per app the change touches (`blueprints/<id>/**`), each running:
+`apps: true` adds, on a pull request that is not a draft, the app checks and then
+the app tests (contracts README.md, "App checks and tags" and "App-tests
+workflow"):
 
-- `catena-applint` from the catena-admin image of the release the entry's
-  compose block's `requires_catena` names (the newest release when it names none) over
-  the blueprints: an `error` finding in the app's own compose file fails the
-  job, inherited ones included, and an unpublished release fails it too.
-- scanctl on the app's images (built at the commit `.github/catenahq.lock` names
-  for `catenahq/scanctl`), judged from the change's base (the first
-  parent of the pull request's merge commit, which is `main` as the pull request
-  merges into it now, or the commit's parent on `main`): a vulnerability at high or
-  above that has a fixed version, or a secret in an image, fails when the change
-  adds it, as in the security scan of a pull request; the ones already there do
-  not fail the step and are counted among the job summary's advisory findings.
-  A change that leaves the compose file as it is scans no image.
-- Provenance (`lib/provenance.py`): each image's `org.opencontainers.image.source`
-  repository on GitHub is at least a year old and has three releases, or
-  three tags when it publishes no release (the GitHub API, with the run's
-  `GITHUB_TOKEN`). An image of GHCR without the
-  label is judged by the repository its path names (`ghcr.io/<owner>/<name>`
-  is `github.com/<owner>/<name>`). An image on Docker Hub passes on
-  its Docker Hub repository when it has no GitHub source, or when that
-  repository is under a year old or has too few releases: registered at least
-  a year ago, three pushed tags. A GitHub repository that does not exist
-  fails. An image on a Forgejo registry (a host that is not Docker Hub, GHCR
-  or quay.io) whose label names an https repository on another host is judged
-  the same way by that host's Forgejo API (`/api/v1/repos/<owner>/<repo>`),
-  read anonymously; a host that does not answer fails. Any other image without
-  the label fails naming itself, because the other registries expose no dates. An image listed in `PROVENANCE_OWN_IMAGES`
-  (comma-separated repositories, no tag) is the repository's own build and
-  passes. For the catalog the workflow lists `ghcr.io/<owner>/<folder>` for
-  each folder of `images/`, plus the caller's `own-images`. The year of age is
-  asked of a pull request from a fork only (`PROVENANCE_CHECK_AGE`); every other
-  change is judged on the releases, tags and repositories alone.
-- ClamAV over each image's exported regular files (`docker create`,
-  `docker export`), one name per inode, dealt to one clamscan per processor (at most one per 2 GB
-  of available memory), with the databases the pinned `clamav/clamav` feature
-  tag ships. A file
-  listed in `.clamav-allow.sfp` (its SHA-256 and size, with the image, path and
-  reason above it) passes; any other content of that path is scanned.
+- The app checker over `blueprints/` and `docker stack config` over each packed
+  compose.
+- `scope`: the pull request changes at most one app.
+- One job per changed app: the app checker of the release the entry names in
+  `requires_catena` and, when the change touches the runtime, its images,
+  provenance (`lib/provenance.py`), scanctl and ClamAV over each image's files.
+  A file listed in `.clamav-allow.sfp` (its SHA-256 and size, with the image,
+  path and reason above it) passes. An app whose `app.json` sets `bench.plain`
+  is exported for bare Docker and started (`build/pack.py plain-check`, see "Run
+  an app on bare Docker").
+- `app-tests (<id>)`: the lifecycle of each changed app on a runner that
+  installs the newest Catena release, unless the same change already passed. Its
+  verdict is the commit status `app-tests` on the pull request head.
 
-The first step of the job reads the change's classes (see "Change classes"). The
-released app checker always runs. The image pulls,
-provenance, scanctl and ClamAV, the heavy steps, run when the change touches the
-runtime. A change of verification or presentation alone skips them when the
-app's last runtime change at or before the change's base has an `app-ci` status of
-success posted by github-actions[bot] for a run of this repository; with no
-such status, no runtime change to rely on, or a status that
-cannot be read, they run. The job summary names the path taken.
-
-An app whose `app.json` sets `bench.plain` is also exported for bare Docker and
-started (`build/pack.py plain-check`, see "Run an app on bare Docker"), on the
-runs of the heavy steps and on a change of verification; the job fails when the
-export does not answer.
-
-A push to `main` (a repository admin's direct push or a merge) runs
-`.github/workflows/app-main.yml`, which calls `app-ci.yml` once per commit of
-the push with `sha` (the commit) and `base` (its parent), so each commit is
-judged on what it introduces, as a pull request is. It posts the commit status
-`app-ci` on each commit (success, or failure naming the jobs that failed) and
-calls `app-dispatch.yml` with the commits that passed: a push sends only
-those to the app tests (the nightly run takes the head of `main`). A merge commit
-passes `scope` there, because the commits of its second side are checked on
-their own; a pull request's merge commit is judged as usual. A squash merge is
-a push like any other: app-ci runs on the squash
-commit, then the app-tests verdict carries from the pull request's head. A commit
-whose message holds `[skip ci]` starts no run, gets no `app-ci` status and so
-tags nothing.
-
-An admin can run `app-main.yml` by hand with the apps
-(`gh workflow run app-main.yml -f apps=<a>,<b>`, on `main`). It judges each
-app's last change again with the checks of the head of `main`, from the
-change's parent: the app's files at the head are those of its last change, and
-the image scan still judges the change against its base. A pass posts the
-`app-ci` success on that last change and sends it to the app tests, as a push does.
-A named app that `main` lacks, or whose last change touches more than one app,
-is refused.
-
-`app-ci.yml`, `app-dispatch.yml`, `app-tag.yml` and `app-main.yml` are
-also reusable workflows (`workflow_call`) for another repository with this
-layout. A repository whose `main` takes direct pushes calls `app-main.yml` from
-its push trigger (granting `contents: read`, `actions: read` and `statuses: write`,
-and passing the two App secrets): each commit gets the `app-ci` status and only
-the commits that passed go to the app tests. Its `app-tag.yml` call sets
-`main-gate: true`, so no tag is written for an app whose last change lacks that
-status (the catalog always holds it back). `app-main.yml` calls `app-ci.yml` and
-`app-dispatch.yml` at `main` of this repository. Their inputs are `catalog`
-(default true), `tools-ref` (default `main`) and `own-images` (default empty);
-`app-ci.yml` also takes `sha` and `base` and `app-dispatch.yml` takes `commits`
-(the commits of a push to send, default every commit of the push), all
-defaulting to empty. A caller of `app-ci.yml` grants `contents: read`,
-`statuses: read` and `actions: read`: the `app` job reads the `app-ci` status of
-the app's last runtime change, and GitHub
-refuses a called workflow that asks for more than its caller grants. A repository that posts no `app-ci` status runs the heavy steps
-every time. `app-dispatch.yml` and `app-tag.yml` take the
-secrets `RENOVATE_APP_CLIENT_ID` and `RENOVATE_APP_PRIVATE_KEY`. With `catalog`
-false a called workflow checks out catena-templates at `tools-ref` into
-`.tools` and sets `TEMPLATES_ROOT` to the caller's tree. It runs
-`catena-applint --nodes 2 blueprints` (no `--catalog`) and `docker stack config`;
-`own-images` reaches the provenance step as `PROVENANCE_OWN_IMAGES`. With
-`catalog` true every step runs as written above, under the names `app-checks`
-and `scope`.
-
-App ids come from changed file names, so the workflow hands them to scripts
-through `env:` only and refuses an id that is not a lowercase slug.
+The `gate` job is the status a branch rule requires.
 `uv run build/app_check.py` runs the per-app checks locally (`images ID`,
-`provenance ID` after pulling the images; `ci-passed SHA` exits 0 when the commit
-has an `app-ci` success from github-actions[bot], with `GITHUB_REPOSITORY` and a
-token set).
+`provenance ID` after pulling the images).
 
 ## The app-tests lifecycle
 
-After the cheap checks, the lifecycle of each app runs on the app test runners (private
-runners this repository cannot reach):
+`.github/workflows/app-tests.yml` runs the apps of a branch through the reusable
+app-tests workflow of catenahq/contracts outside a pull request. A person starts
+it on any branch but `main`, which it refuses:
 
-- `app-dispatch.yml` runs on a push to any branch but `main`, `adopt/*`
-  included; `app-main.yml` calls it for `main`. It sends
-  the private ops repository the event `app-test` with the commit, the commit
-  the change is judged from, the apps the change touches, the branch and the
-  name of the repository the event comes from (`catena-templates` here; another
-  repository calls this workflow too) and the caller's `own-images`, so the
-  app tests know which images the repository builds itself. On `main`, each commit of the push is sent on its own, judged from its parent,
-  except a commit that changes no app or whose app `main` has changed again since. A
-  branch other than `main` is judged as a whole, from where it left `main`, and
-  is sent only when it changes one app or none; a newer push cancels the send of
-  an older one still running, so ops gets the branch's commits in order. The repository variable
-  `APP_CI_PAUSED=true` stops it.
-- ops keeps one run per branch, and on `main` one per app: a newer commit's run
-  cancels the older one, queued or running.
-- A commit of one app whose change already has an `app-tests` verdict carries
-  it: the event holds `carry` (the address of the ops run) and `carry_state`,
-  and ops posts that verdict on the commit without a run. The dispatch looks
-  at the commit itself, then, on `main`, at the head of the merged pull
-  request (for a fork's pull request, whose head carries no status here, the
-  head of its `adopt/<pr>` branch), on another branch at the head the branch had
-  before the push, and then at the run that made the app's newest tag. A candidate counts when the
-  CI GitHub App posted its verdict, and the app's files differ from the
-  commit's, and the files each change is judged from differ, in presentation
-  alone (`build/versions.py same`). A change of presentation alone keeps the
-  verdict; a change of the runtime or of the tests (`test.yml`) runs the
-  lifecycle. A failure is carried only on a branch other than `main`. A carried
-  pass on `main` is tagged with the address of the run that tested the change.
-- ops runs install, checks, backup, restore, rollback, updates and the outbound
-  check, then posts the commit status `app-tests` on the commit (success,
-  failure, or error when the app tests gave no verdict). A commit of a branch other
-  than `main` that its branch has moved past by the time a runner takes it is
-  skipped. For a commit of `main`,
-  ops sends back the event `app-passed` with the apps that passed, and
-  `app-tag.yml` tags them (see "Versions").
-- `adopt-fork.yml` serves pull requests from forks, which the app tests never see
-  directly. When `app-ci` has passed a fork's pull request, it copies the fork's
-  files for exactly one app (`blueprints/<id>/**`) onto
-  the branch `adopt/<pr>` of this repository through the API, as data: nothing
-  of the fork is checked out or run with a secret. A change that touches more
-  than one app, a file outside an app, a link or a file over 1 MB is refused.
-  The generated catalog files are not copied; a maintainer renders them on the
-  branch. `adopt/<pr>` is dispatched like any branch, and its `app-tests` status
-  is what a maintainer reads before merging the pull request.
+    gh workflow run app-tests.yml --ref <branch> -f ids='["gatus", "erpnext", "zammad"]'
 
-`app-dispatch.yml`, `adopt-fork.yml` and `app-tag.yml` use the CI GitHub App's
-secrets (`RENOVATE_APP_CLIENT_ID`, `RENOVATE_APP_PRIVATE_KEY`). `app-dispatch.yml`
-takes its tools from `.tools` for this repository too, checked out at the default
-branch, and reads the pushed tree through `TEMPLATES_ROOT` as data; the workflow
-file that runs is the pushed commit's own. The path end to end, the secrets and how to pause it
-are in ops `internal_docs/tools/app-ci.md`.
+It posts no `app-tests` status unless `-f post-status=true` is given, and takes
+the event `app-test` the verdict sends back for the apps with no result.
+
+`adopt-fork.yml` serves pull requests from forks, whose app tests fail for lack
+of a secret. When the app checks of a fork's `ci` run have passed, it copies the
+fork's files for exactly one app (`blueprints/<id>/**`) onto the branch
+`adopt/<pr>` of this repository through the API, as data: nothing of the fork is
+checked out or run with a secret. A change that touches more than one app, a file
+outside an app, a link or a file over 1 MB is refused. The generated catalog
+files are not copied; a maintainer renders them on the branch, then opens a pull
+request from `adopt/<pr>`, which gets every check.
 
 ## Versions
 
@@ -692,47 +566,31 @@ No file holds a version string: versions are git tags. A tested app is tagged
 - **Revision.** 1 plus the highest revision the app already has at that
   version, so a change that leaves the image alone still gets a new tag. Tags order by
   version, then revision, as numbers.
-- **When.** `app-tag.yml` runs on the event `app-passed`, which the app tests send
-  with the apps that passed on a commit of `main`. An app whose files
-  (`blueprints/<id>/`) differ from its newest tag in the
-  runtime (or in verification together with presentation), or that has none,
-  gets a new tag on the commit; one that differs in presentation alone gets a
-  new tag recorded against the newest tag (`create TAG FROM`, below); one that
-  differs in verification alone keeps its tag. A tag is made only while `main`
-  still holds the commit's files of the app: a pass of a commit whose app
-  `main` has since changed tags nothing. It also tags only when the commit that last changed the
-  app on `main` (`build/versions.py last-change`) has an `app-ci` status of
-  success posted by `github-actions[bot]` for a run of this repository;
-  otherwise the app is held with a warning until a later commit of it passes or
-  an admin runs `app-main.yml` by hand with the app, which judges that commit
-  again (see above).
-  An app whose newest tag was made by
-  hand and holds the same files has that tag annotated where it stands. The
-  tags are annotated `app-tests passed at <commit>: <run>`, and a tag of a
-  change of presentation alone adds a line saying the runtime and tests are
-  those of the tag it was recorded against (`create TAG FROM`, FROM the newest
-  tag; `<run>` is the run that tested them). They are written through
-  the API with the CI GitHub App's token (secrets `RENOVATE_APP_CLIENT_ID` and
+- **When.** `app-tag.yml` runs on a push to `main` and calls the shared tag
+  workflow of catenahq/contracts. For each pushed commit it takes the apps from
+  the `app-tests` status of the head of the pull request merged as that commit,
+  and runs no app again; a commit with no such pass tags nothing. An app whose
+  files (`blueprints/<id>/`) differ from its newest tag in the runtime (or in
+  verification together with presentation), or that has none, gets a new tag on
+  the commit; one that differs in presentation alone gets a new tag recorded
+  against the newest tag (`create TAG FROM`, below); one that differs in
+  verification alone keeps its tag. An app whose newest tag was made by hand and
+  holds the same files has that tag annotated where it stands. The tags are
+  annotated `app-tests passed at <commit>: <run>`, and a tag of a change of
+  presentation alone adds a line saying the runtime and tests are those of the
+  tag it was recorded against. They are written through the API with the CI
+  GitHub App's token (secrets `RENOVATE_APP_CLIENT_ID` and
   `RENOVATE_APP_PRIVATE_KEY`). A tag ruleset (catenahq/renovate
   `scripts/apply-rulesets.sh`) lets only that App create, move or delete a
   `*/*` tag.
-- **Guarantee.** A tag stands when app-ci passed at the app's last change on
-  `main` and app-tests passed on a commit whose runtime and tests are the tagged
-  commit's: the commit itself or, for a change of presentation alone, the run
-  that tested the same runtime and tests.
 - **Tested.** An app is `tested` when a passing run made its newest tag and the
   files `main` holds differ from that tag in verification alone or not at all,
   `presentation` when they differ in presentation alone, `changed` otherwise,
   and `untested` when it has no tag, or its newest was made by hand and the
-  files differ from it in verification alone or not at all. The nightly
-  app-tests run takes the apps that are neither `tested` nor `presentation` first.
-  With `--ci`, an app that is not `tested` and whose last change on `main` failed
-  app-ci is `held`: `app-tag` tags nothing from its pass.
-- **Scope.** The `scope` check fails a pull request or a commit of `main` that
-  changes more than one app (distinct ids across `blueprints/<id>/**`), so one change is one tag; the `one-app` pre-commit hook
-  does the same for a commit. `app-checks`, `scope` and `app-tests` are required
-  for a pull request to `main`; an admin's direct push gets the same checks per
-  commit from `app-main.yml`.
+  files differ from it in verification alone or not at all.
+- **Scope.** The `scope` check fails a pull request that changes more than one
+  app (distinct ids across `blueprints/<id>/**`), so one change is one tag; the
+  `one-app` pre-commit hook does the same for a commit.
 
 `uv run build/versions.py tested` lists each app's state and newest tag
 (`--needs-run`: the ids of the apps neither `tested` nor `presentation`, held apps

@@ -1,6 +1,6 @@
 x-catena:
   schema: 2
-  requires_catena: 0.12.6
+  requires_catena: 0.15.1
   env:
     DOMAIN_HOST:
       setting: {default: "visits.{{ cloudflare_zone }}", label: {en: "Address of Umami", fr: "Adresse d'Umami"}}
@@ -16,10 +16,6 @@ x-catena:
       generated: {length: 32, alphabet: alnum, first_start_only: true, note: "Password of the Umami account admin, set at the first start; a later change here does nothing"}
     DB_PASSWORD:
       generated: {length: 32, alphabet: alnum}
-    AUTH_MODE:
-      setting: {default: "admin-only", label: {en: "Access: public, private or admin-only", fr: "Accès : public, private ou admin-only"}}
-    UPDATE_LEVEL:
-      setting: {default: "major", label: {en: "Automatic updates: major, minor, patch or off", fr: "Mises à jour automatiques : major, minor, patch ou off"}}
   lifecycle:
     service: "umami"
     ready: ["node", "-e", "require('net').connect(3000, '127.0.0.1').on('connect', () => process.exit(0)).on('error', () => process.exit(1))"]

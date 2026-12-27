@@ -1,3 +1,8 @@
+# A check app-<id> runs that app's own tests and reads that app alone, so a
+# change to another app reuses its result; python runs every other test.
+# Its tests load the whole catalog and assert on the files its inputs name; a
+# tree that does not load fails schema, so catalog-meta.json and the other apps'
+# files are no input.
 gates:
   duplication: true
 checks:
@@ -8,4 +13,89 @@ checks:
   python:
     tools: {uv: 0.13.9}
     siblings: {contracts: {}}
+  app-actualbudget:
+    tools: {uv: 0.13.9}
+    inputs: [blueprints/actualbudget, tests/test_actualbudget.py, lib, build, snippets, app.schema.json, block.schema.json, pyproject.toml, uv.lock, tests/conftest.py]
+  app-beszel:
+    tools: {uv: 0.13.9}
+    inputs: [blueprints/beszel, tests/test_beszel_configure.py, lib, build, snippets, app.schema.json, block.schema.json, pyproject.toml, uv.lock, tests/conftest.py]
+  app-chatwoot:
+    tools: {uv: 0.13.9}
+    inputs: [blueprints/chatwoot, tests/test_chatwoot.py, lib, build, snippets, app.schema.json, block.schema.json, pyproject.toml, uv.lock, tests/conftest.py]
+  app-clamav:
+    tools: {uv: 0.13.9}
+    inputs: [blueprints/clamav, tests/test_clamav.py, lib, build, snippets, app.schema.json, block.schema.json, pyproject.toml, uv.lock, tests/conftest.py]
+  app-coturn:
+    tools: {uv: 0.13.9}
+    inputs: [blueprints/coturn, tests/test_coturn.py, lib, build, snippets, app.schema.json, block.schema.json, pyproject.toml, uv.lock, tests/conftest.py]
+  app-docuseal:
+    tools: {uv: 0.13.9}
+    inputs: [blueprints/docuseal, tests/test_docuseal.py, lib, build, snippets, app.schema.json, block.schema.json, pyproject.toml, uv.lock, tests/conftest.py]
+  app-easyappointments:
+    tools: {uv: 0.13.9}
+    inputs: [blueprints/easyappointments, tests/test_easyappointments.py, lib, build, snippets, app.schema.json, block.schema.json, pyproject.toml, uv.lock, tests/conftest.py]
+  app-element:
+    tools: {uv: 0.13.9}
+    inputs: [blueprints/element, tests/test_element.py, tests/test_element_verify.py, lib, build, snippets, app.schema.json, block.schema.json, pyproject.toml, uv.lock, tests/conftest.py]
+  app-erpnext:
+    tools: {uv: 0.13.9}
+    inputs: [blueprints/erpnext, tests/test_erpnext.py, blueprints/erpnext-helpdesk, images/erpnext-helpdesk, lib, build, snippets, app.schema.json, block.schema.json, pyproject.toml, uv.lock, tests/conftest.py]
+  app-espocrm:
+    tools: {uv: 0.13.9}
+    inputs: [blueprints/espocrm, tests/test_espocrm.py, lib, build, snippets, app.schema.json, block.schema.json, pyproject.toml, uv.lock, tests/conftest.py]
+  app-healthchecks:
+    tools: {uv: 0.13.9}
+    inputs: [blueprints/healthchecks, tests/test_healthchecks_configure.py, tests/test_healthchecks_configure_email_channel.py, tests/healthchecks_configure_standins.py, lib, build, snippets, app.schema.json, block.schema.json, pyproject.toml, uv.lock, tests/conftest.py]
+  app-immich:
+    tools: {uv: 0.13.9}
+    inputs: [blueprints/immich, tests/test_immich.py, lib, build, snippets, app.schema.json, block.schema.json, pyproject.toml, uv.lock, tests/conftest.py]
+  app-invoiceninja:
+    tools: {uv: 0.13.9}
+    inputs: [blueprints/invoiceninja, tests/test_invoiceninja.py, lib, build, snippets, app.schema.json, block.schema.json, pyproject.toml, uv.lock, tests/conftest.py]
+  app-kimai:
+    tools: {uv: 0.13.9}
+    inputs: [blueprints/kimai, tests/test_kimai.py, lib, build, snippets, app.schema.json, block.schema.json, pyproject.toml, uv.lock, tests/conftest.py]
+  app-mailserver:
+    tools: {uv: 0.13.9}
+    inputs: [blueprints/mailserver, tests/test_mailserver.py, lib, build, snippets, app.schema.json, block.schema.json, pyproject.toml, uv.lock, tests/conftest.py]
+  app-mautic:
+    tools: {uv: 0.13.9}
+    inputs: [blueprints/mautic, tests/test_mautic.py, lib, build, snippets, app.schema.json, block.schema.json, pyproject.toml, uv.lock, tests/conftest.py]
+  app-n8n:
+    tools: {uv: 0.13.9}
+    inputs: [blueprints/n8n, tests/test_n8n.py, lib, build, snippets, app.schema.json, block.schema.json, pyproject.toml, uv.lock, tests/conftest.py]
+  app-nextcloud:
+    tools: {uv: 0.13.9}
+    inputs: [blueprints/nextcloud, tests/test_nextcloud.py, blueprints/clamav, lib, build, snippets, app.schema.json, block.schema.json, pyproject.toml, uv.lock, tests/conftest.py]
+  app-onlyoffice:
+    tools: {uv: 0.13.9}
+    inputs: [blueprints/onlyoffice, tests/test_onlyoffice.py, lib, build, snippets, app.schema.json, block.schema.json, pyproject.toml, uv.lock, tests/conftest.py]
+  app-outline:
+    tools: {uv: 0.13.9}
+    inputs: [blueprints/outline, tests/test_outline.py, lib, build, snippets, app.schema.json, block.schema.json, pyproject.toml, uv.lock, tests/conftest.py]
+  app-plane:
+    tools: {uv: 0.13.9}
+    inputs: [blueprints/plane, tests/test_plane.py, lib, build, snippets, app.schema.json, block.schema.json, pyproject.toml, uv.lock, tests/conftest.py]
+  app-portainer:
+    tools: {uv: 0.13.9}
+    inputs: [blueprints/portainer, tests/test_portainer.py, lib, build, snippets, app.schema.json, block.schema.json, pyproject.toml, uv.lock, tests/conftest.py]
+  app-postiz:
+    tools: {uv: 0.13.9}
+    inputs: [blueprints/postiz, tests/test_postiz.py, lib, build, snippets, app.schema.json, block.schema.json, pyproject.toml, uv.lock, tests/conftest.py]
+  app-rocketchat-oidc:
+    tools: {uv: 0.13.9}
+    inputs: [blueprints/rocketchat-oidc, tests/test_rocketchat_oidc.py, lib, build, snippets, app.schema.json, block.schema.json, pyproject.toml, uv.lock, tests/conftest.py]
+  app-twenty:
+    tools: {uv: 0.13.9}
+    inputs: [blueprints/twenty, tests/test_twenty.py, lib, build, snippets, app.schema.json, block.schema.json, pyproject.toml, uv.lock, tests/conftest.py]
+  app-umami:
+    tools: {uv: 0.13.9}
+    inputs: [blueprints/umami, tests/test_umami.py, lib, build, snippets, app.schema.json, block.schema.json, pyproject.toml, uv.lock, tests/conftest.py]
+  app-wordpress:
+    tools: {uv: 0.13.9}
+    inputs: [blueprints/wordpress, tests/test_wordpress.py, tests/test_wordpress_verify.py, lib, build, snippets, app.schema.json, block.schema.json, pyproject.toml, uv.lock, tests/conftest.py]
+  app-zammad:
+    tools: {uv: 0.13.9}
+    inputs: [blueprints/zammad, tests/test_zammad.py, lib, build, snippets, app.schema.json, block.schema.json, pyproject.toml, uv.lock, tests/conftest.py]
 scan: {}
+apps: true

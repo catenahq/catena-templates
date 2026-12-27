@@ -1,5 +1,5 @@
 schema: 2
-requires_catena: 0.14.0
+requires_catena: 0.15.1
 version_from: dms
 env:
   DOMAIN_HOST:
@@ -8,8 +8,6 @@ env:
     setting: {default: "mail.{{ cloudflare_zone }}"}
   MAIL_DOMAIN:
     setting: {default: "{{ cloudflare_zone }}"}
-  OIDC_USERINFO_URL:
-    setting: {default: "https://{{ keycloak_hostname | default('auth.' ~ cloudflare_zone) }}/realms/{{ keycloak_realm | default('vps') }}/protocol/openid-connect/userinfo"}
   RELAY_HOST:
     setting: {default: ""}
   RELAY_PORT:
@@ -24,10 +22,6 @@ env:
     managed: {expr: "{{ provided.antivirus.host }}"}
   ANTIVIRUS_PORT:
     managed: {expr: "{{ provided.antivirus.port }}"}
-  AUTH_MODE:
-    setting: {default: "public", label: {en: "Access: public, private or admin-only", fr: "Accès : public, private ou admin-only"}}
-  UPDATE_LEVEL:
-    setting: {default: "major", label: {en: "Automatic updates: major, minor, patch or off", fr: "Mises à jour automatiques : major, minor, patch ou off"}}
 capabilities: [NET_ADMIN]
 lifecycle:
   service: "roundcube"

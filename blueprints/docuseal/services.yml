@@ -13,15 +13,16 @@ services:
       DATABASE_URL: postgres://docuseal:${DB_PASSWORD}@db:5432/docuseal
       SECRET_KEY_BASE: ${SECRET_KEY_BASE}
 
-      # SMTP -- DocuSeal uses SMTP_* env vars. Optional; when unset,
-      # signature-request emails are not delivered (recipients still
-      # see pending requests in their dashboard if they sign in).
-      SMTP_ADDRESS: ${SMTP_HOST:-}
-      SMTP_PORT: ${SMTP_PORT:-587}
-      SMTP_USERNAME: ${SMTP_USERNAME:-}
-      SMTP_PASSWORD: ${SMTP_PASSWORD:-}
-      SMTP_FROM: ${SMTP_FROM_ADDRESS:-}
-      SMTP_AUTHENTICATION: ${SMTP_AUTH:-plain}
+      # SMTP -- DocuSeal uses SMTP_* env vars, filled from the server's mail
+      # relay. With no relay, signature-request emails are not delivered
+      # (recipients still see pending requests in their dashboard if they
+      # sign in).
+      SMTP_ADDRESS: ${SMTP_RELAY_HOST:-}
+      SMTP_PORT: ${SMTP_RELAY_PORT:-587}
+      SMTP_USERNAME: ${SMTP_RELAY_USER:-}
+      SMTP_PASSWORD: ${SMTP_RELAY_PASSWORD:-}
+      SMTP_FROM: ${SMTP_RELAY_SENDER:-}
+      SMTP_AUTHENTICATION: plain
     volumes:
       - docuseal-data:/data
     labels:

@@ -74,28 +74,29 @@ def test_healthchecks_is_an_ordinary_gated_application():
         "vps.auto-update=${UPDATE_LEVEL:-major}"}
     block = _entry("healthchecks").block
     assert "provides" not in block
-    assert block["env"]["AUTH_MODE"]["setting"]["default"] == "admin-only"
 
 
 def test_healthchecks_keys_are_generated_and_the_store_holds_none():
     block = _entry("healthchecks").block
     for key in ("PING_KEY", "READ_KEY", "API_KEY"):
         assert block["env"][key] == {"generated": {"length": 32, "alphabet": "alnum"}}
-    assert block["secrets"] == ["smtp_password"]
+    assert "secrets" not in block
 
 
-def test_healthchecks_takes_the_outgoing_mail_from_the_relay_facts():
-    env = _entry("healthchecks").managed_env
-    assert env["EMAIL_HOST"] == "{{ smtp_relay_host | default('') }}"
-    assert env["EMAIL_PORT"] == "{{ smtp_relay_port | default('') }}"
-    assert env["EMAIL_HOST_USER"] == "{{ smtp_relay_user | default('') }}"
-    assert env["EMAIL_HOST_PASSWORD"] == "{{ smtp_password | default('') }}"
-    assert env["DEFAULT_FROM_EMAIL"] == "{{ smtp_relay_sender | default('') }}"
-    assert env["SMTP_RELAY_TLS"] == "{{ smtp_relay_tls | default('') }}"
-    service = _compose("healthchecks")["services"]["app"]
-    assert "EMAIL_USE_TLS" not in service["environment"]
-    assert "EMAIL_USE_SSL=True" in service["command"][2]
-    assert service["command"][2].rstrip().endswith("exec /opt/healthchecks/run.sh")
+def test_healthchecks_takes_the_outgoing_mail_from_the_relay_keys():
+    assert _entry("healthchecks").block["mail"] is True
+    env = _compose("healthchecks")["services"]["app"]["environment"]
+    assert env["EMAIL_HOST"] == "${SMTP_RELAY_HOST:-}"
+    assert env["EMAIL_PORT"] == "${SMTP_RELAY_PORT:-587}"
+    assert env["EMAIL_HOST_USER"] == "${SMTP_RELAY_USER:-}"
+    assert env["EMAIL_HOST_PASSWORD"] == "${SMTP_RELAY_PASSWORD:-}"
+    assert env["DEFAULT_FROM_EMAIL"] == "${SMTP_RELAY_SENDER:-}"
+    assert env["SMTP_RELAY_TLS"] == "${SMTP_RELAY_TLS:-}"
+    assert env["EMAIL_USE_TLS"] == "False"
+    assert env["EMAIL_USE_SSL"] == "False"
+    command = _compose("healthchecks")["services"]["app"]["command"]
+    assert "EMAIL_USE_SSL=True" in command[-1]
+    assert "EMAIL_USE_TLS=True" in command[-1]
 
 
 def test_the_hub_is_on_its_own_networks_beside_its_private_one():
@@ -161,7 +162,6 @@ def test_gatus_is_an_ordinary_gated_application_that_drops_raw_packets():
     assert "NET_RAW" in app["cap_drop"]
     block = _entry("gatus").block
     assert not {"secrets", "provides"} & set(block)
-    assert block["env"]["AUTH_MODE"]["setting"]["default"] == "admin-only"
     assert not {"ALERT_URL", "ALERT_TOKEN", "HUB_URL", "STATUS_HOST", "SUBDOMAIN"} & set(_entry("gatus").env)
 
 
@@ -379,4 +379,5 @@ def test_the_reserved_capabilities_of_the_contract_are_the_table_this_file_holds
 def test_core_writes_no_key_the_block_declares_and_the_block_declares_every_key_core_relies_on(slug):
     entry, wired = _entry(slug), _wired(slug)
     assert not set(wired["env_core_writes"]) & set(entry.env)
-    assert set(wired["env_declared"]) == set(entry.env)
+    # Core supplies UPDATE_LEVEL to every app, so a block need not declare it.
+    assert set(wired["env_declared"]) - {"UPDATE_LEVEL"} == set(entry.env)
