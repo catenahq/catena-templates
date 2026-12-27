@@ -20,7 +20,7 @@ import yaml
 ROOT = Path(__file__).resolve().parent.parent
 sys.path.insert(0, str(ROOT))
 
-from lib import model  # noqa: E402
+from lib import model, quiesce_lint  # noqa: E402
 
 
 def _entry(slug: str) -> model.Entry:
@@ -276,3 +276,13 @@ def test_the_card_guard_refuses_each_phrase_and_a_relative_link():
         assert f"fr.what_it_is: {word}" in found, word
     assert "fr.extra_notes: a relative link" in found
     assert _refused_in_card("portainer", {"en": {"extra_notes": "Portainer holds [the socket](https://x.test)."}}) == []
+
+
+def test_what_the_relay_provides_is_all_the_readers_ask_for():
+    entries = model.load_sources()
+    assert quiesce_lint.lint_provided(entries) == []
+    readers = {e.slug: {name for expr in e.managed_env.values()
+                        for capability, name in quiesce_lint.provided_reads(expr) if capability == "turn"}
+               for e in entries}
+    assert {slug: names for slug, names in readers.items() if names} == {
+        "element": {"host", "port", "secret", "tls_port"}}

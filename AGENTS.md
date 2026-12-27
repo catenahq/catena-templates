@@ -70,13 +70,13 @@ the repository, and the checks.
   in `app.json`, which the catalog and the panel show. Comments inside
   `services.yml` and `x-catena.yml` explain a construct that does not
   read as written, beside that construct.
-- The workflows `app-ci.yml`, `app-dispatch.yml`, `app-tag.yml` and
-  `app-main.yml` also serve other repositories through `workflow_call`; their
-  steps run unchanged for this repository (`catalog` true), and a change to
-  them keeps both paths working.
-  A caller of `app-ci.yml` grants `actions: read`. The other checks of this
-  repository run through `ci.yml`, the shared PR workflow of contracts, and
-  are listed in `.github/checks.yml` and run by `bash ci/run <name>`.
+- The checks run through `ci.yml`, the shared PR workflow of contracts, which
+  runs those listed in `.github/checks.yml` (`bash ci/run <name>`) and, with
+  `apps: true`, the app checks and app tests; `app-tag.yml` calls the shared tag
+  workflow. An app's own tests are `tests/test_<id>.py` (and
+  `tests/test_<id>_*.py`), run by its check `app-<id>`, whose `inputs` name
+  every file they read and assert on; a test that reads every app belongs in a
+  file no app check names.
   The build tools read another tree through
   `TEMPLATES_ROOT`, and the schemas always come from this checkout.
 - A change on `main` reaches every new deploy at once, so `main` stays
@@ -346,8 +346,9 @@ README.md, "How to add a template", says how; these are the rules.
   fix the app or its declaration.
 - One app or none per branch, pull request and commit.
 - A `blueprints/<id>/test.yml` change goes up as its own pull request and merges
-  once app-tests passes; any other change of an app is one commit on main. Each
-  main commit is judged by app-ci, and a failed commit gets no tag.
+  once app-tests passes; so does any other change of an app, one pull request
+  per app change. A commit of main with no app-tests pass of its pull request
+  gets no tag.
 
 ## Changing the catalog document
 
