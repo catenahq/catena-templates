@@ -593,8 +593,7 @@ No file holds a version string: versions are git tags. A tested app is tagged
   `one-app` pre-commit hook does the same for a commit.
 
 `uv run build/versions.py tested` lists each app's state and newest tag
-(`--needs-run`: the ids of the apps neither `tested` nor `presentation`, held apps
-first; `--ci`: read the app-ci statuses through `GITHUB_REPOSITORY` and a token);
+(`--needs-run`: the ids of the apps neither `tested` nor `presentation`);
 `uv run build/versions.py plan <app>` prints what a pass does to the app's tags;
 `uv run build/versions.py classes <app> --ref <sha> --base <sha>` prints the
 classes of the change from `--base` to `--ref`;
