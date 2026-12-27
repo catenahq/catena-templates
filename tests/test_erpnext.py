@@ -1610,8 +1610,9 @@ def _save():
 
 class _Db:
     def get_value(self, doctype, name, fieldname):
-        assert (doctype, fieldname) == ("User", "enabled")
-        return _state["users"].get(name, {}).get("enabled")
+        assert doctype == "User" and fieldname in ("enabled", "user_type")
+        user = _state["users"].get(name, {})
+        return user.get(fieldname, "Website User" if fieldname == "user_type" and user else None)
 
     def commit(self):
         _save()
@@ -1633,6 +1634,9 @@ def destroy():
 
 
 def get_all(doctype, filters, pluck):
+    if doctype == "Role":
+        assert (filters["desk_access"], pluck) == (1, "name")
+        return [role for role in filters["name"][1] if role == "Sales User"]
     assert (doctype, filters["parenttype"], pluck) == ("Has Role", "User", "role")
     return list(_state["users"].get(filters["parent"], {}).get("roles", []))
 
@@ -1696,7 +1700,10 @@ def test_the_granted_step_passes_only_while_the_user_holds_the_customer_role(tmp
     assert f"customer role held by {SIGN_IN_EMAIL}" in run.stdout
     for users in ({}, {SIGN_IN_EMAIL: {"enabled": 1, "roles": ["Sales User"]}}):
         run, _ = _run_sign_in_step(step, tmp_path, users)
-        assert run.returncode != 0 and "expected Customer" in run.stderr
+        assert run.returncode != 0 and "expected a Website User with Customer" in run.stderr
+    desk = {SIGN_IN_EMAIL: {"enabled": 1, "user_type": "System User", "roles": ["Customer", "Sales User"]}}
+    run, _ = _run_sign_in_step(step, tmp_path, desk)
+    assert run.returncode != 0 and "desk access from ['Sales User']" in run.stderr
 
 
 @pytest.mark.parametrize("user, passes", [
