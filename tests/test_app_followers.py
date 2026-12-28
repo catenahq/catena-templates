@@ -69,13 +69,17 @@ class Engine:
     def __init__(self, **picks: str | None):
         self.picks = picks
         self.asked: dict[str, dict] = {}
+        self.young: set[str] = set()  # services whose pick is held unless the wait is skipped
 
     def __call__(self, verb: str, payload: dict) -> dict:
         if verb == "compose-images":
             return {"files": [{"id": f["id"], "services": _images(f["compose"])} for f in payload["files"]]}
         if verb == "discover":
             self.asked = {e["name"]: e for e in payload["entries"]}
-            return {"results": [self._answer(e) for e in payload["entries"]]}
+            waits = not payload.get("cve_fix")
+            return {"results": [self._answer(e) if e["name"].split(":")[1] not in self.young or not waits
+                                else {"verdict": "held", "candidate": None, "reason": "held: too young"}
+                                for e in payload["entries"]]}
         if verb == "rewrite-tag":
             (f,) = payload["files"]
             text = f["compose"]
@@ -142,6 +146,14 @@ def test_a_follower_within_its_policy_moves_one_major_at_a_time():
     assert engine.asked["follower:worker"] == {"name": "follower:worker", "image": "example/worker",
                                                "current": "2.1.0", "policy": "major", "one_major": True}
     assert {"service": "worker", "new_tag": "3.0.4"} in plan.edits
+
+
+def test_the_wait_holds_a_follower_and_no_tag_renovate_chose():
+    engine = Engine(web="stable-101", jvb="stable-101", worker="3.0.4")
+    engine.young = {"web", "prosody", "worker"}
+    plan = _follow(_moved_jitsi(), engine)
+    assert {"service": "prosody", "new_tag": "stable-101"} in plan.edits
+    assert "worker example/worker:2.1.0 stays (held: held: too young)" in plan.notes
 
 
 def test_a_follower_beyond_its_policy_stays():
@@ -224,7 +236,7 @@ def test_a_minor_branch_asks_the_watched_images_under_minor_from_the_base_pin():
     engine = Engine(web="stable-101", jvb="stable-101", prosody="stable-101", jigasi="stable-101")
     _follow(_moved_jitsi(), engine)
     assert engine.asked["watched:web"] == {"name": "watched:web", "image": "jitsi/web", "current": "stable-100",
-                                           "policy": "minor", "rule": FAMILY}
+                                           "policy": "minor", "rule": {**FAMILY, "stops": ["stable-101"]}}
 
 
 def test_a_major_branch_asks_one_major_at_a_time():
@@ -237,8 +249,8 @@ def test_a_major_branch_asks_one_major_at_a_time():
 def test_the_version_services_block_stops_reach_the_engine():
     engine = Engine(web="stable-101", jvb="stable-101", prosody="stable-101", jigasi="stable-101")
     _follow(_moved_jitsi(stops=["stable-150"]), engine)
-    assert engine.asked["watched:web"]["rule"] == {**FAMILY, "stops": ["stable-150"]}
-    assert "stops" not in engine.asked["watched:jvb"]["rule"]
+    assert engine.asked["watched:web"]["rule"] == {**FAMILY, "stops": ["stable-150", "stable-101"]}
+    assert engine.asked["watched:jvb"]["rule"]["stops"] == ["stable-101"]
 
 
 def test_rewrite_moves_each_edited_service():

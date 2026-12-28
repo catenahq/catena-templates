@@ -93,9 +93,9 @@ jobs:
           mkdir -p "$RUNNER_TEMP/bin"
           docker cp "$id:/usr/local/share/catena-ee/bin/catena-stack-update-managed" "$RUNNER_TEMP/bin/"
           docker rm "$id" > /dev/null
-          # The catalog takes a release at once (no wait), and a server waits from the
-          # image's date; app-ci's image scan judges added vulnerabilities.
-          printf '{"update_soak_days": 0}\n' > "$RUNNER_TEMP/config.json"
+          # An internal image waits as long as a watched one does in Renovate
+          # (contracts/renovate/apps.json); app-ci's image scan judges added vulnerabilities.
+          printf '{"update_soak_days": 3}\n' > "$RUNNER_TEMP/config.json"
       - name: Move the internal images
         id: move
         env:

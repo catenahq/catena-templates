@@ -660,7 +660,8 @@ render; the drift check fails when the committed file differs.
 `.github/workflows/renovate.yml` runs self-hosted Renovate every hour through the
 reusable workflow `apps-renovate.yml` of catenahq/contracts. `renovate.json` extends the
 org preset, the contracts preset `renovate/apps` and this file (read from `main`, so a
-rules change takes effect once merged). An app image waits for no release age and never
+rules change takes effect once merged). An app image waits 3 days after its release (an
+image outside Docker Hub has no release date in Renovate and does not wait) and never
 merges itself; on its branch Renovate runs `build/render.py` and
 `build/renovate_rules.py`, so the packed compose and this file move with the pin. Every
 other dependency keeps the org preset's automerge.
@@ -676,15 +677,15 @@ run is for, with the app id of `blueprints/` after it, and the caller passes the
 `DOCKERHUB_TOKEN`. The run is for the CI GitHub App's branches of the caller's own
 repository only, and regenerates `renovate/rules.json` only in a tree that holds it. The step does three things:
 
-- **Internal images follow.** Each internal image moves to the newest tag its rule and
-  policy allow, one major at a time (a database or cache whose block declares no data
-  upgrade moves no major). An image of a family released under one tag (its block rule is
+- **Internal images follow.** Each internal image moves to the newest tag released 3 days
+  ago or more that its rule and policy allow, one major at a time (a database or cache
+  whose block declares no data upgrade moves no major). An image of a family released under one tag (its block rule is
   that of a watched image the branch moves, and its pin was that image's) takes exactly
   that image's new tag, and the run fails when one lacks it. An image read from a
   release compose (`feed`), a digest pin and a policy `off` stay.
-- **The engine's pick.** The same `helper discover` batch asks the engine's pick for each
-  watched image the branch moves, from the base's pin: under its policy capped at minor on
-  `renovate/<id>`, one major at a time on `renovate/major-<N>-<id>`. The run fails when
+- **The engine's pick.** `helper discover` is asked the engine's pick for each watched
+  image the branch moves, from the base's pin up to Renovate's tag, whatever its age:
+  under its policy capped at minor on `renovate/<id>`, one major at a time on `renovate/major-<N>-<id>`. The run fails when
   Renovate's tag differs, which also holds a major branch that skips a major. It runs on
   Renovate's branches only: a branch of another `branch-prefix` (`image-pin/<id>`) is the
   release pinning its own build, and no pick is asked.
