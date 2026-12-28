@@ -239,6 +239,17 @@ def test_a_minor_branch_asks_the_watched_images_under_minor_from_the_base_pin():
                                            "policy": "minor", "rule": {**FAMILY, "stops": ["stable-101"]}}
 
 
+def test_a_watched_image_with_no_rule_is_asked_at_its_own_registry():
+    base = yaml.safe_dump({"services": {"web": {"image": "ghcr.io/example/web:1.0.0",
+                                                "labels": ["vps.route.host=${DOMAIN_HOST}",
+                                                           "vps.route.port=80"]}}})
+    engine = Engine(web="1.1.0")
+    _follow(base.replace("1.0.0", "1.1.0"), engine, base=base)
+    assert engine.asked["watched:web"]["rule"] == {"kind": "semver", "registry": "ghcr.io",
+                                                   "repo": "example/web", "stops": ["1.1.0"]}
+    assert af.plain_rule("example/web") == {"kind": "semver"}
+
+
 def test_a_major_branch_asks_one_major_at_a_time():
     engine = Engine(web="stable-200", jvb="stable-200", prosody="stable-200", jigasi="stable-200")
     af.follow("meet", True, _compose(web="stable-200", jvb="stable-200"), _compose(), engine)
