@@ -287,9 +287,10 @@ def test_github_releases_fail():
 
 def test_two_tags_of_one_watched_image_fail():
     compose = _compose("nextcloud")
+    pinned = compose["services"]["app"]["image"].split(":")[1]
     compose["services"]["cron"]["image"] = "nextcloud:35.0.2-apache"
     _, problems = _rules("nextcloud", compose)
-    assert len(problems) == 1 and "35.0.2-apache, 35.0.3-apache" in problems[0]
+    assert len(problems) == 1 and f"35.0.2-apache, {pinned}" in problems[0]
 
 
 def test_a_rule_only_catena_admin_holds_fails_naming_the_app():
