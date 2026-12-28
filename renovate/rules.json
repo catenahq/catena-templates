@@ -998,6 +998,30 @@
       ],
       "enabled": true,
       "versioning": "regex:^v?(?<major>\\d+)\\.(?<minor>\\d+)\\.(?<patch>\\d+)$"
+    },
+    {
+      "matchManagers": [
+        "docker-compose"
+      ],
+      "matchFileNames": [
+        "blueprints/forgejo/services.yml",
+        "blueprints/forgejo/docker-compose.yml"
+      ],
+      "groupName": "forgejo",
+      "enabled": false
+    },
+    {
+      "matchManagers": [
+        "docker-compose"
+      ],
+      "matchFileNames": [
+        "blueprints/forgejo/services.yml"
+      ],
+      "matchDepNames": [
+        "data.forgejo.org/forgejo/forgejo"
+      ],
+      "enabled": true,
+      "versioning": "regex:^(?:(?<major>\\d+)\\.(?<minor>\\d+)\\.(?<patch>\\d+)-rootless)$"
     }
   ]
 }

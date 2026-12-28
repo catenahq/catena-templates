@@ -113,7 +113,7 @@ x-catena:
 
 services:
   app:
-    image: data.forgejo.org/forgejo/forgejo:17.0.3-rootless
+    image: data.forgejo.org/forgejo/forgejo:17.0.5-rootless
     deploy:
       # Swarm starts every service at once: the server exits when it cannot reach
       # its database and swarm brings it back until it can.
