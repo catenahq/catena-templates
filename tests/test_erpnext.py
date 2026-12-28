@@ -27,7 +27,7 @@ sys.path.insert(0, str(ROOT))
 from lib import model, quiesce_lint  # noqa: E402
 
 SLUGS = ("erpnext", "erpnext-helpdesk")
-VENV_PYTHON = "/home/frappe/frappe-bench/env/bin/python"
+VENV_PYTHON = "~frappe/frappe-bench/env/bin/python"
 FRAPPE_SERVICES = ("backend", "frontend", "websocket", "queue-default", "queue-short",
                    "queue-long", "scheduler")
 
@@ -38,7 +38,9 @@ HELPDESK_APPS = ("erpnext-helpdesk",)
 GROUPS = {"erpnext": "staff", "erpnext-helpdesk": "staff,client"}
 SIGN_UPS = {"erpnext": "Deny", "erpnext-helpdesk": "Allow"}
 HOOKS = {"erpnext": {"verify", "users"}, "erpnext-helpdesk": {"verify"}}
-OIDC_KEYS = {"OIDC_CLIENT_ID", "OIDC_CLIENT_SECRET", "OIDC_ISSUER_URL"}
+ENDPOINT_KEYS = {"OIDC_AUTH_URL", "OIDC_TOKEN_URL", "OIDC_USERINFO_URL"}
+OIDC_KEYS = {"erpnext": {"OIDC_CLIENT_ID", "OIDC_CLIENT_SECRET", "OIDC_ISSUER_URL"} | ENDPOINT_KEYS,
+             "erpnext-helpdesk": {"OIDC_CLIENT_ID", "OIDC_CLIENT_SECRET", "OIDC_ISSUER_URL"} | ENDPOINT_KEYS}
 HOST_VARS = {"erpnext": "ERPNEXT_HOSTNAME", "erpnext-helpdesk": "DOMAIN_HOST"}
 
 
@@ -112,7 +114,7 @@ def _verify(slug: str, tmp_path: Path, *, process: str, answer: bytes, workers: 
         (stubs / "redis.py").write_text(
             "class Redis:\n"
             "    @staticmethod\n"
-            "    def from_url(url):\n"
+            "    def from_url(url, **options):\n"
             "        return url\n")
         (stubs / "rq.py").write_text(
             "class Worker:\n"
@@ -126,6 +128,7 @@ def _verify(slug: str, tmp_path: Path, *, process: str, answer: bytes, workers: 
         body = (_verify_body(slug)
                 .replace("/proc/1/cmdline", str(cmdline))
                 .replace(VENV_PYTHON, str(python))
+                .replace("/".join(("", "home", "frappe", "frappe-bench/env/bin/python")), str(python))
                 .replace("http://backend:8000", f"http://127.0.0.1:{server.server_port}"))
         env = dict(os.environ, SITE_NAME="erp.example.test", REDIS_QUEUE="redis-queue:6379",
                    PYTHONPATH=str(stubs))
@@ -257,26 +260,32 @@ def _without_the_differences(slug: str) -> dict:
     hook, the groups the main address admits, the name and description labels
     and     the sign-ups the entry is made
     with), what the helpdesk closes (the web forms setting and its start
-    step, the site setting block_endpoints) and the quiesce block, which each
+    step, the site setting block_endpoints), the quiesce block and the probe, which each
     app declares on its own."""
     compose = copy.deepcopy(_compose(slug))
     block = compose["x-catena"]
     block.pop("requires_catena", None)
     block.pop("quiesce", None)
+    block.pop("probe", None)
     block.pop("images", None)
     block.pop("access", None)
     block["hooks"].pop("users", None)
+    block["hooks"].pop("verify", None)
     frontend = compose["services"]["frontend"]
     frontend["labels"] = [label for label in frontend["labels"]
                           if not label.startswith(("vps.auth.groups", "vps.auth.mode", "vps.homepage."))]
     scheduler = compose["services"]["scheduler"]
     scheduler["environment"].pop("SIGNIN_SIGN_UPS")
+    scheduler["environment"].pop("FRAPPE_SIGNIN_PY")
+    for key in ENDPOINT_KEYS:
+        scheduler["environment"].pop(key, None)
     scheduler["environment"].pop("ERPNEXT_WEB_FORMS", None)
     scheduler["environment"].pop("FRAPPE_FORMS_PY", None)
     scheduler["command"] = "start"
     block["env"].pop("FRAPPE_APPS", None)
     block["env"].pop("ERPNEXT_WEB_FORMS", None)
     block["env"].pop("AUTH_MODE", None)
+    block["env"].pop("UPDATE_LEVEL", None)
     block["env"].pop("ERPNEXT_HOSTNAME", None)
     block["env"]["DOMAIN_HOST"] = "address"
     for service in compose["services"].values():
@@ -405,9 +414,9 @@ def test_the_sign_ups_the_entry_is_made_with_follow_the_app(slug):
 def test_only_the_scheduler_reads_the_sign_in_values(slug):
     for name, service in _compose(slug)["services"].items():
         env = service.get("environment") or {}
-        assert (OIDC_KEYS <= set(env)) == (name == "scheduler"), name
-        assert not (OIDC_KEYS & set(env)) or name == "scheduler"
-    assert not OIDC_KEYS & set(_entry(slug).env)
+        assert (OIDC_KEYS[slug] <= set(env)) == (name == "scheduler"), name
+        assert not (OIDC_KEYS[slug] & set(env)) or name == "scheduler"
+    assert not OIDC_KEYS[slug] & set(_entry(slug).env)
 
 
 def _scheduler(slug: str) -> dict:
@@ -593,6 +602,9 @@ def get_doc(doctype, name):
 '''
 
 ISSUER = "https://auth.a.example/realms/vps"
+ENDPOINTS = {"OIDC_AUTH_URL": ISSUER + "/protocol/openid-connect/auth",
+             "OIDC_TOKEN_URL": ISSUER + "/protocol/openid-connect/token",
+             "OIDC_USERINFO_URL": ISSUER + "/protocol/openid-connect/userinfo"}
 IN_STEP = {
     "client_id": "app-x", "base_url": ISSUER, "custom_base_url": 0,
     "authorize_url": ISSUER + "/protocol/openid-connect/auth",
@@ -637,7 +649,8 @@ class _Site:
                               capture_output=True, text=True, timeout=30, env=self._env(**env))
 
     def sign_in(self, slug: str, **env: str) -> subprocess.CompletedProcess:
-        values = {"OIDC_CLIENT_ID": "app-x", "OIDC_CLIENT_SECRET": "s3cret", "OIDC_ISSUER_URL": ISSUER}
+        values = {"OIDC_CLIENT_ID": "app-x", "OIDC_CLIENT_SECRET": "s3cret", "OIDC_ISSUER_URL": ISSUER,
+                  **ENDPOINTS}
         values.update(env)
         return subprocess.run([sys.executable, "-c", _signin_script(slug)], capture_output=True, text=True,
                               timeout=30, env=self._env(SIGNIN_SIGN_UPS="Deny", **values))
@@ -690,7 +703,7 @@ def test_the_entry_takes_its_sign_ups_from_the_environment(slug, tmp_path):
     other = _Site(tmp_path / "other")
     run = subprocess.run([sys.executable, "-c", _signin_script(slug)], capture_output=True, text=True, timeout=30,
                          env=other._env(OIDC_CLIENT_ID="app-x", OIDC_CLIENT_SECRET="s3cret",
-                                        OIDC_ISSUER_URL=ISSUER, SIGNIN_SIGN_UPS="Allow"))
+                                        OIDC_ISSUER_URL=ISSUER, SIGNIN_SIGN_UPS="Allow", **ENDPOINTS))
     assert run.returncode == 0, run.stderr
     assert other.docs("Social Login Key")["keycloak"]["sign_ups"] == "Allow"
 
@@ -1400,7 +1413,7 @@ PORTAL = '<script>window["csrf_token"] = "tok123";</script>'
 TICKET_CALL = "/api/method/helpdesk.helpdesk.doctype.hd_ticket.api.new"
 OPTIONS = "/api/method/frappe.client.get_list"
 RATE = "/api/method/frappe.client.set_value"
-CUSTOMER = {("GET", "/helpdesk/my-tickets"): (200, PORTAL), ("GET", "/api/method/frappe.auth.get_logged_user"): (403, "{}"),
+CUSTOMER = {("GET", "/help/my-tickets"): (200, PORTAL), ("GET", "/api/method/frappe.auth.get_logged_user"): (403, "{}"),
             ("POST", ACCEPT): NOT_PERMITTED, ("POST", TICKET_CALL): (200, '{"message": {"name": 41}}'),
             ("GET", OPTIONS): (200, '{"message": [{"name": "Fixed"}]}'), ("POST", RATE): (200, '{"message": {}}')}
 
@@ -1435,7 +1448,7 @@ def test_no_customer_step_prints_the_cookies():
     for name in ("guard_refuses_a_call_outside_the_list", "portal_opens_and_forms_are_refused",
                  "customer_raises_and_rates_a_ticket"):
         run = _customer(name, {**CUSTOMER, ("GET", "/api/method/frappe.auth.get_logged_user"): (200, "x"),
-                               ("GET", "/helpdesk/my-tickets"): (500, "x")})
+                               ("GET", "/help/my-tickets"): (500, "x")})
         assert run.returncode != 0
         assert "zzz-session" not in run.stdout + run.stderr
 
@@ -1456,10 +1469,22 @@ def test_the_portal_step_leaves_the_forms_unchecked_while_they_are_on():
     assert [method for method, *_ in _Listener.seen] == ["GET"]
 
 
+def _portal(answer):
+    return {("GET", "/help/my-tickets"): answer, ("GET", "/helpdesk/my-tickets"): answer}
+
+
+def test_the_customer_steps_follow_the_portal_of_a_release_before_v16_63():
+    legacy = {key: value for key, value in CUSTOMER.items() if key != ("GET", "/help/my-tickets")}
+    legacy[("GET", "/helpdesk/my-tickets")] = (200, PORTAL)
+    for name in ("portal_opens_and_forms_are_refused", "customer_raises_and_rates_a_ticket"):
+        run = _customer(name, legacy)
+        assert run.returncode == 0, run.stderr
+
+
 @pytest.mark.parametrize("damage, why", [
-    ({("GET", "/helpdesk/my-tickets"): (403, "")}, "portal answered HTTP 403"),
-    ({("GET", "/helpdesk/my-tickets"): (302, "/login")}, "portal answered HTTP"),
-    ({("GET", "/helpdesk/my-tickets"): (200, "<html></html>")}, "no csrf_token"),
+    (_portal((403, "")), "portal answered HTTP 403"),
+    (_portal((302, "/login")), "portal answered HTTP"),
+    (_portal((200, "<html></html>")), "no csrf_token"),
     ({("POST", ACCEPT): (200, "{}")}, "accept on the issues form got HTTP 200"),
 ])
 def test_the_portal_step_fails_on_a_closed_portal_or_an_open_form(damage, why):
@@ -1585,8 +1610,9 @@ def _save():
 
 class _Db:
     def get_value(self, doctype, name, fieldname):
-        assert (doctype, fieldname) == ("User", "enabled")
-        return _state["users"].get(name, {}).get("enabled")
+        assert doctype == "User" and fieldname in ("enabled", "user_type")
+        user = _state["users"].get(name, {})
+        return user.get(fieldname, "Website User" if fieldname == "user_type" and user else None)
 
     def commit(self):
         _save()
@@ -1608,6 +1634,9 @@ def destroy():
 
 
 def get_all(doctype, filters, pluck):
+    if doctype == "Role":
+        assert (filters["desk_access"], pluck) == (1, "name")
+        return [role for role in filters["name"][1] if role == "Sales User"]
     assert (doctype, filters["parenttype"], pluck) == ("Has Role", "User", "role")
     return list(_state["users"].get(filters["parent"], {}).get("roles", []))
 
@@ -1671,7 +1700,10 @@ def test_the_granted_step_passes_only_while_the_user_holds_the_customer_role(tmp
     assert f"customer role held by {SIGN_IN_EMAIL}" in run.stdout
     for users in ({}, {SIGN_IN_EMAIL: {"enabled": 1, "roles": ["Sales User"]}}):
         run, _ = _run_sign_in_step(step, tmp_path, users)
-        assert run.returncode != 0 and "expected Customer" in run.stderr
+        assert run.returncode != 0 and "expected a Website User with Customer" in run.stderr
+    desk = {SIGN_IN_EMAIL: {"enabled": 1, "user_type": "System User", "roles": ["Customer", "Sales User"]}}
+    run, _ = _run_sign_in_step(step, tmp_path, desk)
+    assert run.returncode != 0 and "desk access from ['Sales User']" in run.stderr
 
 
 @pytest.mark.parametrize("user, passes", [

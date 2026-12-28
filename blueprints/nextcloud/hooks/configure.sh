@@ -75,29 +75,36 @@ webmail_link() {
   occ config:system:set external_sites 0 redirect --value true --type boolean
 }
 
-# The Talk entries of the call relay: host, ports and a digest of the
-# secret, recorded once written so a changed relay replaces them and a
-# removed relay takes them away.
+# The Talk entries of the relay bundled in the signaling service: the
+# server's public address, the relay port (TCP and UDP, as published by the
+# talk-hpb service) and a digest of the secret, recorded once written so a
+# changed address or secret replaces them. An older record has four fields
+# (host, UDP port, TLS port, digest): its entries come from the call relay
+# application, and its "turns" entry is taken away too.
+RELAY_PORT=3480
 turn_record() {
-  printf '%s %s %s %s' "$TURN_HOSTNAME" "$TURN_PORT" "$TURN_TLS_PORT" "$(printf %s "$TURN_SECRET" | sha256sum | cut -c1-16)"
+  printf '%s %s %s' "$TALK_PUBLIC_IP" "$RELAY_PORT" "$(printf %s "$TURN_SECRET" | sha256sum | cut -c1-16)"
 }
 unwire_turn() {
   set -- $(occ config:app:get catena turn_wired 2>/dev/null || true)
-  [ "$#" -eq 4 ] || return 0
-  occ talk:turn:delete turn "$1:$2" udp &&
-  occ talk:turn:delete turns "$1:$3" tcp &&
-  occ talk:stun:delete "$1:$2" &&
+  case "$#" in
+    0) return 0 ;;
+    4) occ talk:turn:delete turn "$1:$2" udp &&
+       occ talk:turn:delete turns "$1:$3" tcp &&
+       occ talk:stun:delete "$1:$2" ;;
+    3) occ talk:turn:delete turn "$1:$2" udp,tcp &&
+       occ talk:stun:delete "$1:$2" ;;
+    *) return 0 ;;
+  esac &&
   occ config:app:delete catena turn_wired
 }
 wire_turn() {
   [ "$(occ config:app:get catena turn_wired 2>/dev/null || true)" != "$(turn_record)" ] || return 0
   unwire_turn &&
-  occ talk:turn:delete turn "$TURN_HOSTNAME:$TURN_PORT" udp &&
-  occ talk:turn:delete turns "$TURN_HOSTNAME:$TURN_TLS_PORT" tcp &&
-  occ talk:stun:delete "$TURN_HOSTNAME:$TURN_PORT" &&
-  occ talk:turn:add turn "$TURN_HOSTNAME:$TURN_PORT" udp --secret="$TURN_SECRET" &&
-  occ talk:turn:add turns "$TURN_HOSTNAME:$TURN_TLS_PORT" tcp --secret="$TURN_SECRET" &&
-  occ talk:stun:add "$TURN_HOSTNAME:$TURN_PORT" &&
+  occ talk:turn:delete turn "$TALK_PUBLIC_IP:$RELAY_PORT" udp,tcp &&
+  occ talk:stun:delete "$TALK_PUBLIC_IP:$RELAY_PORT" &&
+  occ talk:turn:add turn "$TALK_PUBLIC_IP:$RELAY_PORT" udp,tcp --secret="$TURN_SECRET" &&
+  occ talk:stun:add "$TALK_PUBLIC_IP:$RELAY_PORT" &&
   occ config:app:set catena turn_wired --value "$(turn_record)"
 }
 # The signaling server entry, recorded the same way: Talk adds a
@@ -290,7 +297,7 @@ if [ -n "${ANTIVIRUS_HOST:-}" ] && [ -n "${ANTIVIRUS_PORT:-}" ] && ensure_app fi
 fi
 
 if ensure_app spreed; then
-  if [ -n "${TURN_HOSTNAME:-}" ] && [ -n "${TURN_SECRET:-}" ]; then
+  if [ -n "${TALK_PUBLIC_IP:-}" ] && [ -n "${TURN_SECRET:-}" ]; then
     step "the Talk relay entries" wire_turn
   else
     step "the Talk relay entries removal" unwire_turn

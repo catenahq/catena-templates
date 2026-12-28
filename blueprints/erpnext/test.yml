@@ -16,8 +16,9 @@
 # The sign_in entries run in the sign-in leg, in the backend through Frappe as the seed
 # does. unknown_staff_refused: a staff account ERPNext has no user for ends on
 # ERPNext's own 403 (Signup is Disabled). customer_access: a client account given the
-# customer level signs in as a website user (system_user no); a sync gives its user
-# the Customer role, and taking the level back disables the user and removes the role.
+# customer level signs in as a website user (system_user no); a sync makes its user
+# a Website User with the Customer role, and taking the level back disables the user
+# and removes the role.
 # Each step reads the Has Role and User rows of {{ sign_in_email }} and exits 1 until
 # they hold what the step names; the cleanup deletes the user.
 #
@@ -152,9 +153,11 @@ sign_in:
             frappe.init(os.environ["SITE_NAME"])
             try:
                 frappe.connect()
+                user_type = frappe.db.get_value("User", EMAIL, "user_type")
                 roles = frappe.get_all("Has Role", filters={"parent": EMAIL, "parenttype": "User"}, pluck="role")
-                if "Customer" not in roles:
-                    sys.exit(f"{EMAIL} holds {roles}, expected Customer")
+                if "Customer" not in roles or user_type != "Website User":
+                    desk = frappe.get_all("Role", filters={"name": ["in", roles or [""]], "desk_access": 1}, pluck="name")
+                    sys.exit(f"{EMAIL} is a {user_type} holding {roles}, desk access from {desk}, expected a Website User with Customer")
                 print("customer role held by " + EMAIL)
             finally:
                 frappe.destroy()

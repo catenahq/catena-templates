@@ -108,13 +108,13 @@ def test_erpnext_holds_a_file_per_script_or_the_snippet_that_has_its_text(tmp_pa
     hooks = plain / "blueprints" / "erpnext" / "hooks"
     tree = _scratch(tmp_path / "shared", "erpnext")
     original = (tree / "blueprints" / "erpnext" / pack.COMPOSE).read_bytes()
-    for path, name in (("snippets/frappe-verify/2.bash", "verify.bash"), ("snippets/frappe-wait-ping/1.js", "after_update.js")):
+    for path, name in (("snippets/frappe-verify/3.bash", "verify.bash"), ("snippets/frappe-wait-ping/1.js", "after_update.js")):
         (tree / path).parent.mkdir(parents=True, exist_ok=True)
         (tree / path).write_text((hooks / name).read_text())
     pack.unpack("erpnext", tree)
     assert _hook_names(tree, "erpnext") == ["users.bash"]
     block = (tree / "blueprints" / "erpnext" / pack.BLOCK_FILE).read_text()
-    assert "    - snippets/frappe-verify/2.bash\n" in block
+    assert "    - snippets/frappe-verify/3.bash\n" in block
     assert "    - snippets/frappe-wait-ping/1.js\n" in block
     (tree / "blueprints" / "erpnext" / pack.COMPOSE).unlink()
     assert pack.pack_all(tree) == [tree / "blueprints" / "erpnext" / pack.COMPOSE]

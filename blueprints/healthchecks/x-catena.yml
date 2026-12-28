@@ -1,5 +1,5 @@
 schema: 2
-requires_catena: 0.14.0
+requires_catena: 0.15.1
 version_from: app
 env:
   DOMAIN_HOST:
@@ -16,24 +16,8 @@ env:
     generated: {length: 32, alphabet: alnum}
   SUPERUSER_PASSWORD:
     generated: {length: 32, alphabet: alnum}
-  EMAIL_HOST:
-    managed: {expr: "{{ smtp_relay_host | default('') }}"}
-  EMAIL_PORT:
-    managed: {expr: "{{ smtp_relay_port | default('') }}"}
-  EMAIL_HOST_USER:
-    managed: {expr: "{{ smtp_relay_user | default('') }}"}
-  EMAIL_HOST_PASSWORD:
-    managed: {expr: "{{ smtp_password | default('') }}"}
-  SMTP_RELAY_TLS:
-    managed: {expr: "{{ smtp_relay_tls | default('') }}"}
-  DEFAULT_FROM_EMAIL:
-    managed: {expr: "{{ smtp_relay_sender | default('') }}"}
-  AUTH_MODE:
-    setting: {default: "admin-only", label: {en: "Access: public, private or admin-only", fr: "Accès : public, private ou admin-only"}}
-  UPDATE_LEVEL:
-    setting: {default: "major", label: {en: "Automatic updates: major, minor, patch or off", fr: "Mises à jour automatiques : major, minor, patch ou off"}}
-# smtp_password is the outgoing mail's password.
-secrets: [smtp_password]
+# mail: true gives the SMTP_RELAY_* keys, filled from the server's mail relay.
+mail: true
 images:
   app:
     # The image tags vX.Y, and vX.Y.Z for a hotfix.

@@ -6,30 +6,30 @@
   },
   "frappe": {
     "repo": "https://github.com/frappe/frappe",
-    "tags": "^v16\\.\\d+\\.\\d+$",
-    "version": "v16.54.0",
-    "sha": "2fcb9397a1f1da353b21e53d2f97ec56653acd02"
+    "tags": "^v16\\.(?!68\\.0$)\\d+\\.\\d+$",
+    "version": "v16.67.1",
+    "sha": "ecba56a120e6b251d74146d4f7727887222973db"
   },
   "apps": [
     {
       "name": "erpnext",
       "repo": "https://github.com/frappe/erpnext",
       "tags": "^v16\\.\\d+\\.\\d+$",
-      "version": "v16.53.0",
-      "sha": "9cd11b19575bfc34f092a24f6c8b368c4dd69481"
+      "version": "v16.64.1",
+      "sha": "3eb2a9435466b6b12667f37d0ef8318ba4f0ca35"
     },
     {
       "name": "telephony",
       "repo": "https://github.com/frappe/telephony",
       "branch": "develop",
-      "sha": "9447577500a25d242088398157b72c654fa34b20"
+      "sha": "ce3eed5283b4145c4d9fd9e79f3fc24aff0a5896"
     },
     {
       "name": "helpdesk",
       "repo": "https://github.com/frappe/helpdesk",
       "tags": "^v\\d+\\.\\d+\\.\\d+$",
-      "version": "v16.1.0",
-      "sha": "e326986329341c803dd4bf094322670ad0591ca5",
+      "version": "v16.3.0",
+      "sha": "937f42f453c59e0ab4267360a50b687f6d5b3f45",
       "nltk_data": [
         "averaged_perceptron_tagger_eng",
         "punkt_tab",

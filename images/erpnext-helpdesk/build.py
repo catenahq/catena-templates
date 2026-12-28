@@ -64,6 +64,11 @@ ANCHOR = 'find apps -mindepth 1 -path "*/.git" | xargs rm -fr'
 # The websocket service uses Frappe's top-level dependency tree.
 STRIP = ('find apps -mindepth 2 -path apps/frappe/node_modules -prune'
          ' -o -type d -name node_modules -prune -exec rm -rf {} +')
+# Debian security updates for the backend stage, which starts from frappe/base:
+# its packages are as old as that image. The stage's next line is USER frappe.
+UPGRADE = ("USER root\n"
+           "RUN apt-get update && apt-get upgrade -y && rm -rf /var/lib/apt/lists/*\n")
+BACKEND_FROM = re.compile(r"^FROM .* AS backend\s*\n", re.M)
 # NLTK corpora an app loads at runtime, into the bench venv's nltk_data, which
 # NLTK searches. An app that finds none downloads them into its container.
 NLTK = ("env/bin/python -c \"import sys, nltk; [nltk.download(c, download_dir='env/nltk_data',"
@@ -350,7 +355,7 @@ def frappe_range(repo: str, sha: str) -> str | None:
 def inputs() -> dict:
     """What apps.json names, in the shape of the image's io.catena.inputs label."""
     out = {"builder": SPEC["builder"]["sha"],
-           "recipe": hashlib.sha256("\n".join([builder_steps(), SYNTAX, *copy_lines()]).encode()
+           "recipe": hashlib.sha256("\n".join([builder_steps(), UPGRADE, SYNTAX, *copy_lines()]).encode()
                                     ).hexdigest()[:16],
            "frappe": {"version": SPEC["frappe"]["version"], "sha": SPEC["frappe"]["sha"]}}
     for app in SPEC["apps"]:
@@ -558,9 +563,10 @@ def cmd_build(args) -> None:
     if text.count(ANCHOR) != 1:
         raise SystemExit("the layered Containerfile changed shape: the build-time "
                          "steps have no single anchor; review the builder bump")
-    if not re.search(r"^FROM .* AS backend\s*$", text, re.M):
+    if not BACKEND_FROM.search(text):
         raise SystemExit("the layered Containerfile has no backend stage: review the builder bump")
-    patched = with_syntax(text.replace(ANCHOR, builder_steps()))
+    patched = text.replace(ANCHOR, builder_steps())
+    patched = with_syntax(BACKEND_FROM.sub(lambda m: m.group(0) + UPGRADE, patched, count=1))
     containerfile.write_text(patched)
 
     apps = []

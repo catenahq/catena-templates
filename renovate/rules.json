@@ -1,0 +1,1003 @@
+{
+  "$schema": "https://docs.renovatebot.com/renovate-schema.json",
+  "packageRules": [
+    {
+      "matchManagers": [
+        "docker-compose"
+      ],
+      "matchFileNames": [
+        "blueprints/nextcloud/services.yml",
+        "blueprints/nextcloud/docker-compose.yml"
+      ],
+      "groupName": "nextcloud",
+      "enabled": false
+    },
+    {
+      "matchManagers": [
+        "docker-compose"
+      ],
+      "matchFileNames": [
+        "blueprints/nextcloud/services.yml"
+      ],
+      "matchDepNames": [
+        "nextcloud"
+      ],
+      "enabled": true,
+      "versioning": "regex:^v?(?<major>\\d+)\\.(?<minor>\\d+)\\.(?<patch>\\d+)-apache$"
+    },
+    {
+      "matchManagers": [
+        "docker-compose"
+      ],
+      "matchFileNames": [
+        "blueprints/nextcloud/services.yml"
+      ],
+      "matchDepNames": [
+        "ghcr.io/nextcloud-releases/aio-talk"
+      ],
+      "enabled": true,
+      "versioning": "regex:^(?:(?<patch>\\d{8})_(?<build>\\d{6}))$"
+    },
+    {
+      "matchManagers": [
+        "docker-compose"
+      ],
+      "matchFileNames": [
+        "blueprints/immich/services.yml",
+        "blueprints/immich/docker-compose.yml"
+      ],
+      "groupName": "immich",
+      "enabled": false
+    },
+    {
+      "matchManagers": [
+        "docker-compose"
+      ],
+      "matchFileNames": [
+        "blueprints/immich/services.yml"
+      ],
+      "matchDepNames": [
+        "ghcr.io/immich-app/immich-server"
+      ],
+      "enabled": true,
+      "versioning": "regex:^v?(?<major>\\d+)\\.(?<minor>\\d+)\\.(?<patch>\\d+)$"
+    },
+    {
+      "matchManagers": [
+        "docker-compose"
+      ],
+      "matchFileNames": [
+        "blueprints/collabora/services.yml",
+        "blueprints/collabora/docker-compose.yml"
+      ],
+      "groupName": "collabora",
+      "enabled": false
+    },
+    {
+      "matchManagers": [
+        "docker-compose"
+      ],
+      "matchFileNames": [
+        "blueprints/collabora/services.yml"
+      ],
+      "matchDepNames": [
+        "collabora/code"
+      ],
+      "enabled": true,
+      "versioning": "regex:^(?:(?<major>\\d+)\\.(?<minor>\\d+)\\.(?<patch>\\d+)\\.(?<build>\\d+)\\.(?<revision>\\d+))$"
+    },
+    {
+      "matchManagers": [
+        "docker-compose"
+      ],
+      "matchFileNames": [
+        "blueprints/onlyoffice/services.yml",
+        "blueprints/onlyoffice/docker-compose.yml"
+      ],
+      "groupName": "onlyoffice",
+      "enabled": false
+    },
+    {
+      "matchManagers": [
+        "docker-compose"
+      ],
+      "matchFileNames": [
+        "blueprints/onlyoffice/services.yml"
+      ],
+      "matchDepNames": [
+        "onlyoffice/documentserver"
+      ],
+      "enabled": true,
+      "versioning": "regex:^(?:(?<major>\\d+)\\.(?<minor>\\d+)\\.(?<patch>\\d+)(?:\\.(?<build>\\d+))?)$"
+    },
+    {
+      "matchManagers": [
+        "docker-compose"
+      ],
+      "matchFileNames": [
+        "blueprints/rocketchat-oidc/services.yml",
+        "blueprints/rocketchat-oidc/docker-compose.yml"
+      ],
+      "groupName": "rocketchat-oidc",
+      "enabled": false
+    },
+    {
+      "matchManagers": [
+        "docker-compose"
+      ],
+      "matchFileNames": [
+        "blueprints/rocketchat-oidc/services.yml"
+      ],
+      "matchDepNames": [
+        "docker.io/rocketchat/rocket.chat"
+      ],
+      "enabled": true,
+      "versioning": "regex:^v?(?<major>\\d+)\\.(?<minor>\\d+)\\.(?<patch>\\d+)$"
+    },
+    {
+      "matchManagers": [
+        "docker-compose"
+      ],
+      "matchFileNames": [
+        "blueprints/rocketchat-oidc/services.yml"
+      ],
+      "matchDepNames": [
+        "jitsi/jvb"
+      ],
+      "enabled": true,
+      "versioning": "regex:^(?:stable-(?<minor>\\d+)(?:-(?<patch>\\d+))?)$"
+    },
+    {
+      "matchManagers": [
+        "docker-compose"
+      ],
+      "matchFileNames": [
+        "blueprints/rocketchat-oidc/services.yml"
+      ],
+      "matchDepNames": [
+        "jitsi/web"
+      ],
+      "enabled": true,
+      "versioning": "regex:^(?:stable-(?<minor>\\d+)(?:-(?<patch>\\d+))?)$"
+    },
+    {
+      "matchManagers": [
+        "docker-compose"
+      ],
+      "matchFileNames": [
+        "blueprints/element/services.yml",
+        "blueprints/element/docker-compose.yml"
+      ],
+      "groupName": "element",
+      "enabled": false
+    },
+    {
+      "matchManagers": [
+        "docker-compose"
+      ],
+      "matchFileNames": [
+        "blueprints/element/services.yml"
+      ],
+      "matchDepNames": [
+        "matrixdotorg/synapse"
+      ],
+      "enabled": true,
+      "versioning": "regex:^v?(?<major>\\d+)\\.(?<minor>\\d+)\\.(?<patch>\\d+)$"
+    },
+    {
+      "matchManagers": [
+        "docker-compose"
+      ],
+      "matchFileNames": [
+        "blueprints/element/services.yml"
+      ],
+      "matchDepNames": [
+        "vectorim/element-web"
+      ],
+      "enabled": true,
+      "versioning": "regex:^v?(?<major>\\d+)\\.(?<minor>\\d+)\\.(?<patch>\\d+)$"
+    },
+    {
+      "matchManagers": [
+        "docker-compose"
+      ],
+      "matchFileNames": [
+        "blueprints/element/services.yml"
+      ],
+      "matchDepNames": [
+        "awesometechnologies/synapse-admin"
+      ],
+      "enabled": true,
+      "versioning": "regex:^v?(?<major>\\d+)\\.(?<minor>\\d+)\\.(?<patch>\\d+)$"
+    },
+    {
+      "matchManagers": [
+        "docker-compose"
+      ],
+      "matchFileNames": [
+        "blueprints/element/services.yml"
+      ],
+      "matchDepNames": [
+        "jitsi/jvb"
+      ],
+      "enabled": true,
+      "versioning": "regex:^(?:stable-(?<minor>\\d+)(?:-(?<patch>\\d+))?)$"
+    },
+    {
+      "matchManagers": [
+        "docker-compose"
+      ],
+      "matchFileNames": [
+        "blueprints/element/services.yml"
+      ],
+      "matchDepNames": [
+        "jitsi/web"
+      ],
+      "enabled": true,
+      "versioning": "regex:^(?:stable-(?<minor>\\d+)(?:-(?<patch>\\d+))?)$"
+    },
+    {
+      "matchManagers": [
+        "docker-compose"
+      ],
+      "matchFileNames": [
+        "blueprints/docuseal/services.yml",
+        "blueprints/docuseal/docker-compose.yml"
+      ],
+      "groupName": "docuseal",
+      "enabled": false
+    },
+    {
+      "matchManagers": [
+        "docker-compose"
+      ],
+      "matchFileNames": [
+        "blueprints/docuseal/services.yml"
+      ],
+      "matchDepNames": [
+        "docuseal/docuseal"
+      ],
+      "enabled": true,
+      "versioning": "regex:^v?(?<major>\\d+)\\.(?<minor>\\d+)\\.(?<patch>\\d+)$"
+    },
+    {
+      "matchManagers": [
+        "docker-compose"
+      ],
+      "matchFileNames": [
+        "blueprints/outline/services.yml",
+        "blueprints/outline/docker-compose.yml"
+      ],
+      "groupName": "outline",
+      "enabled": false
+    },
+    {
+      "matchManagers": [
+        "docker-compose"
+      ],
+      "matchFileNames": [
+        "blueprints/outline/services.yml"
+      ],
+      "matchDepNames": [
+        "outlinewiki/outline"
+      ],
+      "enabled": true,
+      "versioning": "regex:^v?(?<major>\\d+)\\.(?<minor>\\d+)\\.(?<patch>\\d+)$"
+    },
+    {
+      "matchManagers": [
+        "docker-compose"
+      ],
+      "matchFileNames": [
+        "blueprints/espocrm/services.yml",
+        "blueprints/espocrm/docker-compose.yml"
+      ],
+      "groupName": "espocrm",
+      "enabled": false
+    },
+    {
+      "matchManagers": [
+        "docker-compose"
+      ],
+      "matchFileNames": [
+        "blueprints/espocrm/services.yml"
+      ],
+      "matchDepNames": [
+        "espocrm/espocrm"
+      ],
+      "enabled": true,
+      "versioning": "regex:^v?(?<major>\\d+)\\.(?<minor>\\d+)\\.(?<patch>\\d+)$"
+    },
+    {
+      "matchManagers": [
+        "docker-compose"
+      ],
+      "matchFileNames": [
+        "blueprints/twenty/services.yml",
+        "blueprints/twenty/docker-compose.yml"
+      ],
+      "groupName": "twenty",
+      "enabled": false
+    },
+    {
+      "matchManagers": [
+        "docker-compose"
+      ],
+      "matchFileNames": [
+        "blueprints/twenty/services.yml"
+      ],
+      "matchDepNames": [
+        "twentycrm/twenty"
+      ],
+      "enabled": true,
+      "versioning": "regex:^v?(?<major>\\d+)\\.(?<minor>\\d+)\\.(?<patch>\\d+)$"
+    },
+    {
+      "matchManagers": [
+        "docker-compose"
+      ],
+      "matchFileNames": [
+        "blueprints/plane/services.yml",
+        "blueprints/plane/docker-compose.yml"
+      ],
+      "groupName": "plane",
+      "enabled": false
+    },
+    {
+      "matchManagers": [
+        "docker-compose"
+      ],
+      "matchFileNames": [
+        "blueprints/plane/services.yml"
+      ],
+      "matchDepNames": [
+        "makeplane/plane-proxy"
+      ],
+      "enabled": true,
+      "versioning": "regex:^v?(?<major>\\d+)\\.(?<minor>\\d+)\\.(?<patch>\\d+)$"
+    },
+    {
+      "matchManagers": [
+        "docker-compose"
+      ],
+      "matchFileNames": [
+        "blueprints/windshift/services.yml",
+        "blueprints/windshift/docker-compose.yml"
+      ],
+      "groupName": "windshift",
+      "enabled": false
+    },
+    {
+      "matchManagers": [
+        "docker-compose"
+      ],
+      "matchFileNames": [
+        "blueprints/windshift/services.yml"
+      ],
+      "matchDepNames": [
+        "ghcr.io/windshiftapp/windshift"
+      ],
+      "enabled": true,
+      "versioning": "regex:^v?(?<major>\\d+)\\.(?<minor>\\d+)\\.(?<patch>\\d+)$"
+    },
+    {
+      "matchManagers": [
+        "docker-compose"
+      ],
+      "matchFileNames": [
+        "blueprints/zammad/services.yml",
+        "blueprints/zammad/docker-compose.yml"
+      ],
+      "groupName": "zammad",
+      "enabled": false
+    },
+    {
+      "matchManagers": [
+        "docker-compose"
+      ],
+      "matchFileNames": [
+        "blueprints/zammad/services.yml"
+      ],
+      "matchDepNames": [
+        "zammad/zammad"
+      ],
+      "enabled": true,
+      "versioning": "regex:^v?(?<major>\\d+)\\.(?<minor>\\d+)\\.(?<patch>\\d+)[.-](?<build>\\d+)$",
+      "allowedVersions": "/^(?:\\d+\\.\\d+\\.\\d+-\\d+)$/"
+    },
+    {
+      "matchManagers": [
+        "docker-compose"
+      ],
+      "matchFileNames": [
+        "blueprints/chatwoot/services.yml",
+        "blueprints/chatwoot/docker-compose.yml"
+      ],
+      "groupName": "chatwoot",
+      "enabled": false
+    },
+    {
+      "matchManagers": [
+        "docker-compose"
+      ],
+      "matchFileNames": [
+        "blueprints/chatwoot/services.yml"
+      ],
+      "matchDepNames": [
+        "chatwoot/chatwoot"
+      ],
+      "enabled": true,
+      "versioning": "regex:^v?(?<major>\\d+)\\.(?<minor>\\d+)\\.(?<patch>\\d+)-ce$"
+    },
+    {
+      "matchManagers": [
+        "docker-compose"
+      ],
+      "matchFileNames": [
+        "blueprints/wordpress/services.yml",
+        "blueprints/wordpress/docker-compose.yml"
+      ],
+      "groupName": "wordpress",
+      "enabled": false
+    },
+    {
+      "matchManagers": [
+        "docker-compose"
+      ],
+      "matchFileNames": [
+        "blueprints/wordpress/services.yml"
+      ],
+      "matchDepNames": [
+        "wordpress"
+      ],
+      "enabled": true,
+      "versioning": "regex:^v?(?<major>\\d+)\\.(?<minor>\\d+)\\.(?<patch>\\d+)-fpm-alpine$"
+    },
+    {
+      "matchManagers": [
+        "docker-compose"
+      ],
+      "matchFileNames": [
+        "blueprints/wordpress/services.yml"
+      ],
+      "matchDepNames": [
+        "nginx"
+      ],
+      "enabled": true,
+      "versioning": "regex:^v?(?<major>\\d+)\\.(?<minor>\\d+)\\.(?<patch>\\d+)-alpine$"
+    },
+    {
+      "matchManagers": [
+        "docker-compose"
+      ],
+      "matchFileNames": [
+        "blueprints/n8n/services.yml",
+        "blueprints/n8n/docker-compose.yml"
+      ],
+      "groupName": "n8n",
+      "enabled": false
+    },
+    {
+      "matchManagers": [
+        "docker-compose"
+      ],
+      "matchFileNames": [
+        "blueprints/n8n/services.yml"
+      ],
+      "matchDepNames": [
+        "n8nio/n8n"
+      ],
+      "enabled": true,
+      "versioning": "regex:^v?(?<major>\\d+)\\.(?<minor>\\d+)\\.(?<patch>\\d+)$"
+    },
+    {
+      "matchManagers": [
+        "docker-compose"
+      ],
+      "matchFileNames": [
+        "blueprints/erpnext/services.yml",
+        "blueprints/erpnext/docker-compose.yml"
+      ],
+      "groupName": "erpnext",
+      "enabled": false
+    },
+    {
+      "matchManagers": [
+        "docker-compose"
+      ],
+      "matchFileNames": [
+        "blueprints/erpnext/services.yml"
+      ],
+      "matchDepNames": [
+        "frappe/erpnext"
+      ],
+      "enabled": true,
+      "versioning": "regex:^v?(?<major>\\d+)\\.(?<minor>\\d+)\\.(?<patch>\\d+)$"
+    },
+    {
+      "matchManagers": [
+        "docker-compose"
+      ],
+      "matchFileNames": [
+        "blueprints/erpnext-helpdesk/services.yml",
+        "blueprints/erpnext-helpdesk/docker-compose.yml"
+      ],
+      "groupName": "erpnext-helpdesk",
+      "enabled": false
+    },
+    {
+      "matchManagers": [
+        "docker-compose"
+      ],
+      "matchFileNames": [
+        "blueprints/erpnext-helpdesk/services.yml"
+      ],
+      "matchDepNames": [
+        "ghcr.io/catenahq/erpnext-helpdesk"
+      ],
+      "enabled": true,
+      "versioning": "regex:^v?(?<major>\\d+)\\.(?<minor>\\d+)\\.(?<patch>\\d+)[.-](?<build>\\d+)$",
+      "allowedVersions": "/^(?:v16\\.\\d+\\.\\d+-\\d+)$/"
+    },
+    {
+      "matchManagers": [
+        "docker-compose"
+      ],
+      "matchFileNames": [
+        "blueprints/actualbudget/services.yml",
+        "blueprints/actualbudget/docker-compose.yml"
+      ],
+      "groupName": "actualbudget",
+      "enabled": false
+    },
+    {
+      "matchManagers": [
+        "docker-compose"
+      ],
+      "matchFileNames": [
+        "blueprints/actualbudget/services.yml"
+      ],
+      "matchDepNames": [
+        "actualbudget/actual-server"
+      ],
+      "enabled": true,
+      "versioning": "regex:^v?(?<major>\\d+)\\.(?<minor>\\d+)\\.(?<patch>\\d+)-alpine$"
+    },
+    {
+      "matchManagers": [
+        "docker-compose"
+      ],
+      "matchFileNames": [
+        "blueprints/postiz/services.yml",
+        "blueprints/postiz/docker-compose.yml"
+      ],
+      "groupName": "postiz",
+      "enabled": false
+    },
+    {
+      "matchManagers": [
+        "docker-compose"
+      ],
+      "matchFileNames": [
+        "blueprints/postiz/services.yml"
+      ],
+      "matchDepNames": [
+        "ghcr.io/gitroomhq/postiz-app"
+      ],
+      "enabled": true,
+      "versioning": "regex:^v?(?<major>\\d+)\\.(?<minor>\\d+)\\.(?<patch>\\d+)$"
+    },
+    {
+      "matchManagers": [
+        "docker-compose"
+      ],
+      "matchFileNames": [
+        "blueprints/easyappointments/services.yml",
+        "blueprints/easyappointments/docker-compose.yml"
+      ],
+      "groupName": "easyappointments",
+      "enabled": false
+    },
+    {
+      "matchManagers": [
+        "docker-compose"
+      ],
+      "matchFileNames": [
+        "blueprints/easyappointments/services.yml"
+      ],
+      "matchDepNames": [
+        "alextselegidis/easyappointments"
+      ],
+      "enabled": true,
+      "versioning": "regex:^v?(?<major>\\d+)\\.(?<minor>\\d+)\\.(?<patch>\\d+)$"
+    },
+    {
+      "matchManagers": [
+        "docker-compose"
+      ],
+      "matchFileNames": [
+        "blueprints/mautic/services.yml",
+        "blueprints/mautic/docker-compose.yml"
+      ],
+      "groupName": "mautic",
+      "enabled": false
+    },
+    {
+      "matchManagers": [
+        "docker-compose"
+      ],
+      "matchFileNames": [
+        "blueprints/mautic/services.yml"
+      ],
+      "matchDepNames": [
+        "mautic/mautic"
+      ],
+      "enabled": true,
+      "versioning": "regex:^v?(?<major>\\d+)\\.(?<minor>\\d+)\\.(?<patch>\\d+)-apache$"
+    },
+    {
+      "matchManagers": [
+        "docker-compose"
+      ],
+      "matchFileNames": [
+        "blueprints/umami/services.yml",
+        "blueprints/umami/docker-compose.yml"
+      ],
+      "groupName": "umami",
+      "enabled": false
+    },
+    {
+      "matchManagers": [
+        "docker-compose"
+      ],
+      "matchFileNames": [
+        "blueprints/umami/services.yml"
+      ],
+      "matchDepNames": [
+        "ghcr.io/umami-software/umami"
+      ],
+      "enabled": true,
+      "versioning": "regex:^v?(?<major>\\d+)\\.(?<minor>\\d+)\\.(?<patch>\\d+)$"
+    },
+    {
+      "matchManagers": [
+        "docker-compose"
+      ],
+      "matchFileNames": [
+        "blueprints/kimai/services.yml",
+        "blueprints/kimai/docker-compose.yml"
+      ],
+      "groupName": "kimai",
+      "enabled": false
+    },
+    {
+      "matchManagers": [
+        "docker-compose"
+      ],
+      "matchFileNames": [
+        "blueprints/kimai/services.yml"
+      ],
+      "matchDepNames": [
+        "kimai/kimai2"
+      ],
+      "enabled": true,
+      "versioning": "regex:^v?(?<major>\\d+)\\.(?<minor>\\d+)\\.(?<patch>\\d+)$"
+    },
+    {
+      "matchManagers": [
+        "docker-compose"
+      ],
+      "matchFileNames": [
+        "blueprints/invoiceninja/services.yml",
+        "blueprints/invoiceninja/docker-compose.yml"
+      ],
+      "groupName": "invoiceninja",
+      "enabled": false
+    },
+    {
+      "matchManagers": [
+        "docker-compose"
+      ],
+      "matchFileNames": [
+        "blueprints/invoiceninja/services.yml"
+      ],
+      "matchDepNames": [
+        "invoiceninja/invoiceninja-debian"
+      ],
+      "enabled": true,
+      "versioning": "regex:^v?(?<major>\\d+)\\.(?<minor>\\d+)\\.(?<patch>\\d+)$"
+    },
+    {
+      "matchManagers": [
+        "docker-compose"
+      ],
+      "matchFileNames": [
+        "blueprints/invoiceninja/services.yml"
+      ],
+      "matchDepNames": [
+        "nginx"
+      ],
+      "enabled": true,
+      "versioning": "regex:^v?(?<major>\\d+)\\.(?<minor>\\d+)\\.(?<patch>\\d+)-alpine$"
+    },
+    {
+      "matchManagers": [
+        "docker-compose"
+      ],
+      "matchFileNames": [
+        "blueprints/mailserver/services.yml",
+        "blueprints/mailserver/docker-compose.yml"
+      ],
+      "groupName": "mailserver",
+      "enabled": false
+    },
+    {
+      "matchManagers": [
+        "docker-compose"
+      ],
+      "matchFileNames": [
+        "blueprints/mailserver/services.yml"
+      ],
+      "matchDepNames": [
+        "ghcr.io/docker-mailserver/docker-mailserver"
+      ],
+      "enabled": true,
+      "versioning": "regex:^v?(?<major>\\d+)\\.(?<minor>\\d+)\\.(?<patch>\\d+)$"
+    },
+    {
+      "matchManagers": [
+        "docker-compose"
+      ],
+      "matchFileNames": [
+        "blueprints/mailserver/services.yml"
+      ],
+      "matchDepNames": [
+        "roundcube/roundcubemail"
+      ],
+      "enabled": true,
+      "versioning": "regex:^v?(?<major>\\d+)\\.(?<minor>\\d+)\\.(?<patch>\\d+)-apache$"
+    },
+    {
+      "matchManagers": [
+        "docker-compose"
+      ],
+      "matchFileNames": [
+        "blueprints/mailserver/services.yml"
+      ],
+      "matchDepNames": [
+        "nginx"
+      ],
+      "enabled": true,
+      "versioning": "regex:^v?(?<major>\\d+)\\.(?<minor>\\d+)\\.(?<patch>\\d+)-alpine$"
+    },
+    {
+      "matchManagers": [
+        "docker-compose"
+      ],
+      "matchFileNames": [
+        "blueprints/clamav/services.yml",
+        "blueprints/clamav/docker-compose.yml"
+      ],
+      "groupName": "clamav",
+      "enabled": false
+    },
+    {
+      "matchManagers": [
+        "docker-compose"
+      ],
+      "matchFileNames": [
+        "blueprints/clamav/services.yml"
+      ],
+      "matchDepNames": [
+        "clamav/clamav"
+      ],
+      "enabled": true,
+      "versioning": "regex:^(?:(?<major>\\d+)\\.(?<minor>\\d+)\\.(?<patch>\\d+))$"
+    },
+    {
+      "matchManagers": [
+        "docker-compose"
+      ],
+      "matchFileNames": [
+        "blueprints/coturn/services.yml",
+        "blueprints/coturn/docker-compose.yml"
+      ],
+      "groupName": "coturn",
+      "enabled": false
+    },
+    {
+      "matchManagers": [
+        "docker-compose"
+      ],
+      "matchFileNames": [
+        "blueprints/coturn/services.yml"
+      ],
+      "matchDepNames": [
+        "coturn/coturn"
+      ],
+      "enabled": true,
+      "versioning": "regex:^v?(?<major>\\d+)\\.(?<minor>\\d+)\\.(?<patch>\\d+)-alpine$"
+    },
+    {
+      "matchManagers": [
+        "docker-compose"
+      ],
+      "matchFileNames": [
+        "blueprints/portainer/services.yml",
+        "blueprints/portainer/docker-compose.yml"
+      ],
+      "groupName": "portainer",
+      "enabled": false
+    },
+    {
+      "matchManagers": [
+        "docker-compose"
+      ],
+      "matchFileNames": [
+        "blueprints/portainer/services.yml"
+      ],
+      "matchDepNames": [
+        "portainer/portainer-ce"
+      ],
+      "enabled": true,
+      "versioning": "regex:^v?(?<major>\\d+)\\.(?<minor>\\d+)\\.(?<patch>\\d+)$"
+    },
+    {
+      "matchManagers": [
+        "docker-compose"
+      ],
+      "matchFileNames": [
+        "blueprints/arcane/services.yml",
+        "blueprints/arcane/docker-compose.yml"
+      ],
+      "groupName": "arcane",
+      "enabled": false
+    },
+    {
+      "matchManagers": [
+        "docker-compose"
+      ],
+      "matchFileNames": [
+        "blueprints/arcane/services.yml"
+      ],
+      "matchDepNames": [
+        "ghcr.io/getarcaneapp/manager"
+      ],
+      "enabled": true,
+      "versioning": "regex:^v?(?<major>\\d+)\\.(?<minor>\\d+)\\.(?<patch>\\d+)$"
+    },
+    {
+      "matchManagers": [
+        "docker-compose"
+      ],
+      "matchFileNames": [
+        "blueprints/healthchecks/services.yml",
+        "blueprints/healthchecks/docker-compose.yml"
+      ],
+      "groupName": "healthchecks",
+      "enabled": false
+    },
+    {
+      "matchManagers": [
+        "docker-compose"
+      ],
+      "matchFileNames": [
+        "blueprints/healthchecks/services.yml"
+      ],
+      "matchDepNames": [
+        "healthchecks/healthchecks"
+      ],
+      "enabled": true,
+      "versioning": "regex:^(?:v(?<major>\\d+)\\.(?<minor>\\d+)(?:\\.(?<patch>\\d+))?)$"
+    },
+    {
+      "matchManagers": [
+        "docker-compose"
+      ],
+      "matchFileNames": [
+        "blueprints/beszel/services.yml",
+        "blueprints/beszel/docker-compose.yml"
+      ],
+      "groupName": "beszel",
+      "enabled": false
+    },
+    {
+      "matchManagers": [
+        "docker-compose"
+      ],
+      "matchFileNames": [
+        "blueprints/beszel/services.yml"
+      ],
+      "matchDepNames": [
+        "henrygd/beszel"
+      ],
+      "enabled": true,
+      "versioning": "regex:^v?(?<major>\\d+)\\.(?<minor>\\d+)\\.(?<patch>\\d+)$"
+    },
+    {
+      "matchManagers": [
+        "docker-compose"
+      ],
+      "matchFileNames": [
+        "blueprints/gatus/services.yml",
+        "blueprints/gatus/docker-compose.yml"
+      ],
+      "groupName": "gatus",
+      "enabled": false
+    },
+    {
+      "matchManagers": [
+        "docker-compose"
+      ],
+      "matchFileNames": [
+        "blueprints/gatus/services.yml"
+      ],
+      "matchDepNames": [
+        "twinproduction/gatus"
+      ],
+      "enabled": true,
+      "versioning": "regex:^v?(?<major>\\d+)\\.(?<minor>\\d+)\\.(?<patch>\\d+)$"
+    },
+    {
+      "matchManagers": [
+        "docker-compose"
+      ],
+      "matchFileNames": [
+        "blueprints/dependency-track/services.yml",
+        "blueprints/dependency-track/docker-compose.yml"
+      ],
+      "groupName": "dependency-track",
+      "enabled": false
+    },
+    {
+      "matchManagers": [
+        "docker-compose"
+      ],
+      "matchFileNames": [
+        "blueprints/dependency-track/services.yml"
+      ],
+      "matchDepNames": [
+        "dependencytrack/frontend"
+      ],
+      "enabled": true,
+      "versioning": "regex:^v?(?<major>\\d+)\\.(?<minor>\\d+)\\.(?<patch>\\d+)$"
+    },
+    {
+      "matchManagers": [
+        "docker-compose"
+      ],
+      "matchFileNames": [
+        "blueprints/dependency-track/services.yml"
+      ],
+      "matchDepNames": [
+        "dependencytrack/apiserver"
+      ],
+      "enabled": true,
+      "versioning": "regex:^v?(?<major>\\d+)\\.(?<minor>\\d+)\\.(?<patch>\\d+)$"
+    },
+    {
+      "matchManagers": [
+        "docker-compose"
+      ],
+      "matchFileNames": [
+        "blueprints/jotty/services.yml",
+        "blueprints/jotty/docker-compose.yml"
+      ],
+      "groupName": "jotty",
+      "enabled": false
+    },
+    {
+      "matchManagers": [
+        "docker-compose"
+      ],
+      "matchFileNames": [
+        "blueprints/jotty/services.yml"
+      ],
+      "matchDepNames": [
+        "ghcr.io/fccview/jotty"
+      ],
+      "enabled": true,
+      "versioning": "regex:^v?(?<major>\\d+)\\.(?<minor>\\d+)\\.(?<patch>\\d+)$"
+    }
+  ]
+}

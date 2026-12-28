@@ -1,6 +1,6 @@
 x-catena:
   schema: 2
-  requires_catena: 0.13.4
+  requires_catena: 0.15.1
   env:
     DOMAIN_HOST:
       managed: {expr: "office.{{ cloudflare_zone }}"}
@@ -10,8 +10,6 @@ x-catena:
       managed: {expr: "https://office.{{ cloudflare_zone }}"}
     WOPI_HOST:
       managed: {expr: 'nextcloud\.{{ cloudflare_zone | regex_escape }}'}
-    UPDATE_LEVEL:
-      setting: {default: "major", label: {en: "Automatic updates: major, minor, patch or off", fr: "Mises à jour automatiques : major, minor, patch ou off"}}
   provides:
     office: {editor: OFFICE_EDITOR, url: OFFICE_URL}
   images:

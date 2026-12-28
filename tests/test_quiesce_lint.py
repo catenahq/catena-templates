@@ -970,8 +970,10 @@ def test_a_probe_schema_holds_the_limits(monkeypatch):
                 {"extra": 1}):
         with pytest.raises(jsonschema.ValidationError):
             jsonschema.validate(probe(**bad), schema)
-    with pytest.raises(jsonschema.ValidationError):
-        jsonschema.validate({"schema": 2, "probe": {"check": ["true"]}}, schema)
+    jsonschema.validate({"schema": 2, "probe": {"services": [{"service": "a"}, {"service": "b", "memory": "1g"}]}}, schema)
+    for bad in ({"services": []}, {"services": [{}]}, {"services": [{"service": "a", "memory": "3g"}]}):
+        with pytest.raises(jsonschema.ValidationError):
+            jsonschema.validate({"schema": 2, "probe": bad}, schema)
 
 
 def test_a_probe_with_an_allowlisted_check_in_a_compose_service_passes(monkeypatch, tmp_path, capsys):

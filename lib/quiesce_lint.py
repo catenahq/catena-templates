@@ -414,6 +414,33 @@ def lint_antivirus_scan(entry) -> list[str]:
             f"which is how the host scans a file with the application that provides antivirus"]
 
 
+def _lint_probe_services(entry, probe, services) -> list[str]:
+    """probe.services lists compose services the probe starts after the
+    databases: none twice, none the probe, the hooks or the backup mode
+    already starts."""
+    block = entry.block
+    started = {
+        "probe.service": probe.get("service"),
+        "hooks.service": (block.get("hooks") or {}).get("service"),
+        "quiesce.service": (block.get("quiesce") or {}).get("service"),
+    }
+    started.update({f"data.{name}": name for name in (block.get("data") or {})})
+    errors: list[str] = []
+    seen: set[str] = set()
+    for item in probe.get("services") or []:
+        name = item["service"]
+        label = f"{entry.slug}.probe.services: {name!r}"
+        if name not in services:
+            errors.append(f"{label} is not a service in this template's compose ({sorted(services)})")
+        if name in seen:
+            errors.append(f"{label} is listed twice")
+        seen.add(name)
+        for where, value in started.items():
+            if value == name:
+                errors.append(f"{label} is {where}, which the probe starts itself")
+    return errors
+
+
 def lint_probe(entry) -> list[str]:
     """The probe starts a service of the compose and runs an allowlisted
     check in it; without a check, lifecycle.ready on the same service
@@ -423,6 +450,14 @@ def lint_probe(entry) -> list[str]:
         return []
     errors: list[str] = []
     services = compose_services(entry)
+    errors.extend(_lint_probe_services(entry, probe, services))
+    if "service" not in probe:
+        if not (entry.block.get("hooks") or {}).get("verify"):
+            errors.append(f"{entry.slug}.probe.service: missing, and the block has no hooks.verify")
+        for field in ("check", "user", "memory", "env_file"):
+            if field in probe:
+                errors.append(f"{entry.slug}.probe.{field}: set with no probe.service")
+        return errors
     if probe["service"] not in services:
         errors.append(
             f"{entry.slug}.probe.service: {probe['service']!r} is not a "
