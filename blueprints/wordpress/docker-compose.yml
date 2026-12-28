@@ -426,7 +426,7 @@ services:
       - default
 
   redis:
-    image: redis:8.10.4-alpine
+    image: redis:8.10.5-alpine
     deploy:
       restart_policy:
         condition: any
