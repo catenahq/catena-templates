@@ -9,16 +9,19 @@ internal and moves here, on the same branch, by catena-admin's update engine: it
 `helper` verbs (catena-admin payload/engines/stackupdate/FACADE.md) read the packed
 compose (`compose-images`), pick tags (`discover`) and rewrite pins (`rewrite-tag`).
 
-One `discover` batch asks:
+`discover` is asked, whatever the age of a tag:
 - on a Renovate branch, for each watched image the branch moves, the engine's pick from
   the base's pin, under its policy capped at minor on `renovate/<id>`, or one major at a
-  time on a major branch; a pick that differs from Renovate's tag fails (a release pins
-  its own build, so another prefix asks no pick);
+  time on a major branch, with Renovate's tag as an upgrade stop, since Renovate leaves
+  out a newer tag that is too young; a pick that differs from Renovate's tag fails (a
+  release pins its own build, so another prefix asks no pick);
 - for each internal image of a family that releases under one tag (its block rule is
   that of a moved watched image and its pin was that image's), the watched image's new
-  tag, given as an upgrade stop: a pick short of it fails;
-- for each other internal image, the newest tag its rule and policy allow, one major at
-  a time.
+  tag, given as an upgrade stop: a pick short of it fails.
+
+A second `discover` keeps the wait the engine's settings hold and asks, for each other
+internal image, the newest tag its rule and policy allow, one major at a time. It holds
+every entry, since an image may be capped at the version of another in its batch.
 
 A policy is the strictest of the service's `vps.auto-update` label and the block's
 `images.<service>.policy`; a database or cache whose block declares no data upgrade moves
@@ -102,6 +105,14 @@ def _services(answer: dict[str, Any], file_id: str) -> list[dict[str, Any]]:
     return [s for s in found.get("services") or [] if "error" not in s]
 
 
+def _discover(engine: Engine, request: dict[str, Any]) -> list[dict[str, Any]]:
+    """The engine's answer per entry; `cve_fix` in the request skips the wait on a new tag."""
+    results = engine("discover", request).get("results") or []
+    if len(results) != len(request["entries"]):
+        raise FollowError(f"helper discover answered {len(results)} of {len(request['entries'])} images")
+    return results
+
+
 def follow(app_id: str, major: bool, head: str, base: str, engine: Engine, prefix: str = PREFIX) -> Plan:
     """What the branch's internal images move to. `head` is the branch's packed compose,
     `base` the packed compose where the branch left the base branch, `prefix` the branch's.
@@ -137,11 +148,11 @@ def follow(app_id: str, major: bool, head: str, base: str, engine: Engine, prefi
     checks: list[tuple[str, dict[str, Any], str]] = []  # (kind, service, the tag it must reach)
     for svc, old in moved if prefix == PREFIX else []:
         policy = asked_policy(svc) if major else strictest(asked_policy(svc), "minor")
-        rule = dict(svc.get("rule") or {})
-        if svc["service"] == version and block.get("stops"):
-            rule = {"kind": "semver", **rule, "stops": list(rule.get("stops") or []) + list(block["stops"])}
+        rule = {"kind": "semver", **(svc.get("rule") or {})}
+        stops = block.get("stops") or [] if svc["service"] == version else []
+        rule["stops"] = [*(rule.get("stops") or []), *stops, svc["tag"]]
         entries.append({"name": f"watched:{svc['service']}", "image": svc["repo"], "current": old,
-                        "policy": policy, **({"rule": rule} if rule else {}),
+                        "policy": policy, "rule": rule,
                         **({"one_major": True} if major else {})})
         checks.append(("watched", svc, svc["tag"]))
 
@@ -177,9 +188,10 @@ def follow(app_id: str, major: bool, head: str, base: str, engine: Engine, prefi
                         "policy": policy, **({"rule": rule} if rule else {}), "one_major": True})
         checks.append(("follower", svc, ""))
 
-    results = engine("discover", {"entries": entries}).get("results") or []
-    if len(results) != len(entries):
-        raise FollowError(f"helper discover answered {len(results)} of {len(entries)} images")
+    results = _discover(engine, {"entries": entries, "cve_fix": True})
+    if any(kind == "follower" for kind, _, _ in checks):
+        waited = _discover(engine, {"entries": entries})
+        results = [w if kind == "follower" else r for (kind, _, _), r, w in zip(checks, results, waited)]
 
     problems = []
     for (kind, svc, want), entry, result in zip(checks, entries, results):

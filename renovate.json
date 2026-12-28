@@ -10,9 +10,8 @@
   "gitIgnoredAuthors": ["292312939+catenahq-renovate[bot]@users.noreply.github.com"],
   "packageRules": [
     {
-      "description": "The app images (renovate/rules.json): no release age and no automerge. The branch packs each changed app's docker-compose.yml and regenerates renovate/rules.json; app-followers.yml then moves the app's internal images on the same branch, as the CI GitHub App, whose commits gitIgnoredAuthors names.",
+      "description": "The app images (renovate/rules.json): the 3-day release age of the apps preset and no automerge. The branch packs each changed app's docker-compose.yml and regenerates renovate/rules.json; app-followers.yml then moves the app's internal images on the same branch, as the CI GitHub App, whose commits gitIgnoredAuthors names.",
       "matchManagers": ["docker-compose"],
-      "minimumReleaseAge": null,
       "automerge": false,
       "postUpgradeTasks": {
         "commands": [
