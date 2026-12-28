@@ -72,7 +72,7 @@ services:
       - default
 
   space:
-    image: makeplane/plane-space:v1.5.1
+    image: makeplane/plane-space:v1.5.3
     deploy:
       restart_policy:
         condition: any
@@ -96,7 +96,7 @@ services:
       - default
 
   api:
-    image: makeplane/plane-backend:v1.5.1
+    image: makeplane/plane-backend:v1.5.3
     deploy:
       restart_policy:
         condition: any
@@ -135,13 +135,16 @@ services:
       AWS_S3_BUCKET_NAME: uploads
       USE_MINIO: "1"
       FILE_SIZE_LIMIT: "5242880"
+      # Traefik and the proxy service both add to X-Forwarded-For, so the client address, which the
+      # sign-in rate limit counts by, is the second entry from the right.
+      NUM_PROXIES: "2"
     labels:
       - "vps.auto-update=${UPDATE_LEVEL:-major}"
     networks:
       - default
 
   worker:
-    image: makeplane/plane-backend:v1.5.1
+    image: makeplane/plane-backend:v1.5.3
     deploy:
       restart_policy:
         condition: any
@@ -153,7 +156,7 @@ services:
       - default
 
   beat-worker:
-    image: makeplane/plane-backend:v1.5.1
+    image: makeplane/plane-backend:v1.5.3
     deploy:
       restart_policy:
         condition: any
@@ -165,7 +168,7 @@ services:
       - default
 
   live:
-    image: makeplane/plane-live:v1.5.1
+    image: makeplane/plane-live:v1.5.3
     deploy:
       restart_policy:
         condition: any
@@ -179,7 +182,7 @@ services:
       - default
 
   proxy:
-    image: makeplane/plane-proxy:v1.5.1
+    image: makeplane/plane-proxy:v1.5.3
     deploy:
       restart_policy:
         condition: any
@@ -225,7 +228,7 @@ services:
       - default
 
   redis:
-    image: redis:8.10.4-alpine3.23
+    image: redis:8.10.5-alpine3.23
     deploy:
       restart_policy:
         condition: any
@@ -241,7 +244,7 @@ services:
 
   # The Celery broker: the api queues background jobs here and the worker and beat-worker take them.
   mq:
-    image: rabbitmq:4.3.8-alpine
+    image: rabbitmq:4.3.9-alpine
     deploy:
       restart_policy:
         condition: any
