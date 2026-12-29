@@ -45,7 +45,7 @@ x-catena:
 
 services:
   rails:
-    image: chatwoot/chatwoot:v4.20.3-ce
+    image: chatwoot/chatwoot:v4.21.0-ce
     deploy:
       restart_policy:
         condition: any
@@ -106,7 +106,7 @@ services:
       default: {}
 
   sidekiq:
-    image: chatwoot/chatwoot:v4.20.3-ce
+    image: chatwoot/chatwoot:v4.21.0-ce
     deploy:
       restart_policy:
         condition: any
