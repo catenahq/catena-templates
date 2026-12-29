@@ -148,7 +148,7 @@ services:
   # The service name is the address Immich's default machine-learning URL
   # (http://immich-machine-learning:3003) points at.
   immich-machine-learning:
-    image: ghcr.io/immich-app/immich-machine-learning:v3.4.1
+    image: ghcr.io/immich-app/immich-machine-learning:v4.0.1
     deploy:
       restart_policy:
         condition: any
