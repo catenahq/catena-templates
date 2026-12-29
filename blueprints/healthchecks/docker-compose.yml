@@ -163,7 +163,7 @@ x-catena:
 
 services:
   app:
-    image: healthchecks/healthchecks:v5.0.3
+    image: healthchecks/healthchecks:v5.1
     deploy:
       restart_policy:
         condition: any
