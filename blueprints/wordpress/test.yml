@@ -104,17 +104,6 @@ seed:
       - -c
       - |
         set -eu
-        cat > /tmp/diag.sh <<'DIAG'
-        P=/tmp/wp-cli.phar
-        ls -l $P /tmp/wp-cli.phar.part 2>&1 | tail -n 2
-        [ -f $P ] || { P=/tmp/diag.phar; php -r 'var_dump(copy("https://raw.githubusercontent.com/wp-cli/builds/gh-pages/phar/wp-cli.phar", "/tmp/diag.phar"));' 2>&1 | cut -c1-300; }
-        w() { php -d memory_limit=512M $P --path=/var/www/html --context=cli "$@"; }
-        w core is-installed 2>&1 | tail -c 300; w core is-installed >/dev/null 2>&1; echo "is-installed rc=$?"
-        w plugin is-installed redis-cache >/dev/null 2>&1; echo "plugin rc=$?"
-        w eval 'echo "EVAL-RAN\n";' 2>&1 | tail -c 500
-        ls /var/www/html/wp-content/plugins | tr '\n' ' '
-        DIAG
-        su -s /bin/sh www-data -c 'sh /tmp/diag.sh' >&2 || true
         exec su -s /bin/sh www-data -c php <<'PHP'
         <?php
         require '/var/www/html/wp-load.php';
