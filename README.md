@@ -661,8 +661,9 @@ render; the drift check fails when the committed file differs.
 reusable workflow `apps-renovate.yml` of catenahq/contracts. `renovate.json` extends the
 org preset, the contracts preset `renovate/apps` and this file (read from `main`, so a
 rules change takes effect once merged). An app image waits 3 days after its release (an
-image outside Docker Hub has no release date in Renovate and does not wait) and never
-merges itself; on its branch Renovate runs `build/render.py` and
+image outside Docker Hub has no release date in Renovate and does not wait). An hourly run
+merges its pull request once every check on it passes, `app followers` included; a person
+merges a major version. On its branch Renovate runs `build/render.py` and
 `build/renovate_rules.py`, so the packed compose and this file move with the pin. Every
 other dependency keeps the org preset's automerge.
 

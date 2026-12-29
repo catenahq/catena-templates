@@ -5,14 +5,15 @@
     "github>catenahq/contracts//renovate/apps",
     "local>catenahq/catena-templates//renovate/rules"
   ],
-  "description": "The apps preset of contracts turns automerge off for every manager; the org preset's automerge holds again for every dependency but the app images.",
+  "description": "The apps preset of contracts turns automerge off for every manager; the org preset's automerge holds again for every dependency but a major version of an app image.",
   "automerge": true,
   "gitIgnoredAuthors": ["292312939+catenahq-renovate[bot]@users.noreply.github.com"],
   "packageRules": [
     {
-      "description": "The app images (renovate/rules.json): the 3-day release age of the apps preset and no automerge. The branch packs each changed app's docker-compose.yml and regenerates renovate/rules.json; app-followers.yml then moves the app's internal images on the same branch, as the CI GitHub App, whose commits gitIgnoredAuthors names.",
+      "description": "The app images (renovate/rules.json): the 3-day release age of the apps preset. Renovate merges the pull request itself (platformAutomerge off) once every check passes, app followers included, which the branch ruleset does not require. The branch packs each changed app's docker-compose.yml and regenerates renovate/rules.json; app-followers.yml then moves the app's internal images on the same branch, as the CI GitHub App, whose commits gitIgnoredAuthors names.",
       "matchManagers": ["docker-compose"],
-      "automerge": false,
+      "automerge": true,
+      "platformAutomerge": false,
       "postUpgradeTasks": {
         "commands": [
           "uv run --locked build/render.py",
@@ -22,6 +23,12 @@
         "installTools": {"python": {}, "uv": {}},
         "executionMode": "branch"
       }
+    },
+    {
+      "description": "A person merges a major version of an app image.",
+      "matchManagers": ["docker-compose"],
+      "matchUpdateTypes": ["major"],
+      "automerge": false
     },
     {
       "matchManagers": ["npm"],
