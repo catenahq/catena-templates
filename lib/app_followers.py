@@ -98,6 +98,18 @@ def asked_policy(svc: dict[str, Any]) -> str:
     return policy
 
 
+def stays(svc: dict[str, Any], specs: dict[str, Any]) -> str | None:
+    """Why an internal image is never moved, None for one the engine is asked about. `specs`
+    is the compose's services."""
+    if "@" in str((specs.get(svc["service"]) or {}).get("image", "")):
+        return "its pin holds a digest"
+    if (svc.get("rule") or {}).get("feed"):
+        return "it moves with its leader's release"
+    if asked_policy(svc) == "off":
+        return "vps.auto-update=off"
+    return None
+
+
 def plain_rule(repo: str) -> dict[str, Any]:
     """The rule of an image whose block declares none. The engine reads a rule that names no
     registry as Docker Hub's, so an image of another known registry names its own."""
@@ -105,7 +117,7 @@ def plain_rule(repo: str) -> dict[str, Any]:
     return {"kind": "semver", **({"registry": host, "repo": path} if host in ("ghcr.io", "quay.io") else {})}
 
 
-def _services(answer: dict[str, Any], file_id: str) -> list[dict[str, Any]]:
+def compose_services(answer: dict[str, Any], file_id: str) -> list[dict[str, Any]]:
     found = next((f for f in answer.get("files") or [] if f.get("id") == file_id), None)
     if found is None or "error" in found:
         raise FollowError(f"helper compose-images cannot read the {file_id} compose: "
@@ -113,7 +125,7 @@ def _services(answer: dict[str, Any], file_id: str) -> list[dict[str, Any]]:
     return [s for s in found.get("services") or [] if "error" not in s]
 
 
-def _discover(engine: Engine, request: dict[str, Any]) -> list[dict[str, Any]]:
+def discover(engine: Engine, request: dict[str, Any]) -> list[dict[str, Any]]:
     """The engine's answer per entry; `cve_fix` in the request skips the wait on a new tag."""
     results = engine("discover", request).get("results") or []
     if len(results) != len(request["entries"]):
@@ -128,8 +140,8 @@ def follow(app_id: str, major: bool, head: str, base: str, engine: Engine, prefi
     a Renovate branch's name says it moves no major, which caps every pick at minor."""
     answer = engine("compose-images", {"files": [{"id": "head", "compose": head},
                                                  {"id": "base", "compose": base}]})
-    services = _services(answer, "head")
-    was = {s["service"]: s["tag"] for s in _services(answer, "base")}
+    services = compose_services(answer, "head")
+    was = {s["service"]: s["tag"] for s in compose_services(answer, "base")}
     doc = yaml.safe_load(head) or {}
     specs = doc.get("services") or {}
     block = doc.get(BLOCK_KEY) or {}
@@ -171,14 +183,9 @@ def follow(app_id: str, major: bool, head: str, base: str, engine: Engine, prefi
             continue
         name, rule = svc["service"], svc.get("rule") or {}
         policy = asked_policy(svc)
-        if "@" in str((specs.get(name) or {}).get("image", "")):
-            plan.notes.append(f"{name} {repo}:{svc['tag']} stays: its pin holds a digest")
-            continue
-        if rule.get("feed"):
-            plan.notes.append(f"{name} {repo}:{svc['tag']} stays: it moves with its leader's release")
-            continue
-        if policy == "off":
-            plan.notes.append(f"{name} {repo}:{svc['tag']} stays: vps.auto-update=off")
+        reason = stays(svc, specs)
+        if reason:
+            plan.notes.append(f"{name} {repo}:{svc['tag']} stays: {reason}")
             continue
         leaders = {w["tag"] for w, old in moved if rule and w.get("rule") == rule
                    and svc["tag"] in (old, w["tag"])}
@@ -199,9 +206,9 @@ def follow(app_id: str, major: bool, head: str, base: str, engine: Engine, prefi
                         "one_major": True})
         checks.append(("follower", svc, ""))
 
-    results = _discover(engine, {"entries": entries, "cve_fix": True})
+    results = discover(engine, {"entries": entries, "cve_fix": True})
     if any(kind == "follower" for kind, _, _ in checks):
-        waited = _discover(engine, {"entries": entries})
+        waited = discover(engine, {"entries": entries})
         results = [w if kind == "follower" else r for (kind, _, _), r, w in zip(checks, results, waited)]
 
     problems = []
