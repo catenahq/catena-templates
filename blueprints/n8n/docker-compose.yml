@@ -46,7 +46,7 @@ x-catena:
 
 services:
   n8n:
-    image: n8nio/n8n:3.3.0
+    image: n8nio/n8n:3.7.6
     deploy:
       restart_policy:
         condition: any
