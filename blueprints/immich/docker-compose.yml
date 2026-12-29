@@ -53,7 +53,7 @@ x-catena:
 
 services:
   immich-server:
-    image: ghcr.io/immich-app/immich-server:v3.2.2
+    image: ghcr.io/immich-app/immich-server:v3.4.3
     deploy:
       restart_policy:
         condition: any
