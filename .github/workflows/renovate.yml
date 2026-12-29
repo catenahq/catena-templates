@@ -4,6 +4,11 @@ name: renovate
 # reusable workflow of catenahq/contracts. renovate.json says what it moves: each
 # app's image pins (one pull request per app version, rendered by the post-upgrade
 # commands) and the repository's other dependencies.
+#
+# Before Renovate, which merges an app pull request only when every status on it is
+# green, the job release-age sets the status `release age` on each open one: an image
+# outside Docker Hub waits 3 days from the first time the catalog sees it
+# (build/release_age.py, lib/release_age.py; README.md, "How the pins move").
 
 on:
   schedule:
@@ -13,7 +18,30 @@ on:
 permissions: {}
 
 jobs:
+  release-age:
+    name: release age wait
+    # One run at a time, so a pull request gets one comment.
+    concurrency:
+      group: release-age
+      cancel-in-progress: false
+    runs-on: ubuntu-26.04
+    timeout-minutes: 15
+    permissions:
+      contents: read
+      pull-requests: write
+      statuses: write
+    steps:
+      - uses: actions/checkout@9c091bb21b7c1c1d1991bb908d89e4e9dddfe3e0 # v7
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+      - uses: astral-sh/setup-uv@36300bab3f61b84e19f32b6bd26b7897f3c7e951 # v10.4.2
+      - name: Set the release age status
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: uv run --locked build/release_age.py "$GITHUB_REPOSITORY"
   renovate:
+    needs: release-age
     uses: catenahq/contracts/.github/workflows/apps-renovate.yml@main
     secrets:
       RENOVATE_APP_CLIENT_ID: ${{ secrets.RENOVATE_APP_CLIENT_ID }}
