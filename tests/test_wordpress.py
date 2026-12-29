@@ -39,6 +39,7 @@ if argv[:1] == ["-r"]:
     state["calls"].append("download")
     save()
     if not state["download_ok"]:
+        print("copy(): failed to open stream", file=sys.stderr)
         sys.exit(1)
     target = argv[1].split('"')[3]
     open(target, "w").write("phar")
@@ -254,11 +255,14 @@ def test_a_plugin_store_that_does_not_answer_does_not_fail_the_deploy(wp):
     assert "could not be installed" in run.stderr
 
 
-def test_a_failed_download_of_wp_cli_leaves_the_wiring_for_the_next_deploy(wp):
+def test_a_failed_download_of_wp_cli_fails_the_hook_and_says_why(wp):
     wp.state["download_ok"] = False
     run = wp.run()
-    assert run.returncode == 0
+    assert run.returncode == 1
+    assert "failed to open stream" in run.stderr
+    assert "wp-cli could not be downloaded" in run.stderr
     assert wp.state["plugins"] == {}
+    assert "seed" not in wp.state
 
 
 def test_a_failed_settings_write_fails_the_hook(wp):

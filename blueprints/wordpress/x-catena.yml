@@ -18,7 +18,8 @@ mail: true
 # the cache-purge settings and WP Mail SMTP's sender once, and puts WP Mail
 # SMTP's relay back to the outgoing mail chosen in Settings. A plugin an
 # administrator deactivated stays so. It leaves with 0 when the wizard has not
-# been run or the plugin store does not answer, and the next deploy tries again.
+# been run or the plugin store does not answer, and with 1, which the deploy
+# reports, when wp-cli cannot be downloaded; the next deploy tries again.
 hooks:
   service: wp
   user: www-data
