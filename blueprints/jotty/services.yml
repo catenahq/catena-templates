@@ -1,6 +1,6 @@
 services:
   app:
-    image: ghcr.io/fccview/jotty:1.30.0
+    image: ghcr.io/fccview/jotty:1.33.0
     deploy:
       restart_policy:
         condition: any
