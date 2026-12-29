@@ -683,8 +683,9 @@ run is for, with the app id of `blueprints/` after it, and the caller passes the
 repository only, and regenerates `renovate/rules.json` only in a tree that holds it. The step does three things:
 
 - **Internal images follow.** Each internal image moves to the newest tag released 3 days
-  ago or more that its rule and policy allow, one major at a time (a database or cache
-  whose block declares no data upgrade moves no major). An image of a family released under one tag (its block rule is
+  ago or more that its rule and policy allow, capped at minor on `renovate/<id>` and one
+  major at a time otherwise (a database or cache whose block declares no data upgrade
+  moves no major). An image of a family released under one tag (its block rule is
   that of a watched image the branch moves, and its pin was that image's) takes exactly
   that image's new tag, and the run fails when one lacks it. An image read from a
   release compose (`feed`), a digest pin and a policy `off` stay.

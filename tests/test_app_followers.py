@@ -141,11 +141,22 @@ def test_a_branch_takes_the_prefix_a_repository_names():
 
 
 def test_a_follower_within_its_policy_moves_one_major_at_a_time():
-    engine = Engine(web="stable-101", jvb="stable-101", worker="3.0.4")
-    plan = _follow(_moved_jitsi(), engine)
+    engine = Engine(web="stable-200", jvb="stable-200", prosody="stable-200", jigasi="stable-200",
+                    worker="3.0.4")
+    plan = _follow(_compose(web="stable-200", jvb="stable-200"), engine, major=True)
     assert engine.asked["follower:worker"] == {"name": "follower:worker", "image": "example/worker",
                                                "current": "2.1.0", "policy": "major", "one_major": True}
     assert {"service": "worker", "new_tag": "3.0.4"} in plan.edits
+
+
+def test_a_follower_is_capped_at_minor_on_a_renovate_branch_that_moves_no_major():
+    engine = Engine(web="stable-101", jvb="stable-101")
+    _follow(_moved_jitsi(), engine)
+    assert engine.asked["follower:worker"]["policy"] == "minor"
+    assert engine.asked["follower:cache"]["policy"] == "patch"
+    # Another prefix's name says nothing of the major it moves.
+    af.follow("meet", False, _moved_jitsi(), _compose(), engine, "image-pin/")
+    assert engine.asked["follower:worker"]["policy"] == "major"
 
 
 def test_the_wait_holds_a_follower_and_no_tag_renovate_chose():
