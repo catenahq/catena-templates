@@ -33,6 +33,8 @@ class Repo:
         self.sha = "head1"
         self.comments: list[dict] = []
         self.statuses: dict[str, list[dict]] = {}
+        self.ci = {"status": "completed", "conclusion": "skipped"}
+        self.reruns: list[str] = []
 
     def push(self, sha: str, **head: str) -> None:
         self.commits[sha] = {FILE: _compose(**head)}
@@ -56,8 +58,20 @@ class Repo:
             return self.comments
         return self.statuses.get(path.split("/commits/")[1].split("/")[0], [])
 
+    def pages(self, path: str, key: str) -> list[dict]:
+        if key == "workflow_runs":
+            return [{"id": 3, "status": "completed"}, {"id": 5, "status": self.ci["status"]}]
+        return [{"name": "release age ready", "conclusion": "success"},
+                {"name": "ci", "conclusion": self.ci["conclusion"]}]
+
+    def ready(self, after: timedelta = timedelta()) -> bool:
+        pull = {"number": 7, "base": {"ref": "main"}, "head": {"sha": self.sha}}
+        return ra.ready(pull, REPO, self, self.git, SEEN + after)
+
     def send(self, method: str, path: str, payload: dict[str, str]) -> None:
-        if "/statuses/" in path:
+        if path.endswith("/rerun"):
+            self.reruns.append(path)
+        elif "/statuses/" in path:
             self.statuses.setdefault(path.rsplit("/", 1)[1], []).insert(0, payload)
         elif method == "POST":
             self.comments.append({"id": 1, "user": {"login": ra.AUTHOR}, **payload})
@@ -81,6 +95,33 @@ def test_a_tag_seen_first_is_pending_then_green_three_days_later() -> None:
     assert first["description"] == "wait ends 2027-01-04 08:00 UTC"
     assert repo.run(timedelta(days=3, seconds=-1))["state"] == "pending"
     assert repo.run(timedelta(days=3))["state"] == "success"
+
+
+def test_the_checks_start_once_the_wait_is_over() -> None:
+    repo = _repo()
+    assert not repo.ready()
+    repo.run()
+    assert not repo.ready(timedelta(days=3, seconds=-1))
+    assert not repo.reruns
+    assert repo.ready(timedelta(days=3))
+    repo.run(timedelta(days=3))
+    assert repo.reruns == [f"repos/{REPO}/actions/runs/5/rerun"]
+
+
+@pytest.mark.parametrize("ci", [
+    {"status": "in_progress", "conclusion": "skipped"},
+    {"status": "completed", "conclusion": "success"},
+])
+def test_a_run_that_was_not_held_is_not_started_again(ci: dict[str, str]) -> None:
+    repo = _repo()
+    repo.ci = ci
+    repo.run()
+    repo.run(timedelta(days=3))
+    assert not repo.reruns
+
+
+def test_a_docker_hub_image_is_ready_at_once() -> None:
+    assert Repo({"web": "nginx:1.0.0"}, {"web": "nginx:1.1.0"}).ready()
 
 
 def test_a_rebase_keeps_the_first_time() -> None:
