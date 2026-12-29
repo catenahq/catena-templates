@@ -171,7 +171,7 @@ x-catena:
 
 services:
   wp:
-    image: wordpress:7.1.5-fpm-alpine
+    image: wordpress:7.2.0-fpm-alpine
     deploy:
       restart_policy:
         condition: any
@@ -224,7 +224,7 @@ services:
       - default
 
   nginx:
-    image: nginx:1.31.10-alpine
+    image: nginx:1.31.11-alpine
     deploy:
       restart_policy:
         condition: any
@@ -426,7 +426,7 @@ services:
       - default
 
   redis:
-    image: redis:8.10.4-alpine
+    image: redis:8.10.5-alpine
     deploy:
       restart_policy:
         condition: any
