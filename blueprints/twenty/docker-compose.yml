@@ -8,6 +8,9 @@ x-catena:
       generated: {length: 64, alphabet: alnum}
     DB_PASSWORD:
       generated: {length: 32, alphabet: alnum}
+  # The server starts even when its database upgrade fails. An update from a version below 2.67.0 deploys
+  # 2.67.0 first, because one run from 2.39.5 to 2.75 does not finish the upgrade of the workspace.
+  stops: ["2.67.0"]
   # verify asks the running server for /healthz, the request the image's own healthcheck makes.
   hooks:
     service: server
@@ -35,7 +38,7 @@ x-catena:
 
 services:
   server:
-    image: twentycrm/twenty:v2.67.0
+    image: twentycrm/twenty:v2.75.2
     deploy:
       restart_policy:
         condition: any
@@ -64,7 +67,7 @@ services:
       default: {}
 
   worker:
-    image: twentycrm/twenty:v2.67.0
+    image: twentycrm/twenty:v2.75.2
     deploy:
       restart_policy:
         condition: any
@@ -118,7 +121,7 @@ services:
       - default
 
   redis:
-    image: redis:8.6.9-alpine3.23
+    image: redis:8.6.10-alpine3.23
     deploy:
       restart_policy:
         condition: any
