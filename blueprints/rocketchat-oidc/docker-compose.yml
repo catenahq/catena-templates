@@ -112,7 +112,7 @@ services:
           - mongodb
 
   rocketchat:
-    image: docker.io/rocketchat/rocket.chat:8.8.2
+    image: docker.io/rocketchat/rocket.chat:8.9.3
     deploy:
       restart_policy:
         condition: any
