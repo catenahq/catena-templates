@@ -35,13 +35,22 @@ x-catena:
 
 services:
   server:
-    image: twentycrm/twenty:v2.67.0
+    image: twentycrm/twenty:v2.75.2
     deploy:
       restart_policy:
         condition: any
       placement:
         constraints:
           - node.labels.catena.role==data
+    # The image's entrypoint starts the server even when its database upgrade fails. The upgrade runs
+    # again here, from where it stopped, and the server starts only once it succeeds.
+    command:
+      - sh
+      - -c
+      - >-
+        yarn command:prod upgrade --disable-database-pause &&
+        yarn command:prod cache:flush --namespace engine:workspace,engine:core-entity &&
+        exec node dist/main
     environment:
       NODE_ENV: production
       PG_DATABASE_URL: postgres://postgres:${DB_PASSWORD}@db:5432/default
@@ -64,7 +73,7 @@ services:
       default: {}
 
   worker:
-    image: twentycrm/twenty:v2.67.0
+    image: twentycrm/twenty:v2.75.2
     deploy:
       restart_policy:
         condition: any
@@ -118,7 +127,7 @@ services:
       - default
 
   redis:
-    image: redis:8.6.9-alpine3.23
+    image: redis:8.6.10-alpine3.23
     deploy:
       restart_policy:
         condition: any
