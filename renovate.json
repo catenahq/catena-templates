@@ -32,6 +32,14 @@
       "automerge": false
     },
     {
+      "description": "n8n publishes its betas to Docker Hub as plain x.y.z tags; only its GitHub release says which is a prerelease, so its versions are read there.",
+      "matchManagers": ["docker-compose"],
+      "matchDepNames": ["n8nio/n8n"],
+      "overrideDatasource": "github-releases",
+      "overridePackageName": "n8n-io/n8n",
+      "extractVersion": "^n8n@(?<version>.+)$"
+    },
+    {
       "matchManagers": ["npm"],
       "matchDepTypes": ["devDependencies"],
       "matchUpdateTypes": ["minor", "patch"],
