@@ -112,12 +112,9 @@ seed:
         w core is-installed 2>&1 | tail -c 300; w core is-installed >/dev/null 2>&1; echo "is-installed rc=$?"
         w plugin is-installed redis-cache >/dev/null 2>&1; echo "plugin rc=$?"
         w eval 'echo "EVAL-RAN\n";' 2>&1 | tail -c 500
-        echo "marker: $(w option get catena_npp_seeded 2>&1 | tail -c 200)"
         ls /var/www/html/wp-content/plugins | tr '\n' ' '
         DIAG
         su -s /bin/sh www-data -c 'sh /tmp/diag.sh' >&2 || true
-        echo "temporary diagnostic: this step always fails" >&2
-        exit 1
         exec su -s /bin/sh www-data -c php <<'PHP'
         <?php
         require '/var/www/html/wp-load.php';
