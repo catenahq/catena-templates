@@ -721,8 +721,9 @@ every day, so a fix for a database, a cache or a search engine does not wait for
 next update. For each internal image it asks the update engine for the newest tag its rule
 and policy allow, in the same major and released 3 days ago or more, and scans both versions.
 The image moves when the newer one drops a high or critical vulnerability that has a fix and
-brings none; the run log says why every other image stays. An image of a family moves with
-the family, and the images `app followers` leaves stay here too.
+brings none; the run log says why every other image stays. An image of the same
+publisher as an exposed one is a part of the app and moves only with the app's update, and
+the images `app followers` leaves stay here too.
 
 Each app gets one pull request, on the branch `image-fix/<id>`, opened by the CI GitHub App
 with auto-merge on. The wait is over before it opens, so its scan and tests run at once. A

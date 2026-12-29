@@ -72,8 +72,9 @@ def find(compose: str, engine: Engine, scan: Scan) -> tuple[list[dict[str, Any]]
     services = compose_services(engine("compose-images", {"files": [{"id": "app", "compose": compose}]}), "app")
     doc = yaml.safe_load(compose) or {}
     exposed = set(exposed_services(doc))
-    watched = [s for s in services if s["service"] in exposed]
-    watched_repos = {s["repo"] for s in watched}
+    watched_repos = {s["repo"] for s in services if s["service"] in exposed}
+    # An image of the publisher of an exposed one is a part of the app, released with it.
+    publishers = {repo.rpartition("/")[0] for repo in watched_repos} - {""}
     notes: list[str] = []
     asked: dict[tuple[str, str], dict[str, Any]] = {}
     for svc in services:
@@ -81,9 +82,8 @@ def find(compose: str, engine: Engine, scan: Scan) -> tuple[list[dict[str, Any]]
         if svc["repo"] in watched_repos or key in asked:
             continue
         reason = stays(svc, doc["services"])
-        if not reason and svc.get("rule") and any(
-                w.get("rule") == svc["rule"] and w["tag"] == svc["tag"] for w in watched):
-            reason = "it moves with its family"
+        if not reason and svc["repo"].rpartition("/")[0] in publishers:
+            reason = "it moves with the app's own update"
         if reason:
             notes.append(f"{svc['service']} {svc['repo']}:{svc['tag']} stays: {reason}")
             continue

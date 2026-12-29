@@ -60,13 +60,13 @@ def test_a_version_that_fixes_none_or_brings_one_stays(after, said):
     assert f"worker example/worker:2.1.0 stays: {said}" in notes
 
 
-def test_no_major_a_family_an_exposed_image_and_an_unmoved_image_are_asked():
+def test_no_major_no_part_of_the_app_and_no_image_kept_off_is_asked():
     engine = Picks()
     _, notes = _find(engine)
     assert set(engine.asked) == {"worker", "cache", "sidecar"}
     assert engine.asked["worker"]["policy"] == "minor"
     assert engine.asked["cache"]["policy"] == "patch"
-    assert "prosody jitsi/prosody:stable-100 stays: it moves with its family" in notes
+    assert "prosody jitsi/prosody:stable-100 stays: it moves with the app's own update" in notes
     assert "off example/off:1.0.0 stays: vps.auto-update=off" in notes
 
 
