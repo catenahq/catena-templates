@@ -8,7 +8,8 @@ name: renovate
 # Before Renovate, which merges an app pull request only when every status on it is
 # green, the job release-age sets the status `release age` on each open one: an image
 # outside Docker Hub waits 3 days from the first time the catalog sees it
-# (build/release_age.py, lib/release_age.py; README.md, "How the pins move").
+# (build/release_age.py, lib/release_age.py; README.md, "How the pins move"). It then
+# starts the scan and the tests, which ci.yml holds back until the wait is over.
 
 on:
   schedule:
@@ -27,6 +28,7 @@ jobs:
     runs-on: ubuntu-26.04
     timeout-minutes: 15
     permissions:
+      actions: write # run the held ci run again
       contents: read
       pull-requests: write
       statuses: write
