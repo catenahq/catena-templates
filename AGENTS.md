@@ -114,7 +114,8 @@ the repository, and the checks.
   own database; there is no catalog-wide pin. Renovate moves the pins of an
   app's exposed services, one pull request per app version, and the app's
   internal images follow in the same pull request (README.md, "Renovate
-  rules").
+  rules"); a version of an internal image that fixes a vulnerability gets its own
+  (README.md, "Fixes of internal images").
 - An app service's `vps.auto-update` label is `${UPDATE_LEVEL:-major}` and the
   block declares `UPDATE_LEVEL` as a setting with the default `major`; a
   database, a cache and a stateful service no data upgrade covers keep a literal

@@ -1,0 +1,93 @@
+name: image-fixes
+
+# Every day and on demand, opens a pull request for each app whose internal image has a
+# newer version, in the same major and released 3 days ago or more, that fixes a high or
+# critical vulnerability and brings none (build/image_fixes.py, lib/image_fixes.py;
+# README.md, "Fixes of internal images"). The update engine and the scanner are
+# catena-admin's, from its public image. The pull request is the CI GitHub App's, so its
+# checks run, and merges by itself once the required ones pass.
+
+on:
+  schedule:
+    - cron: '23 5 * * *'
+  workflow_dispatch:
+
+permissions: {}
+
+concurrency:
+  group: image-fixes
+  cancel-in-progress: false
+
+jobs:
+  fixes:
+    name: image fixes
+    if: github.ref_name == github.event.repository.default_branch
+    runs-on: ubuntu-26.04
+    timeout-minutes: 180
+    permissions:
+      contents: read
+    env:
+      CATENA_STACK_UPDATE_BIN: ${{ github.workspace }}/.engine/catena-stack-update-managed
+      CATENA_TRIVY_BIN: ${{ github.workspace }}/.engine/catena-trivy
+    steps:
+      - uses: actions/checkout@9c091bb21b7c1c1d1991bb908d89e4e9dddfe3e0 # v7
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+      - uses: astral-sh/setup-uv@36300bab3f61b84e19f32b6bd26b7897f3c7e951 # v10.4.2
+      - name: The update engine and the scanner
+        run: |
+          set -euo pipefail
+          id="$(docker create ghcr.io/catenahq/catena-admin:latest)"
+          mkdir .engine
+          echo /.engine/ >> .git/info/exclude
+          for bin in catena-stack-update-managed catena-trivy; do
+            docker cp "$id:/usr/local/share/catena-ee/bin/$bin" .engine/
+          done
+          docker rm "$id" > /dev/null
+          chmod +x .engine/*
+      - name: Find the fixes
+        id: find
+        env:
+          DOCKERHUB_USERNAME: ${{ secrets.DOCKERHUB_USERNAME }}
+          DOCKERHUB_TOKEN: ${{ secrets.DOCKERHUB_TOKEN }}
+        run: |
+          set -euo pipefail
+          # The engine's own scan lets a fix skip the 3-day wait.
+          export MANAGED_CVE_SCAN_MAX_CANDIDATES=0
+          export TRIVY_CACHE_DIR="$RUNNER_TEMP/trivy"
+          if [ -n "$DOCKERHUB_USERNAME" ] && [ -n "$DOCKERHUB_TOKEN" ]; then
+            export CATENA_REGISTRY_AUTH_DOCKER_IO="$DOCKERHUB_USERNAME:$DOCKERHUB_TOKEN"
+            printf '%s' "$DOCKERHUB_TOKEN" | docker login -u "$DOCKERHUB_USERNAME" --password-stdin
+          fi
+          unset DOCKERHUB_USERNAME DOCKERHUB_TOKEN
+          uv run --locked build/image_fixes.py find "$RUNNER_TEMP/fixes.json"
+      # An app that could not be read fails the step above; the others are still published.
+      - name: Mint the GitHub App token
+        id: app-token
+        if: success() || steps.find.outcome == 'failure'
+        uses: actions/create-github-app-token@acaece7d8da19e4b5d04e168913c70a76932682e # v3.5.0
+        with:
+          client-id: ${{ secrets.RENOVATE_APP_CLIENT_ID }}
+          private-key: ${{ secrets.RENOVATE_APP_PRIVATE_KEY }}
+          owner: ${{ github.repository_owner }}
+          repositories: ${{ github.event.repository.name }}
+          permission-contents: write
+          permission-pull-requests: write
+      - name: Open the pull requests
+        if: always() && steps.app-token.outcome == 'success'
+        env:
+          GH_TOKEN: ${{ steps.app-token.outputs.token }}
+          GH_REPO: ${{ github.repository }}
+          APP_SLUG: ${{ steps.app-token.outputs.app-slug }}
+        run: |
+          set -euo pipefail
+          user_id="$(gh api "users/${APP_SLUG}%5Bbot%5D" --jq .id)"
+          git config user.name "${APP_SLUG}[bot]"
+          git config user.email "${user_id}+${APP_SLUG}[bot]@users.noreply.github.com"
+          auth="$(printf 'x-access-token:%s' "$GH_TOKEN" | base64 -w0)"
+          echo "::add-mask::$auth"
+          export GIT_CONFIG_COUNT=1
+          export GIT_CONFIG_KEY_0=http.https://github.com/.extraheader
+          export GIT_CONFIG_VALUE_0="AUTHORIZATION: basic $auth"
+          uv run --locked build/image_fixes.py publish "$RUNNER_TEMP/fixes.json" "$GITHUB_SHA"
