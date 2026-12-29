@@ -15,7 +15,7 @@ x-catena:
   host_paths: [/mnt, /media]
   images:
     # The server and machine-learning release under one tag: one rule makes them a family, which lists both from
-    # the server's repository. A ghcr.io rule names its repo.
+    # the server's repository. Without repo, the listed path keeps the image's ghcr.io/ prefix.
     immich-server:
       rule: {kind: semver, registry: ghcr.io, repo: immich-app/immich-server}
     immich-machine-learning:
