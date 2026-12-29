@@ -1,6 +1,6 @@
 x-catena:
   schema: 2
-  requires_catena: 0.15.1
+  requires_catena: 0.16.2
   env:
     DOMAIN_HOST:
       setting: {default: "chat.{{ cloudflare_zone }}"}
@@ -20,6 +20,20 @@ x-catena:
       generated: {length: 64, alphabet: alnum}
     JITSI_JVB_AUTH_PASSWORD:
       generated: {length: 64, alphabet: alnum}
+  # The boot probe starts the bundled Jitsi web server, which verify asks, then
+  # Rocket.Chat with its environment and the memory its server needs, and waits
+  # for /api/info before verify runs.
+  probe:
+    services:
+      - service: jitsi-web
+    service: rocketchat
+    memory: 2g
+    timeout_seconds: 300
+    env_file: true
+    check:
+      - node
+      - -e
+      - "require('http').get('http://127.0.0.1:3000/api/info', (a) => process.exit(a.statusCode === 200 ? 0 : 1)).on('error', () => process.exit(1));"
   images:
     prosody:
       rule: {kind: pattern, tag_pattern: 'stable-(\d+)(?:-(\d+))?', migrate_from: 'unstable-(\d{4})-(\d{2})-(\d{2})'}
@@ -55,7 +69,9 @@ x-catena:
             let version = "";
             try { version = String(JSON.parse(body).version || ""); } catch (error) {}
             if (status !== 200 || !version) failed.push("/api/info answered " + (status ? "HTTP " + status : body.slice(0, 100)) + " with no version");
-            const [jitsi] = await get("rocketchat-oidc-jitsi", 80, "/");
+            let [jitsi, reason] = await get("rocketchat-oidc-jitsi", 80, "/");
+            // The boot probe's network holds no alias, only the stack's service names.
+            if (!jitsi && reason.includes("ENOTFOUND")) [jitsi] = await get("catena-rocketchat_jitsi-web", 80, "/");
             if (jitsi !== 200) failed.push("the Jitsi web server answered " + (jitsi ? "HTTP " + jitsi : "nothing"));
             if (failed.length) {
               console.error("the chat check failed: " + failed.join("; "));
@@ -80,7 +96,7 @@ services:
       placement:
         constraints:
           - node.labels.catena.role==data
-    # Rocket.Chat tails the oplog, which requires a replica set. Starting
+    # Rocket.Chat writes in transactions, which require a replica set. Starting
     # mongod with --replSet enables the rs; the healthcheck calls
     # rs.initiate() on first boot (idempotent: subsequent runs hit the
     # catch branch and just report status). Single-node rs is fine for
@@ -126,8 +142,10 @@ services:
     environment:
       ROOT_URL: https://${DOMAIN_HOST}
       PORT: "3000"
-      MONGO_URL: mongodb://mongodb:27017/rocketchat?replicaSet=rs0
-      MONGO_OPLOG_URL: mongodb://mongodb:27017/local?replicaSet=rs0
+      # A direct connection to the one member. The boot probe starts the
+      # database with no replica set, which a replica set address or an oplog
+      # address (MONGO_OPLOG_URL) stops Rocket.Chat from starting against.
+      MONGO_URL: mongodb://mongodb:27017/rocketchat?directConnection=true
       DEPLOY_METHOD: docker
 
       # The first administrator, made on the first start. It carries the

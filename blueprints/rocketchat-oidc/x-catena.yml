@@ -1,5 +1,5 @@
 schema: 2
-requires_catena: 0.15.1
+requires_catena: 0.16.2
 env:
   DOMAIN_HOST:
     setting: {default: "chat.{{ cloudflare_zone }}"}
@@ -19,6 +19,20 @@ env:
     generated: {length: 64, alphabet: alnum}
   JITSI_JVB_AUTH_PASSWORD:
     generated: {length: 64, alphabet: alnum}
+# The boot probe starts the bundled Jitsi web server, which verify asks, then
+# Rocket.Chat with its environment and the memory its server needs, and waits
+# for /api/info before verify runs.
+probe:
+  services:
+    - service: jitsi-web
+  service: rocketchat
+  memory: 2g
+  timeout_seconds: 300
+  env_file: true
+  check:
+    - node
+    - -e
+    - "require('http').get('http://127.0.0.1:3000/api/info', (a) => process.exit(a.statusCode === 200 ? 0 : 1)).on('error', () => process.exit(1));"
 images:
   prosody:
     rule: {kind: pattern, tag_pattern: 'stable-(\d+)(?:-(\d+))?', migrate_from: 'unstable-(\d{4})-(\d{2})-(\d{2})'}

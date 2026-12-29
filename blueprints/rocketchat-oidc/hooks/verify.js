@@ -14,7 +14,9 @@ const get = (host, port, path) => new Promise((resolve) => {
   let version = "";
   try { version = String(JSON.parse(body).version || ""); } catch (error) {}
   if (status !== 200 || !version) failed.push("/api/info answered " + (status ? "HTTP " + status : body.slice(0, 100)) + " with no version");
-  const [jitsi] = await get("rocketchat-oidc-jitsi", 80, "/");
+  let [jitsi, reason] = await get("rocketchat-oidc-jitsi", 80, "/");
+  // The boot probe's network holds no alias, only the stack's service names.
+  if (!jitsi && reason.includes("ENOTFOUND")) [jitsi] = await get("catena-rocketchat_jitsi-web", 80, "/");
   if (jitsi !== 200) failed.push("the Jitsi web server answered " + (jitsi ? "HTTP " + jitsi : "nothing"));
   if (failed.length) {
     console.error("the chat check failed: " + failed.join("; "));

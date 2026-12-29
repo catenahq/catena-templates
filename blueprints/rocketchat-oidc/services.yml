@@ -7,7 +7,7 @@ services:
       placement:
         constraints:
           - node.labels.catena.role==data
-    # Rocket.Chat tails the oplog, which requires a replica set. Starting
+    # Rocket.Chat writes in transactions, which require a replica set. Starting
     # mongod with --replSet enables the rs; the healthcheck calls
     # rs.initiate() on first boot (idempotent: subsequent runs hit the
     # catch branch and just report status). Single-node rs is fine for
@@ -53,8 +53,10 @@ services:
     environment:
       ROOT_URL: https://${DOMAIN_HOST}
       PORT: "3000"
-      MONGO_URL: mongodb://mongodb:27017/rocketchat?replicaSet=rs0
-      MONGO_OPLOG_URL: mongodb://mongodb:27017/local?replicaSet=rs0
+      # A direct connection to the one member. The boot probe starts the
+      # database with no replica set, which a replica set address or an oplog
+      # address (MONGO_OPLOG_URL) stops Rocket.Chat from starting against.
+      MONGO_URL: mongodb://mongodb:27017/rocketchat?directConnection=true
       DEPLOY_METHOD: docker
 
       # The first administrator, made on the first start. It carries the
