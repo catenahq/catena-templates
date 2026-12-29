@@ -970,10 +970,40 @@
         "blueprints/dependency-track/services.yml"
       ],
       "matchDepNames": [
+        "dependencytrack/frontend"
+      ],
+      "matchUpdateTypes": [
+        "major"
+      ],
+      "enabled": false
+    },
+    {
+      "matchManagers": [
+        "docker-compose"
+      ],
+      "matchFileNames": [
+        "blueprints/dependency-track/services.yml"
+      ],
+      "matchDepNames": [
         "dependencytrack/apiserver"
       ],
       "enabled": true,
       "versioning": "regex:^v?(?<major>\\d+)\\.(?<minor>\\d+)\\.(?<patch>\\d+)$"
+    },
+    {
+      "matchManagers": [
+        "docker-compose"
+      ],
+      "matchFileNames": [
+        "blueprints/dependency-track/services.yml"
+      ],
+      "matchDepNames": [
+        "dependencytrack/apiserver"
+      ],
+      "matchUpdateTypes": [
+        "major"
+      ],
+      "enabled": false
     },
     {
       "matchManagers": [
