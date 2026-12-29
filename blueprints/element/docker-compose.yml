@@ -97,7 +97,7 @@ x-catena:
   unversioned_volumes: {element-synapse-data: files}
 
 x-synapse-image: &synapse_image
-  image: matrixdotorg/synapse:v1.166.0
+  image: matrixdotorg/synapse:v1.167.1
 
 services:
   postgres:
@@ -335,7 +335,7 @@ services:
       default: {}
 
   element-web:
-    image: vectorim/element-web:v1.12.36
+    image: vectorim/element-web:v1.12.38
     deploy:
       restart_policy:
         condition: any
@@ -433,7 +433,7 @@ services:
       default: {}
 
   synapse-admin:
-    image: awesometechnologies/synapse-admin:0.11.5
+    image: awesometechnologies/synapse-admin:0.11.6
     deploy:
       restart_policy:
         condition: any
