@@ -6,6 +6,9 @@ is pending until 3 days after each such image and tag the branch moves was first
 there, and success from then on; a pull request that moves none is success at once.
 Renovate merges a pull request only when every status on it is green.
 
+The scan and the tests of ci.yml run after the wait: its first job asks `ready`, and the
+job `ci` is skipped until then. Once the wait is over, `hold` runs that ci run again.
+
 The first-seen times are in one comment on the pull request, read back from the comment
 of the job's own account alone, so a rebase or a new commit keeps them. A comment or an
 image list that cannot be read leaves the status pending.
@@ -26,6 +29,9 @@ from .renovate_rules import image_source, split_image
 
 PREFIX = "renovate/"
 CONTEXT = "release age"
+WORKFLOW = "ci.yml"
+# The job of ci.yml that is skipped while the pull request waits.
+HELD_JOB = "ci"
 WAIT = timedelta(days=3)
 # The account of the workflow's GITHUB_TOKEN.
 AUTHOR = "github-actions[bot]"
@@ -56,12 +62,17 @@ def git(*args: str) -> str:
 class GitHub:
     """The REST API through `gh`, which reads its token from GH_TOKEN."""
 
-    def list(self, path: str) -> list[dict[str, Any]]:
+    def list(self, path: str, wrapped: bool = False) -> list[dict[str, Any]]:
         out = _run(["gh", "api", "--paginate", "--slurp", path])
         try:
-            return [item for page in json.loads(out) for item in page]
+            pages = json.loads(out)
+            return pages if wrapped else [item for page in pages for item in page]
         except (ValueError, TypeError) as exc:
             raise ReleaseAgeError(f"{path}: not a JSON list: {exc}") from exc
+
+    def pages(self, path: str, key: str) -> list[dict[str, Any]]:
+        """The items under `key` of an endpoint that wraps its list in an object."""
+        return [item for page in self.list(path, wrapped=True) for item in page[key]]
 
     def send(self, method: str, path: str, payload: dict[str, str]) -> None:
         _run(["gh", "api", "--method", method, path, "--input", "-"], json.dumps(payload))
@@ -126,15 +137,50 @@ def comment_body(record: dict[str, datetime]) -> str:
             f"| Image | First seen | Wait ends |\n|---|---|---|\n{rows}")
 
 
+def _waiting(pull: dict[str, Any], run: Git) -> list[str]:
+    return [ref for ref in moved_images(pull["base"]["ref"], pull["head"]["sha"], run) if waits(ref)]
+
+
+def _own_comment(comments: str, api: GitHub) -> dict[str, Any] | None:
+    return next((c for c in api.list(f"{comments}?per_page=100")
+                 if (c.get("user") or {}).get("login") == AUTHOR and str(c.get("body")).startswith(MARK)), None)
+
+
+def ready(pull: dict[str, Any], repo: str, api: GitHub, run: Git, now: datetime) -> bool:
+    """Whether the wait of the pull request is over. Records nothing: an image with no
+    first-seen time still waits."""
+    images = _waiting(pull, run)
+    if not images:
+        return True
+    own = _own_comment(f"repos/{repo}/issues/{pull['number']}/comments", api)
+    record = read_record(own["body"]) if own else {}
+    return all(ref in record and now >= record[ref] + WAIT for ref in images)
+
+
+def release_checks(repo: str, sha: str, api: GitHub) -> bool:
+    """Run the newest ci run of a commit again when the wait held its checks back."""
+    runs = api.pages(f"repos/{repo}/actions/workflows/{WORKFLOW}/runs"
+                     f"?event=pull_request&head_sha={sha}&per_page=100", "workflow_runs")
+    if not runs:
+        return False
+    newest = max(runs, key=lambda item: item["id"])
+    if newest["status"] != "completed":
+        return False
+    jobs = api.pages(f"repos/{repo}/actions/runs/{newest['id']}/jobs?per_page=100", "jobs")
+    if not any(job["name"] == HELD_JOB and job["conclusion"] == "skipped" for job in jobs):
+        return False
+    api.send("POST", f"repos/{repo}/actions/runs/{newest['id']}/rerun", {})
+    return True
+
+
 def judge(pull: dict[str, Any], repo: str, api: GitHub, run: Git, now: datetime) -> tuple[str, str]:
     """The state and description of the pull request's status; records each image seen for
     the first time."""
-    images = [ref for ref in moved_images(pull["base"]["ref"], pull["head"]["sha"], run) if waits(ref)]
+    images = _waiting(pull, run)
     if not images:
         return "success", "no image outside Docker Hub waits"
     comments = f"repos/{repo}/issues/{pull['number']}/comments"
-    own = next((c for c in api.list(f"{comments}?per_page=100")
-                if (c.get("user") or {}).get("login") == AUTHOR and str(c.get("body")).startswith(MARK)), None)
+    own = _own_comment(comments, api)
     record = read_record(own["body"]) if own else {}
     new = [ref for ref in images if ref not in record]
     if new:
@@ -165,8 +211,9 @@ def set_status(repo: str, sha: str, state: str, description: str, api: GitHub) -
 
 
 def hold(repo: str, api: GitHub, run: Git, now: datetime) -> tuple[list[str], list[str]]:
-    """Set `release age` on each open pull request of a `renovate/` branch of the repository.
-    Returns one line per pull request, and one per status that could not be set."""
+    """Set `release age` on each open pull request of a `renovate/` branch of the repository,
+    and start the checks its wait held back. Returns one line per pull request, and one per
+    pull request whose checks or status could not be set."""
     lines, failures = [], []
     for pull in api.list(f"repos/{repo}/pulls?state=open&per_page=100"):
         head = pull["head"]
@@ -179,9 +226,10 @@ def hold(repo: str, api: GitHub, run: Git, now: datetime) -> tuple[list[str], li
             lines.append(f"{label}: {exc}")
             state, description = "pending", "the image list or the comment cannot be read; see the job log"
         try:
+            started = state == "success" and release_checks(repo, head["sha"], api)
             set_status(repo, head["sha"], state, description, api)
         except ReleaseAgeError as exc:
             failures.append(f"{label}: {exc}")
             continue
-        lines.append(f"{label}: {state}, {description}")
+        lines.append(f"{label}: {state}, {description}" + ("; checks started" if started else ""))
     return lines, failures

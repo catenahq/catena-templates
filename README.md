@@ -671,7 +671,9 @@ such image and tag the branch moves was first seen 3 days ago or more; a pull re
 none is green at once, and `ghcr.io/catenahq/` images, which this organization builds, do
 not wait. The first-seen times are in one comment on the pull request, so a rebase or a new
 commit keeps them and a newer tag gets its own; a comment or an image list that cannot be
-read leaves the status pending (deleting the comment starts the wait again). The status is
+read leaves the status pending (deleting the comment starts the wait again). The scan and
+the tests run after the wait: the first job of `ci.yml` skips them while an image waits, and
+`build/release_age.py` runs that ci run again once the wait is over. The status is
 not a required check, so a person can merge earlier, for a security fix. An hourly run
 merges an app pull request once every check and status on it passes, `app followers`
 included; a person merges a major version. An image whose registry tags do not tell its prereleases apart has
