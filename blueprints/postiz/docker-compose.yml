@@ -147,7 +147,7 @@ services:
       - default
 
   redis:
-    image: redis:8.10.4-alpine3.23
+    image: redis:8.10.5-alpine3.23
     deploy:
       restart_policy:
         condition: any
@@ -157,7 +157,7 @@ services:
       - default
 
   temporal:
-    image: temporalio/server:1.32.3
+    image: temporalio/server:1.33.0
     deploy:
       restart_policy:
         condition: any
@@ -187,7 +187,7 @@ services:
   # namespace once the server answers, then stays up so swarm keeps it at its replica count. Each step leaves what
   # is already done as it is; a step that fails exits and swarm starts the task again; TERM ends the wait at once.
   temporal-setup:
-    image: temporalio/admin-tools:1.32.3
+    image: temporalio/admin-tools:1.33.0
     deploy:
       restart_policy:
         condition: any
