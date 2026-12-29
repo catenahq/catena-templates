@@ -13,6 +13,9 @@ services:
   # install-app skips an app the site already has. A step that fails exits, and
   # swarm starts the task again. The two setup secrets leave the environment
   # before the app server starts.
+  # An update that moves the database starts the new server on an empty volume
+  # and loads the dump once every service runs, so while the server holds no
+  # database of the site the start goes straight to the app server.
   backend:
     image: frappe/erpnext:v16.55.0
     deploy:
@@ -44,7 +47,14 @@ services:
             --db-root-username=root --db-root-password="$$DB_ROOT_PASSWORD" \
             --set-default "$$SITE_NAME"
         fi
-        bench --site "$$SITE_NAME" install-app erpnext
+        db_name="$$(jq -r .db_name "sites/$$SITE_NAME/site_config.json")"
+        found="$$(MYSQL_PWD="$$DB_ROOT_PASSWORD" mariadb --skip-ssl -h "$$DB_HOST" -P "$$DB_PORT" -u root -N \
+          -e "SELECT COUNT(*) FROM information_schema.schemata WHERE schema_name = '$$db_name'")"
+        if [ "$$found" = 0 ]; then
+          echo "catena start: the server holds no database $$db_name yet; serving until its dump is loaded"
+        else
+          bench --site "$$SITE_NAME" install-app erpnext
+        fi
         unset ERPNEXT_ADMIN_PASSWORD DB_ROOT_PASSWORD
         exec start.sh
     environment:
@@ -205,7 +215,12 @@ services:
         if [ -n "$${OIDC_CLIENT_ID:-}" ]; then
           echo "catena sign-in: waiting for the backend to serve the site"
           until (: > /dev/tcp/backend/8000) 2>/dev/null; do sleep 5; done
-          (cd sites && ../env/bin/python -c "$$FRAPPE_SIGNIN_PY")
+          # The site's database is absent while an update loads its dump: exiting
+          # here would keep that update from settling.
+          until (cd sites && ../env/bin/python -c "$$FRAPPE_SIGNIN_PY"); do
+            echo "catena sign-in: the entry is not set yet; trying again"
+            sleep 5
+          done
         fi
         unset OIDC_CLIENT_SECRET
         exec bench schedule

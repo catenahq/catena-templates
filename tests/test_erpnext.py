@@ -294,6 +294,9 @@ def _without_the_differences(slug: str) -> dict:
     backend["environment"].pop("FRAPPE_APPS", None)
     shell, flag, script = backend["command"]
     script = re.sub(r"if ! jq.*?\nfi\n", "", re.sub(r".*install-app.*", "install-app", script), flags=re.S)
+    # The plain app runs install-app only when the server holds the site's database;
+    # the helpdesk's start takes the same guard in its own one-app change.
+    script = re.sub(r'db_name=.*?\nfi\n', "install-app\n", script, flags=re.S)
     backend["command"] = [shell, flag, script]
     return json.loads(json.dumps(compose).replace("${ERPNEXT_HOSTNAME}", "${DOMAIN_HOST}"))
 
