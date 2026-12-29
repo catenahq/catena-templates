@@ -35,7 +35,7 @@ x-catena:
 
 services:
   server:
-    image: twentycrm/twenty:v2.67.0
+    image: twentycrm/twenty:v2.75.2
     deploy:
       restart_policy:
         condition: any
@@ -64,7 +64,7 @@ services:
       default: {}
 
   worker:
-    image: twentycrm/twenty:v2.67.0
+    image: twentycrm/twenty:v2.75.2
     deploy:
       restart_policy:
         condition: any
