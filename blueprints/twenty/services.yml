@@ -7,6 +7,15 @@ services:
       placement:
         constraints:
           - node.labels.catena.role==data
+    # The image's entrypoint starts the server even when its database upgrade fails. The upgrade runs
+    # again here, from where it stopped, and the server starts only once it succeeds.
+    command:
+      - sh
+      - -c
+      - >-
+        yarn command:prod upgrade --disable-database-pause &&
+        yarn command:prod cache:flush --namespace engine:workspace,engine:core-entity &&
+        exec node dist/main
     environment:
       NODE_ENV: production
       PG_DATABASE_URL: postgres://postgres:${DB_PASSWORD}@db:5432/default
