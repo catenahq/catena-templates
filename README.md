@@ -663,7 +663,9 @@ org preset, the contracts preset `renovate/apps` and this file (read from `main`
 rules change takes effect once merged). An app image waits 3 days after its release (an
 image outside Docker Hub has no release date in Renovate and does not wait). An hourly run
 merges its pull request once every check on it passes, `app followers` included; a person
-merges a major version. On its branch Renovate runs `build/render.py` and
+merges a major version. Renovate rebases the branch only on a conflict, or when a person
+ticks the rebase box of the pull request, which takes in a fix merged on `main` and runs the
+checks again. On its branch Renovate runs `build/render.py` and
 `build/renovate_rules.py`, so the packed compose and this file move with the pin. Every
 other dependency keeps the org preset's automerge.
 

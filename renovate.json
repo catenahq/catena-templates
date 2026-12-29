@@ -10,10 +10,11 @@
   "gitIgnoredAuthors": ["292312939+catenahq-renovate[bot]@users.noreply.github.com"],
   "packageRules": [
     {
-      "description": "The app images (renovate/rules.json): the 3-day release age of the apps preset. Renovate merges the pull request itself (platformAutomerge off) once every check passes, app followers included, which the branch ruleset does not require. The branch packs each changed app's docker-compose.yml and regenerates renovate/rules.json; app-followers.yml then moves the app's internal images on the same branch, as the CI GitHub App, whose commits gitIgnoredAuthors names.",
+      "description": "The app images (renovate/rules.json): the 3-day release age of the apps preset. Renovate merges the pull request itself (platformAutomerge off) once every check passes, app followers included, which the branch ruleset does not require. A branch is rebased only on a conflict: it changes one app, so a move of main leaves its checks valid, and a rebase on every move would restart them before an hourly run can merge. The branch packs each changed app's docker-compose.yml and regenerates renovate/rules.json; app-followers.yml then moves the app's internal images on the same branch, as the CI GitHub App, whose commits gitIgnoredAuthors names.",
       "matchManagers": ["docker-compose"],
       "automerge": true,
       "platformAutomerge": false,
+      "rebaseWhen": "conflicted",
       "postUpgradeTasks": {
         "commands": [
           "uv run --locked build/render.py",
