@@ -97,6 +97,13 @@ def asked_policy(svc: dict[str, Any]) -> str:
     return policy
 
 
+def plain_rule(repo: str) -> dict[str, Any]:
+    """The rule of an image whose block declares none. The engine reads a rule that names no
+    registry as Docker Hub's, so an image of another known registry names its own."""
+    host, _, path = repo.partition("/")
+    return {"kind": "semver", **({"registry": host, "repo": path} if host in ("ghcr.io", "quay.io") else {})}
+
+
 def _services(answer: dict[str, Any], file_id: str) -> list[dict[str, Any]]:
     found = next((f for f in answer.get("files") or [] if f.get("id") == file_id), None)
     if found is None or "error" in found:
@@ -148,7 +155,7 @@ def follow(app_id: str, major: bool, head: str, base: str, engine: Engine, prefi
     checks: list[tuple[str, dict[str, Any], str]] = []  # (kind, service, the tag it must reach)
     for svc, old in moved if prefix == PREFIX else []:
         policy = asked_policy(svc) if major else strictest(asked_policy(svc), "minor")
-        rule = {"kind": "semver", **(svc.get("rule") or {})}
+        rule = dict(svc.get("rule") or plain_rule(svc["repo"]))
         stops = block.get("stops") or [] if svc["service"] == version else []
         rule["stops"] = [*(rule.get("stops") or []), *stops, svc["tag"]]
         entries.append({"name": f"watched:{svc['service']}", "image": svc["repo"], "current": old,
