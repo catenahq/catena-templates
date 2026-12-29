@@ -20,8 +20,9 @@ compose (`compose-images`), pick tags (`discover`) and rewrite pins (`rewrite-ta
   tag, given as an upgrade stop: a pick short of it fails.
 
 A second `discover` keeps the wait the engine's settings hold and asks, for each other
-internal image, the newest tag its rule and policy allow, one major at a time. It holds
-every entry, since an image may be capped at the version of another in its batch.
+internal image, the newest tag its rule and policy allow, capped at minor on `renovate/<id>` and one
+major at a time otherwise. It holds every entry, since an image may be capped at the version
+of another in its batch.
 
 A policy is the strictest of the service's `vps.auto-update` label and the block's
 `images.<service>.policy`; a database or cache whose block declares no data upgrade moves
@@ -123,7 +124,8 @@ def _discover(engine: Engine, request: dict[str, Any]) -> list[dict[str, Any]]:
 def follow(app_id: str, major: bool, head: str, base: str, engine: Engine, prefix: str = PREFIX) -> Plan:
     """What the branch's internal images move to. `head` is the branch's packed compose,
     `base` the packed compose where the branch left the base branch, `prefix` the branch's.
-    Only a Renovate branch has the engine's pick asked for each moved watched image."""
+    Only a Renovate branch has the engine's pick asked for each moved watched image, and only
+    a Renovate branch's name says it moves no major, which caps every pick at minor."""
     answer = engine("compose-images", {"files": [{"id": "head", "compose": head},
                                                  {"id": "base", "compose": base}]})
     services = _services(answer, "head")
@@ -153,8 +155,9 @@ def follow(app_id: str, major: bool, head: str, base: str, engine: Engine, prefi
 
     entries: list[dict[str, Any]] = []
     checks: list[tuple[str, dict[str, Any], str]] = []  # (kind, service, the tag it must reach)
+    cap = "minor" if prefix == PREFIX and not major else None
     for svc, old in moved if prefix == PREFIX else []:
-        policy = asked_policy(svc) if major else strictest(asked_policy(svc), "minor")
+        policy = strictest(asked_policy(svc), cap)
         rule = dict(svc.get("rule") or plain_rule(svc["repo"]))
         stops = block.get("stops") or [] if svc["service"] == version else []
         rule["stops"] = [*(rule.get("stops") or []), *stops, svc["tag"]]
@@ -192,7 +195,8 @@ def follow(app_id: str, major: bool, head: str, base: str, engine: Engine, prefi
             checks.append(("family", svc, target))
             continue
         entries.append({"name": f"follower:{name}", "image": repo, "current": svc["tag"],
-                        "policy": policy, **({"rule": rule} if rule else {}), "one_major": True})
+                        "policy": strictest(policy, cap), **({"rule": rule} if rule else {}),
+                        "one_major": True})
         checks.append(("follower", svc, ""))
 
     results = _discover(engine, {"entries": entries, "cve_fix": True})

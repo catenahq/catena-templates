@@ -10,6 +10,13 @@ x-catena:
       setting: {default: "dtrack-api.{{ cloudflare_zone }}"}
     DB_PASSWORD:
       generated: {length: 32, alphabet: alnum}
+  # Both images stay on major 4. API server 5 reads none of the ALPINE_* settings the
+  # compose sets and takes no 4.x database in place (its data moves offline, with
+  # upstream's v4-migrator, into a new one). The frontend's major follows the API
+  # server's: a 5.x frontend calls /api/v2, which a 4.x server does not serve.
+  images:
+    frontend: {policy: minor}
+    apiserver: {policy: minor}
   # verify asks the API server, which starts only once its database answers, for its
   # version (a public call). The server image holds curl.
   hooks:
@@ -37,7 +44,7 @@ x-catena:
 
 services:
   frontend:
-    image: dependencytrack/frontend:5.2.3
+    image: dependencytrack/frontend:4.14.8
     deploy:
       restart_policy:
         condition: any
