@@ -1,6 +1,6 @@
 services:
   mongodb:
-    image: mongo:8.3.17
+    image: mongo:8.3.18
     deploy:
       restart_policy:
         condition: any
