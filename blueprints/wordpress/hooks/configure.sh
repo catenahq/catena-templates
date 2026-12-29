@@ -12,10 +12,12 @@ if [ ! -f /var/www/html/wp-load.php ]; then
   exit 0
 fi
 if [ ! -f "$WP_CLI" ]; then
-  if ! php -r 'copy("https://raw.githubusercontent.com/wp-cli/builds/gh-pages/phar/wp-cli.phar", "/tmp/wp-cli.phar.part");' 2>/dev/null \
+  # Without wp-cli nothing is configured, so the hook fails: the deploy's
+  # error then carries PHP's reason and the line below.
+  if ! php -r 'copy("https://raw.githubusercontent.com/wp-cli/builds/gh-pages/phar/wp-cli.phar", "/tmp/wp-cli.phar.part");' \
       || ! mv /tmp/wp-cli.phar.part "$WP_CLI"; then
     say "wp-cli could not be downloaded; the wiring is left for the next deploy" >&2
-    exit 0
+    exit 1
   fi
 fi
 

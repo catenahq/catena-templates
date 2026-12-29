@@ -19,7 +19,8 @@ x-catena:
   # the cache-purge settings and WP Mail SMTP's sender once, and puts WP Mail
   # SMTP's relay back to the outgoing mail chosen in Settings. A plugin an
   # administrator deactivated stays so. It leaves with 0 when the wizard has not
-  # been run or the plugin store does not answer, and the next deploy tries again.
+  # been run or the plugin store does not answer, and with 1, which the deploy
+  # reports, when wp-cli cannot be downloaded; the next deploy tries again.
   hooks:
     service: wp
     user: www-data
@@ -42,10 +43,12 @@ x-catena:
             exit 0
           fi
           if [ ! -f "$$WP_CLI" ]; then
-            if ! php -r 'copy("https://raw.githubusercontent.com/wp-cli/builds/gh-pages/phar/wp-cli.phar", "/tmp/wp-cli.phar.part");' 2>/dev/null \
+            # Without wp-cli nothing is configured, so the hook fails: the deploy's
+            # error then carries PHP's reason and the line below.
+            if ! php -r 'copy("https://raw.githubusercontent.com/wp-cli/builds/gh-pages/phar/wp-cli.phar", "/tmp/wp-cli.phar.part");' \
                 || ! mv /tmp/wp-cli.phar.part "$$WP_CLI"; then
               say "wp-cli could not be downloaded; the wiring is left for the next deploy" >&2
-              exit 0
+              exit 1
             fi
           fi
 
