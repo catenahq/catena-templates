@@ -9,8 +9,10 @@
 # catena-<run>@catena.test through the UserEntity repository. The user has no password and
 # no workspace. A second seed changes nothing.
 #
-# The setup runs the first run of the app as a person does, in node inside the server
-# container against its own listener on 127.0.0.1:3000. It signs in
+# The setup runs the first run of the app as a person does, in python3 in a step helper in
+# the database's network namespace, asking Twenty at http://{{ service_server }}:3000. The
+# helper is beside the database, which keeps running when the server's container restarts:
+# where server and worker both migrate a new database, one of the two exits. It signs in
 # as catena-writer@catena.test with the password the harness gives as CATENA_TEST_PASSWORD.
 # When that fails it signs the account up (or signs it in when the account exists without a
 # workspace), makes the workspace Catena with signUpInNewWorkspace and signs in to it, then
@@ -54,96 +56,97 @@ description: >-
 setup:
   - name: writer_account_and_workspace
     type: docker_exec
-    container: "{{ container_server }}"
+    container: "{{ helper_db }}"
     command:
-      - sh
+      - python3
       - -c
       - |
-        set -eu
-        exec node - <<'JS'
-        const env = process.env;
-        const base = "http://127.0.0.1:3000";
-        const EMAIL = "catena-writer@catena.test";
-        const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
+        import json, os, sys, time, urllib.error, urllib.request
+        BASE = "http://{{ service_server }}:3000"
+        ORIGIN = "http://127.0.0.1:3000"
+        EMAIL = "catena-writer@catena.test"
+        PASSWORD = os.environ["CATENA_TEST_PASSWORD"]
 
-        async function gql(query, variables, token) {
-          const headers = { "content-type": "application/json" };
-          if (token) headers.authorization = "Bearer " + token;
-          const res = await fetch(base + "/metadata", {
-            method: "POST", headers, signal: AbortSignal.timeout(600000),
-            body: JSON.stringify({ query, variables }),
-          });
-          const body = await res.json().catch(() => null);
-          if (!body || body.errors || !body.data) {
-            const said = body && body.errors ? body.errors.map((e) => e.message) : body;
-            throw new Error("HTTP " + res.status + " " + JSON.stringify(said));
-          }
-          return body.data;
-        }
+        def call(method, path, token=None, body=None, timeout=120):
+            headers = {}
+            data = None
+            if body is not None:
+                headers["content-type"] = "application/json"
+                data = json.dumps(body).encode()
+            if token:
+                headers["authorization"] = "Bearer " + token
+            req = urllib.request.Request(BASE + path, data=data, headers=headers, method=method)
+            try:
+                r = urllib.request.urlopen(req, timeout=timeout)
+            except urllib.error.HTTPError as e:
+                r = e
+            raw = r.read()
+            try:
+                return r.status, json.loads(raw)
+            except ValueError:
+                return r.status, None
 
-        const LOGIN = "mutation($e: String!, $p: String!, $o: String!) { getLoginTokenFromCredentials(email: $e, password: $p, origin: $o) { loginToken { token } } }";
-        const TOKENS = "mutation($t: String!, $o: String!) { getAuthTokensFromLoginToken(loginToken: $t, origin: $o) { tokens { accessOrWorkspaceAgnosticToken { token } } } }";
-        const SIGN_UP = "mutation($e: String!, $p: String!) { signUp(email: $e, password: $p) { tokens { accessOrWorkspaceAgnosticToken { token } } } }";
-        const SIGN_IN = "mutation($e: String!, $p: String!) { signIn(email: $e, password: $p) { tokens { accessOrWorkspaceAgnosticToken { token } } } }";
-        const NEW_WORKSPACE = "mutation($n: String!) { signUpInNewWorkspace(input: { displayName: $n }) { loginToken { token } } }";
-        const ACTIVATE = "mutation { activateWorkspace(data: {}) { id } }";
+        def gql(query, variables, token=None, timeout=120):
+            status, answer = call("POST", "/metadata", token, {"query": query, "variables": variables}, timeout)
+            if not isinstance(answer, dict) or answer.get("errors") or not answer.get("data"):
+                said = [e.get("message") for e in answer["errors"]] if isinstance(answer, dict) and answer.get("errors") else answer
+                raise RuntimeError("HTTP %s %s" % (status, said))
+            return answer["data"]
 
-        const access = async (loginToken) => {
-          const d = await gql(TOKENS, { t: loginToken, o: base });
-          return d.getAuthTokensFromLoginToken.tokens.accessOrWorkspaceAgnosticToken.token;
-        };
+        LOGIN = "mutation($e: String!, $p: String!, $o: String!) { getLoginTokenFromCredentials(email: $e, password: $p, origin: $o) { loginToken { token } } }"
+        TOKENS = "mutation($t: String!, $o: String!) { getAuthTokensFromLoginToken(loginToken: $t, origin: $o) { tokens { accessOrWorkspaceAgnosticToken { token } } } }"
+        SIGN_UP = "mutation($e: String!, $p: String!) { signUp(email: $e, password: $p) { tokens { accessOrWorkspaceAgnosticToken { token } } } }"
+        SIGN_IN = "mutation($e: String!, $p: String!) { signIn(email: $e, password: $p) { tokens { accessOrWorkspaceAgnosticToken { token } } } }"
+        NEW_WORKSPACE = "mutation($n: String!) { signUpInNewWorkspace(input: { displayName: $n }) { loginToken { token } } }"
+        ACTIVATE = "mutation { activateWorkspace(data: {}) { id } }"
 
-        async function establish() {
-          let token = null;
-          try {
-            const d = await gql(LOGIN, { e: EMAIL, p: env.CATENA_TEST_PASSWORD, o: base });
-            token = await access(d.getLoginTokenFromCredentials.loginToken.token);
-          } catch {}
-          if (!token) {
-            let agnostic;
-            try {
-              const d = await gql(SIGN_UP, { e: EMAIL, p: env.CATENA_TEST_PASSWORD });
-              agnostic = d.signUp.tokens.accessOrWorkspaceAgnosticToken.token;
-            } catch {
-              const d = await gql(SIGN_IN, { e: EMAIL, p: env.CATENA_TEST_PASSWORD });
-              agnostic = d.signIn.tokens.accessOrWorkspaceAgnosticToken.token;
-            }
-            const made = await gql(NEW_WORKSPACE, { n: "Catena" }, agnostic);
-            token = await access(made.signUpInNewWorkspace.loginToken.token);
-          }
-          await gql(ACTIVATE, {}, token);
-          return token;
-        }
+        def access(login_token):
+            d = gql(TOKENS, {"t": login_token, "o": ORIGIN})
+            return d["getAuthTokensFromLoginToken"]["tokens"]["accessOrWorkspaceAgnosticToken"]["token"]
 
-        (async () => {
-          let last = "";
-          let token = null;
-          for (let i = 0; !token; i++) {
-            try { token = await establish(); } catch (e) {
-              last = String(e.message || e);
-              if (i === 60) throw new Error("the writer account could not be set up within 300 s: " + last);
-              await sleep(5000);
-            }
-          }
-          for (let i = 0; ; i++) {
-            try {
-              const d = await gql(LOGIN, { e: EMAIL, p: env.CATENA_TEST_PASSWORD, o: base });
-              const fresh = await access(d.getLoginTokenFromCredentials.loginToken.token);
-              const res = await fetch(base + "/rest/people?limit=1", {
-                headers: { authorization: "Bearer " + fresh }, signal: AbortSignal.timeout(30000),
-              });
-              if (res.status === 200) break;
-              last = "HTTP " + res.status + " " + (await res.text()).slice(0, 500);
-            } catch (e) { last = String(e.message || e); }
-            if (i === 60) throw new Error("GET /rest/people did not answer within 300 s, last " + last);
-            await sleep(5000);
-          }
-          console.log("twenty writer account ready");
-        })().catch((e) => {
-          console.error(String(e.message || e));
-          process.exit(1);
-        });
-        JS
+        def sign_in_to_workspace():
+            d = gql(LOGIN, {"e": EMAIL, "p": PASSWORD, "o": ORIGIN})
+            return access(d["getLoginTokenFromCredentials"]["loginToken"]["token"])
+
+        def establish():
+            try:
+                token = sign_in_to_workspace()
+            except Exception:
+                try:
+                    d = gql(SIGN_UP, {"e": EMAIL, "p": PASSWORD}, timeout=600)
+                    agnostic = d["signUp"]["tokens"]["accessOrWorkspaceAgnosticToken"]["token"]
+                except Exception:
+                    d = gql(SIGN_IN, {"e": EMAIL, "p": PASSWORD})
+                    agnostic = d["signIn"]["tokens"]["accessOrWorkspaceAgnosticToken"]["token"]
+                made = gql(NEW_WORKSPACE, {"n": "Catena"}, agnostic, timeout=600)
+                token = access(made["signUpInNewWorkspace"]["loginToken"]["token"])
+            gql(ACTIVATE, {}, token, timeout=600)
+
+        def fail(message):
+            sys.stderr.write(message + "\n")
+            sys.exit(1)
+
+        for i in range(61):
+            try:
+                establish()
+                break
+            except Exception as e:
+                if i == 60:
+                    fail("the writer account could not be set up within 300 s: %s" % e)
+                time.sleep(5)
+        last = ""
+        for i in range(61):
+            try:
+                status, answer = call("GET", "/rest/people?limit=1", sign_in_to_workspace(), timeout=30)
+                if status == 200:
+                    break
+                last = "HTTP %s %s" % (status, str(answer)[:500])
+            except Exception as e:
+                last = str(e)
+            if i == 60:
+                fail("GET /rest/people did not answer within 300 s, last " + last)
+            time.sleep(5)
+        print("twenty writer account ready")
     expect_stdout_contains: "twenty writer account ready"
     timeout_s: 1200
 
