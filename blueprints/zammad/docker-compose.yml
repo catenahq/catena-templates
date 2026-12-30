@@ -237,7 +237,7 @@ services:
       - default
 
   elasticsearch:
-    image: docker.elastic.co/elasticsearch/elasticsearch:8.19.26
+    image: docker.elastic.co/elasticsearch/elasticsearch:8.19.27
     deploy:
       restart_policy:
         condition: any
