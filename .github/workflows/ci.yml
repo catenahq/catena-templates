@@ -9,7 +9,45 @@ concurrency:
   group: ci-${{ github.event_name }}-${{ github.ref }}
   cancel-in-progress: true
 jobs:
+  # An update pull request is scanned and tested after its images' 3-day wait
+  # (lib/release_age.py): until then `ci` is skipped, so the required gate has no result,
+  # and renovate.yml runs this run again once the wait is over.
+  release-age:
+    name: release age ready
+    runs-on: ubuntu-26.04
+    timeout-minutes: 10
+    permissions:
+      contents: read
+      pull-requests: read
+    outputs:
+      ready: ${{ steps.other.outputs.ready || steps.update.outputs.ready }}
+    steps:
+      - name: Not an update pull request
+        id: other
+        if: "!startsWith(github.head_ref, 'renovate/')"
+        run: echo "ready=true" >> "$GITHUB_OUTPUT"
+      - uses: actions/checkout@9c091bb21b7c1c1d1991bb908d89e4e9dddfe3e0 # v7
+        if: startsWith(github.head_ref, 'renovate/')
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+      - uses: astral-sh/setup-uv@36300bab3f61b84e19f32b6bd26b7897f3c7e951 # v10.4.2
+        if: startsWith(github.head_ref, 'renovate/')
+      - name: Read the wait
+        id: update
+        if: startsWith(github.head_ref, 'renovate/')
+        env:
+          GH_TOKEN: ${{ github.token }}
+          NUMBER: ${{ github.event.pull_request.number }}
+          BASE_REF: ${{ github.base_ref }}
+          HEAD_SHA: ${{ github.event.pull_request.head.sha }}
+        run: |
+          set -euo pipefail
+          ready="$(uv run --locked build/release_age.py "$GITHUB_REPOSITORY" "$NUMBER" "$BASE_REF" "$HEAD_SHA")"
+          echo "$ready" | tee -a "$GITHUB_OUTPUT"
   ci:
+    needs: release-age
+    if: needs.release-age.outputs.ready == 'true'
     uses: catenahq/contracts/.github/workflows/pr.yml@main
     permissions:
       contents: read

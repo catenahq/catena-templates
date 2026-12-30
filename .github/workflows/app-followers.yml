@@ -93,9 +93,9 @@ jobs:
           mkdir -p "$RUNNER_TEMP/bin"
           docker cp "$id:/usr/local/share/catena-ee/bin/catena-stack-update-managed" "$RUNNER_TEMP/bin/"
           docker rm "$id" > /dev/null
-          # An internal image waits as long as a watched one does in Renovate
-          # (contracts/renovate/apps.json); app-ci's image scan judges added vulnerabilities.
-          printf '{"update_soak_days": 3}\n' > "$RUNNER_TEMP/config.json"
+          # The engine takes an internal image 3 days after its release, as Renovate does a
+          # watched one (contracts/renovate/apps.json); app-ci's image scan judges added
+          # vulnerabilities.
       - name: Move the internal images
         id: move
         env:
@@ -107,7 +107,6 @@ jobs:
         run: |
           set -euo pipefail
           export CATENA_STACK_UPDATE_BIN="$RUNNER_TEMP/bin/catena-stack-update-managed"
-          export CATENA_CONFIG_STORE_PATH="$RUNNER_TEMP/config.json"
           export MANAGED_CVE_SCAN_MAX_CANDIDATES=0
           if [ -n "$DOCKERHUB_USERNAME" ] && [ -n "$DOCKERHUB_TOKEN" ]; then
             export CATENA_REGISTRY_AUTH_DOCKER_IO="$DOCKERHUB_USERNAME:$DOCKERHUB_TOKEN"
