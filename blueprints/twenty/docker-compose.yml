@@ -75,6 +75,14 @@ services:
       APP_SECRET: ${TWENTY_APP_SECRET}
     volumes:
       - server-data:/app/.local-storage
+    # A start upgrades the database before the server listens, for minutes. The task counts as
+    # running only once it answers, so a deploy and the restart after a backup wait for it.
+    healthcheck:
+      test: ["CMD", "curl", "-fsS", "http://127.0.0.1:3000/healthz"]
+      interval: 10s
+      timeout: 5s
+      retries: 10
+      start_period: 10m
     labels:
       - "vps.route.host=${DOMAIN_HOST}"
       - "vps.route.port=3000"
