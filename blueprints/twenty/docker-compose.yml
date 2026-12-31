@@ -1,6 +1,6 @@
 x-catena:
   schema: 2
-  requires_catena: 0.15.1
+  requires_catena: 0.16.2
   env:
     DOMAIN_HOST:
       setting: {default: "twenty.{{ cloudflare_zone }}"}
@@ -8,6 +8,20 @@ x-catena:
       generated: {length: 64, alphabet: alnum}
     DB_PASSWORD:
       generated: {length: 32, alphabet: alnum}
+  # The boot probe starts redis, then the server with its environment, and asks /healthz
+  # before verify runs in that container. Node sizes its heap from the memory cap, and
+  # the server runs out of heap under the probe's default cap.
+  probe:
+    service: server
+    services:
+      - service: redis
+    env_file: true
+    memory: 1536m
+    timeout_seconds: 300
+    check:
+      - node
+      - -e
+      - "fetch('http://localhost:3000/healthz').then((r) => process.exit(r.ok ? 0 : 1), () => process.exit(1))"
   # verify asks the running server for /healthz, the request the image's own healthcheck makes.
   hooks:
     service: server
@@ -35,13 +49,22 @@ x-catena:
 
 services:
   server:
-    image: twentycrm/twenty:v2.67.0
+    image: twentycrm/twenty:v2.75.3
     deploy:
       restart_policy:
         condition: any
       placement:
         constraints:
           - node.labels.catena.role==data
+    # The image's entrypoint starts the server even when its database upgrade fails. The upgrade runs
+    # again here, from where it stopped, and the server starts only once it succeeds.
+    command:
+      - sh
+      - -c
+      - >-
+        yarn command:prod upgrade --disable-database-pause &&
+        yarn command:prod cache:flush --namespace engine:workspace,engine:core-entity &&
+        exec node dist/main
     environment:
       NODE_ENV: production
       PG_DATABASE_URL: postgres://postgres:${DB_PASSWORD}@db:5432/default
@@ -52,6 +75,14 @@ services:
       APP_SECRET: ${TWENTY_APP_SECRET}
     volumes:
       - server-data:/app/.local-storage
+    # A start upgrades the database before the server listens, for minutes. The task counts as
+    # running only once it answers, so a deploy and the restart after a backup wait for it.
+    healthcheck:
+      test: ["CMD", "curl", "-fsS", "http://127.0.0.1:3000/healthz"]
+      interval: 10s
+      timeout: 5s
+      retries: 10
+      start_period: 10m
     labels:
       - "vps.route.host=${DOMAIN_HOST}"
       - "vps.route.port=3000"
@@ -64,7 +95,7 @@ services:
       default: {}
 
   worker:
-    image: twentycrm/twenty:v2.67.0
+    image: twentycrm/twenty:v2.75.3
     deploy:
       restart_policy:
         condition: any
@@ -118,7 +149,7 @@ services:
       - default
 
   redis:
-    image: redis:8.6.9-alpine3.23
+    image: redis:8.6.10-alpine3.23
     deploy:
       restart_policy:
         condition: any

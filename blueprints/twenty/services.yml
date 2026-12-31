@@ -1,12 +1,21 @@
 services:
   server:
-    image: twentycrm/twenty:v2.67.0
+    image: twentycrm/twenty:v2.75.3
     deploy:
       restart_policy:
         condition: any
       placement:
         constraints:
           - node.labels.catena.role==data
+    # The image's entrypoint starts the server even when its database upgrade fails. The upgrade runs
+    # again here, from where it stopped, and the server starts only once it succeeds.
+    command:
+      - sh
+      - -c
+      - >-
+        yarn command:prod upgrade --disable-database-pause &&
+        yarn command:prod cache:flush --namespace engine:workspace,engine:core-entity &&
+        exec node dist/main
     environment:
       NODE_ENV: production
       PG_DATABASE_URL: postgres://postgres:${DB_PASSWORD}@db:5432/default
@@ -17,6 +26,14 @@ services:
       APP_SECRET: ${TWENTY_APP_SECRET}
     volumes:
       - server-data:/app/.local-storage
+    # A start upgrades the database before the server listens, for minutes. The task counts as
+    # running only once it answers, so a deploy and the restart after a backup wait for it.
+    healthcheck:
+      test: ["CMD", "curl", "-fsS", "http://127.0.0.1:3000/healthz"]
+      interval: 10s
+      timeout: 5s
+      retries: 10
+      start_period: 10m
     labels:
       - "vps.route.host=${DOMAIN_HOST}"
       - "vps.route.port=3000"
@@ -29,7 +46,7 @@ services:
       default: {}
 
   worker:
-    image: twentycrm/twenty:v2.67.0
+    image: twentycrm/twenty:v2.75.3
     deploy:
       restart_policy:
         condition: any
@@ -83,7 +100,7 @@ services:
       - default
 
   redis:
-    image: redis:8.6.9-alpine3.23
+    image: redis:8.6.10-alpine3.23
     deploy:
       restart_policy:
         condition: any

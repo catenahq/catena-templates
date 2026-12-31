@@ -1,5 +1,5 @@
 x-synapse-image: &synapse_image
-  image: matrixdotorg/synapse:v1.166.0
+  image: matrixdotorg/synapse:v1.167.1
 
 services:
   postgres:
@@ -53,7 +53,9 @@ services:
     # a host deploying this compose with docker stack deploy.
     #
     # The ${VAR} placeholders below are substituted by docker stack deploy
-    # from the app's env, the same as everywhere else in this file.
+    # from the app's env, the same as everywhere else in this file. A secret
+    # is an @NAME@ placeholder instead, filled from the container's
+    # environment: the backup's boot probe passes no secret in a command word.
     entrypoint:
       - python3
       - -c
@@ -103,7 +105,7 @@ services:
           name: psycopg2
           args:
             user: synapse
-            password: "${DB_PASSWORD}"
+            password: "@DB_PASSWORD@"
             database: synapse
             host: postgres
             port: 5432
@@ -114,9 +116,9 @@ services:
         max_upload_size: 100M
         enable_registration: ${ALLOW_PUBLIC_REGISTRATION}
         enable_registration_without_verification: false
-        registration_shared_secret: "${SYNAPSE_REGISTRATION_SHARED_SECRET}"
-        macaroon_secret_key: "${SYNAPSE_MACAROON_SECRET}"
-        form_secret: "${SYNAPSE_FORM_SECRET}"
+        registration_shared_secret: "@SYNAPSE_REGISTRATION_SHARED_SECRET@"
+        macaroon_secret_key: "@SYNAPSE_MACAROON_SECRET@"
+        form_secret: "@SYNAPSE_FORM_SECRET@"
 
         # E2EE: encrypted DMs + private rooms by default. Public rooms
         # stay unencrypted (E2EE in large public rooms hurts UX).
@@ -143,7 +145,7 @@ services:
             discover: true
             issuer: "${OIDC_ISSUER_URL:-}"
             client_id: "${OIDC_CLIENT_ID:-}"
-            client_secret: "${OIDC_CLIENT_SECRET:-}"
+            client_secret: "@OIDC_CLIENT_SECRET@"
             scopes: ["openid", "profile", "email"]
             user_mapping_provider:
               config:
@@ -163,6 +165,15 @@ services:
         # of the public meet.jit.si fallback.
         app_service_config_files: []
         """
+
+        for name in (
+            "DB_PASSWORD",
+            "SYNAPSE_REGISTRATION_SHARED_SECRET",
+            "SYNAPSE_MACAROON_SECRET",
+            "SYNAPSE_FORM_SECRET",
+            "OIDC_CLIENT_SECRET",
+        ):
+            HOMESERVER = HOMESERVER.replace(f"@{name}@", os.environ[name])
 
         # TURN through the call relay application of this server, written only
         # when the relay provides its address. Synapse mints per-call
@@ -237,7 +248,7 @@ services:
       default: {}
 
   element-web:
-    image: vectorim/element-web:v1.12.36
+    image: vectorim/element-web:v1.12.38
     deploy:
       restart_policy:
         condition: any
@@ -335,7 +346,7 @@ services:
       default: {}
 
   synapse-admin:
-    image: awesometechnologies/synapse-admin:0.11.5
+    image: awesometechnologies/synapse-admin:0.11.6
     deploy:
       restart_policy:
         condition: any

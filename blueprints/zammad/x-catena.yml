@@ -1,10 +1,18 @@
 schema: 2
-requires_catena: 0.15.1
+requires_catena: 0.16.2
 env:
   DOMAIN_HOST:
     setting: {default: "help.{{ cloudflare_zone }}"}
   DB_PASSWORD:
     generated: {length: 32, alphabet: alnum}
+# The boot probe starts Redis, memcached and the Rails server before the nginx verify asks: the
+# image's nginx listens only once the Rails server does.
+probe:
+  timeout_seconds: 600
+  services:
+    - service: redis
+    - service: memcached
+    - {service: zammad-railsserver, memory: 1536m}
 images:
   zammad-init:
     rule: {kind: build_suffix, tag_pattern: '\d+\.\d+\.\d+-\d+'}
