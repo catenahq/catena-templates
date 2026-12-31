@@ -30,6 +30,1018 @@
           "properties": {
             "image": "chatwoot/chatwoot:v4.21.0-ce"
           }
+        },
+        {
+          "ruleId": "CVE-2026-109518/ghcr.io/immich-app/immich-machine-learning",
+          "level": "error",
+          "message": {
+            "text": "Package: libapt-pkg7.0\nInstalled Version: 3.0.3\nVulnerability CVE-2026-109518\nSeverity: HIGH\nFixed Version: 3.0.4\nLink: [CVE-2026-109518](https://avd.aquasec.com/nvd/cve-2026-109518)"
+          },
+          "locations": [
+            {
+              "physicalLocation": {
+                "artifactLocation": {
+                  "uri": "immich-app/immich-machine-learning"
+                },
+                "region": {
+                  "startLine": 1
+                }
+              }
+            }
+          ],
+          "properties": {
+            "image": "ghcr.io/immich-app/immich-machine-learning:v3.4.3"
+          }
+        },
+        {
+          "ruleId": "CVE-2026-107494/ghcr.io/immich-app/immich-machine-learning",
+          "level": "error",
+          "message": {
+            "text": "Package: libssl3t64\nInstalled Version: 3.5.7-1~deb13u3\nVulnerability CVE-2026-107494\nSeverity: HIGH\nFixed Version: 3.5.10-1~deb13u1\nLink: [CVE-2026-107494](https://avd.aquasec.com/nvd/cve-2026-107494)"
+          },
+          "locations": [
+            {
+              "physicalLocation": {
+                "artifactLocation": {
+                  "uri": "immich-app/immich-machine-learning"
+                },
+                "region": {
+                  "startLine": 1
+                }
+              }
+            }
+          ],
+          "properties": {
+            "image": "ghcr.io/immich-app/immich-machine-learning:v3.4.3"
+          }
+        },
+        {
+          "ruleId": "CVE-2026-124709/ghcr.io/immich-app/immich-machine-learning",
+          "level": "error",
+          "message": {
+            "text": "Package: libssl3t64\nInstalled Version: 3.5.7-1~deb13u3\nVulnerability CVE-2026-124709\nSeverity: HIGH\nFixed Version: 3.5.10-1~deb13u1\nLink: [CVE-2026-124709](https://avd.aquasec.com/nvd/cve-2026-124709)"
+          },
+          "locations": [
+            {
+              "physicalLocation": {
+                "artifactLocation": {
+                  "uri": "immich-app/immich-machine-learning"
+                },
+                "region": {
+                  "startLine": 1
+                }
+              }
+            }
+          ],
+          "properties": {
+            "image": "ghcr.io/immich-app/immich-machine-learning:v3.4.3"
+          }
+        },
+        {
+          "ruleId": "CVE-2026-150246/ghcr.io/immich-app/immich-machine-learning",
+          "level": "error",
+          "message": {
+            "text": "Package: login.defs\nInstalled Version: 1:4.17.4-2\nVulnerability CVE-2026-150246\nSeverity: HIGH\nFixed Version: 1:4.17.5-0+deb13u1\nLink: [CVE-2026-150246](https://avd.aquasec.com/nvd/cve-2026-150246)"
+          },
+          "locations": [
+            {
+              "physicalLocation": {
+                "artifactLocation": {
+                  "uri": "immich-app/immich-machine-learning"
+                },
+                "region": {
+                  "startLine": 1
+                }
+              }
+            }
+          ],
+          "properties": {
+            "image": "ghcr.io/immich-app/immich-machine-learning:v3.4.3"
+          }
+        },
+        {
+          "ruleId": "CVE-2026-107494/ghcr.io/immich-app/immich-machine-learning",
+          "level": "error",
+          "message": {
+            "text": "Package: openssl\nInstalled Version: 3.5.7-1~deb13u3\nVulnerability CVE-2026-107494\nSeverity: HIGH\nFixed Version: 3.5.10-1~deb13u1\nLink: [CVE-2026-107494](https://avd.aquasec.com/nvd/cve-2026-107494)"
+          },
+          "locations": [
+            {
+              "physicalLocation": {
+                "artifactLocation": {
+                  "uri": "immich-app/immich-machine-learning"
+                },
+                "region": {
+                  "startLine": 1
+                }
+              }
+            }
+          ],
+          "properties": {
+            "image": "ghcr.io/immich-app/immich-machine-learning:v3.4.3"
+          }
+        },
+        {
+          "ruleId": "CVE-2026-124709/ghcr.io/immich-app/immich-machine-learning",
+          "level": "error",
+          "message": {
+            "text": "Package: openssl\nInstalled Version: 3.5.7-1~deb13u3\nVulnerability CVE-2026-124709\nSeverity: HIGH\nFixed Version: 3.5.10-1~deb13u1\nLink: [CVE-2026-124709](https://avd.aquasec.com/nvd/cve-2026-124709)"
+          },
+          "locations": [
+            {
+              "physicalLocation": {
+                "artifactLocation": {
+                  "uri": "immich-app/immich-machine-learning"
+                },
+                "region": {
+                  "startLine": 1
+                }
+              }
+            }
+          ],
+          "properties": {
+            "image": "ghcr.io/immich-app/immich-machine-learning:v3.4.3"
+          }
+        },
+        {
+          "ruleId": "CVE-2026-107494/ghcr.io/immich-app/immich-machine-learning",
+          "level": "error",
+          "message": {
+            "text": "Package: openssl-provider-legacy\nInstalled Version: 3.5.7-1~deb13u3\nVulnerability CVE-2026-107494\nSeverity: HIGH\nFixed Version: 3.5.10-1~deb13u1\nLink: [CVE-2026-107494](https://avd.aquasec.com/nvd/cve-2026-107494)"
+          },
+          "locations": [
+            {
+              "physicalLocation": {
+                "artifactLocation": {
+                  "uri": "immich-app/immich-machine-learning"
+                },
+                "region": {
+                  "startLine": 1
+                }
+              }
+            }
+          ],
+          "properties": {
+            "image": "ghcr.io/immich-app/immich-machine-learning:v3.4.3"
+          }
+        },
+        {
+          "ruleId": "CVE-2026-124709/ghcr.io/immich-app/immich-machine-learning",
+          "level": "error",
+          "message": {
+            "text": "Package: openssl-provider-legacy\nInstalled Version: 3.5.7-1~deb13u3\nVulnerability CVE-2026-124709\nSeverity: HIGH\nFixed Version: 3.5.10-1~deb13u1\nLink: [CVE-2026-124709](https://avd.aquasec.com/nvd/cve-2026-124709)"
+          },
+          "locations": [
+            {
+              "physicalLocation": {
+                "artifactLocation": {
+                  "uri": "immich-app/immich-machine-learning"
+                },
+                "region": {
+                  "startLine": 1
+                }
+              }
+            }
+          ],
+          "properties": {
+            "image": "ghcr.io/immich-app/immich-machine-learning:v3.4.3"
+          }
+        },
+        {
+          "ruleId": "CVE-2026-114613/ghcr.io/immich-app/immich-machine-learning",
+          "level": "error",
+          "message": {
+            "text": "Package: msgpack\nInstalled Version: 1.1.2\nVulnerability CVE-2026-114613\nSeverity: HIGH\nFixed Version: 1.2.3\nLink: [CVE-2026-114613](https://avd.aquasec.com/nvd/cve-2026-114613)"
+          },
+          "locations": [
+            {
+              "physicalLocation": {
+                "artifactLocation": {
+                  "uri": "Python"
+                },
+                "region": {
+                  "startLine": 1
+                }
+              }
+            }
+          ],
+          "properties": {
+            "image": "ghcr.io/immich-app/immich-machine-learning:v3.4.3"
+          }
+        },
+        {
+          "ruleId": "GHSA-6v7p-g79w-8964/ghcr.io/immich-app/immich-machine-learning",
+          "level": "error",
+          "message": {
+            "text": "Package: msgpack\nInstalled Version: 1.1.2\nVulnerability GHSA-6v7p-g79w-8964\nSeverity: HIGH\nFixed Version: 1.2.1\nLink: [GHSA-6v7p-g79w-8964](https://github.com/advisories/GHSA-6v7p-g79w-8964)"
+          },
+          "locations": [
+            {
+              "physicalLocation": {
+                "artifactLocation": {
+                  "uri": "Python"
+                },
+                "region": {
+                  "startLine": 1
+                }
+              }
+            }
+          ],
+          "properties": {
+            "image": "ghcr.io/immich-app/immich-machine-learning:v3.4.3"
+          }
+        },
+        {
+          "ruleId": "CVE-2025-47273/ghcr.io/immich-app/immich-machine-learning",
+          "level": "error",
+          "message": {
+            "text": "Package: setuptools\nInstalled Version: 70.3.0\nVulnerability CVE-2025-47273\nSeverity: HIGH\nFixed Version: 78.1.1\nLink: [CVE-2025-47273](https://avd.aquasec.com/nvd/cve-2025-47273)"
+          },
+          "locations": [
+            {
+              "physicalLocation": {
+                "artifactLocation": {
+                  "uri": "Python"
+                },
+                "region": {
+                  "startLine": 1
+                }
+              }
+            }
+          ],
+          "properties": {
+            "image": "ghcr.io/immich-app/immich-machine-learning:v3.4.3"
+          }
+        },
+        {
+          "ruleId": "CVE-2026-97687/ghcr.io/immich-app/immich-machine-learning",
+          "level": "error",
+          "message": {
+            "text": "Package: urllib3\nInstalled Version: 2.7.0\nVulnerability CVE-2026-97687\nSeverity: HIGH\nFixed Version: 2.8.0\nLink: [CVE-2026-97687](https://avd.aquasec.com/nvd/cve-2026-97687)"
+          },
+          "locations": [
+            {
+              "physicalLocation": {
+                "artifactLocation": {
+                  "uri": "Python"
+                },
+                "region": {
+                  "startLine": 1
+                }
+              }
+            }
+          ],
+          "properties": {
+            "image": "ghcr.io/immich-app/immich-machine-learning:v3.4.3"
+          }
+        },
+        {
+          "ruleId": "CVE-2026-97689/ghcr.io/immich-app/immich-machine-learning",
+          "level": "error",
+          "message": {
+            "text": "Package: urllib3\nInstalled Version: 2.7.0\nVulnerability CVE-2026-97689\nSeverity: HIGH\nFixed Version: 2.8.0\nLink: [CVE-2026-97689](https://avd.aquasec.com/nvd/cve-2026-97689)"
+          },
+          "locations": [
+            {
+              "physicalLocation": {
+                "artifactLocation": {
+                  "uri": "Python"
+                },
+                "region": {
+                  "startLine": 1
+                }
+              }
+            }
+          ],
+          "properties": {
+            "image": "ghcr.io/immich-app/immich-machine-learning:v3.4.3"
+          }
+        },
+        {
+          "ruleId": "CVE-2026-144776/ghcr.io/immich-app/immich-server",
+          "level": "error",
+          "message": {
+            "text": "Package: es-toolkit\nInstalled Version: 1.52.0\nVulnerability CVE-2026-144776\nSeverity: HIGH\nFixed Version: 1.53.1\nLink: [CVE-2026-144776](https://avd.aquasec.com/nvd/cve-2026-144776)"
+          },
+          "locations": [
+            {
+              "physicalLocation": {
+                "artifactLocation": {
+                  "uri": "usr/src/app/server/node_modules/.pnpm/es-toolkit@1.52.0/node_modules/es-toolkit/package.json"
+                },
+                "region": {
+                  "startLine": 1
+                }
+              }
+            }
+          ],
+          "properties": {
+            "image": "ghcr.io/immich-app/immich-server:v3.4.3"
+          }
+        },
+        {
+          "ruleId": "CVE-2026-140241/ghcr.io/immich-app/immich-server",
+          "level": "error",
+          "message": {
+            "text": "Package: tar\nInstalled Version: 7.5.22\nVulnerability CVE-2026-140241\nSeverity: HIGH\nFixed Version: 8.0.0\nLink: [CVE-2026-140241](https://avd.aquasec.com/nvd/cve-2026-140241)"
+          },
+          "locations": [
+            {
+              "physicalLocation": {
+                "artifactLocation": {
+                  "uri": "usr/local/lib/node_modules/npm/node_modules/tar/package.json"
+                },
+                "region": {
+                  "startLine": 1
+                }
+              }
+            }
+          ],
+          "properties": {
+            "image": "ghcr.io/immich-app/immich-server:v3.4.3"
+          }
+        },
+        {
+          "ruleId": "CVE-2026-140241/ghcr.io/immich-app/immich-server",
+          "level": "error",
+          "message": {
+            "text": "Package: tar\nInstalled Version: 7.5.22\nVulnerability CVE-2026-140241\nSeverity: HIGH\nFixed Version: 8.0.0\nLink: [CVE-2026-140241](https://avd.aquasec.com/nvd/cve-2026-140241)"
+          },
+          "locations": [
+            {
+              "physicalLocation": {
+                "artifactLocation": {
+                  "uri": "usr/src/app/server/node_modules/.pnpm/tar@7.5.22/node_modules/tar/package.json"
+                },
+                "region": {
+                  "startLine": 1
+                }
+              }
+            }
+          ],
+          "properties": {
+            "image": "ghcr.io/immich-app/immich-server:v3.4.3"
+          }
+        },
+        {
+          "ruleId": "CVE-2026-140248/ghcr.io/immich-app/immich-server",
+          "level": "error",
+          "message": {
+            "text": "Package: tar\nInstalled Version: 7.5.22\nVulnerability CVE-2026-140248\nSeverity: HIGH\nFixed Version: 8.0.0\nLink: [CVE-2026-140248](https://avd.aquasec.com/nvd/cve-2026-140248)"
+          },
+          "locations": [
+            {
+              "physicalLocation": {
+                "artifactLocation": {
+                  "uri": "usr/local/lib/node_modules/npm/node_modules/tar/package.json"
+                },
+                "region": {
+                  "startLine": 1
+                }
+              }
+            }
+          ],
+          "properties": {
+            "image": "ghcr.io/immich-app/immich-server:v3.4.3"
+          }
+        },
+        {
+          "ruleId": "CVE-2026-140248/ghcr.io/immich-app/immich-server",
+          "level": "error",
+          "message": {
+            "text": "Package: tar\nInstalled Version: 7.5.22\nVulnerability CVE-2026-140248\nSeverity: HIGH\nFixed Version: 8.0.0\nLink: [CVE-2026-140248](https://avd.aquasec.com/nvd/cve-2026-140248)"
+          },
+          "locations": [
+            {
+              "physicalLocation": {
+                "artifactLocation": {
+                  "uri": "usr/src/app/server/node_modules/.pnpm/tar@7.5.22/node_modules/tar/package.json"
+                },
+                "region": {
+                  "startLine": 1
+                }
+              }
+            }
+          ],
+          "properties": {
+            "image": "ghcr.io/immich-app/immich-server:v3.4.3"
+          }
+        },
+        {
+          "ruleId": "CVE-2026-140251/ghcr.io/immich-app/immich-server",
+          "level": "error",
+          "message": {
+            "text": "Package: tar\nInstalled Version: 7.5.22\nVulnerability CVE-2026-140251\nSeverity: HIGH\nFixed Version: 8.0.0\nLink: [CVE-2026-140251](https://avd.aquasec.com/nvd/cve-2026-140251)"
+          },
+          "locations": [
+            {
+              "physicalLocation": {
+                "artifactLocation": {
+                  "uri": "usr/local/lib/node_modules/npm/node_modules/tar/package.json"
+                },
+                "region": {
+                  "startLine": 1
+                }
+              }
+            }
+          ],
+          "properties": {
+            "image": "ghcr.io/immich-app/immich-server:v3.4.3"
+          }
+        },
+        {
+          "ruleId": "CVE-2026-140251/ghcr.io/immich-app/immich-server",
+          "level": "error",
+          "message": {
+            "text": "Package: tar\nInstalled Version: 7.5.22\nVulnerability CVE-2026-140251\nSeverity: HIGH\nFixed Version: 8.0.0\nLink: [CVE-2026-140251](https://avd.aquasec.com/nvd/cve-2026-140251)"
+          },
+          "locations": [
+            {
+              "physicalLocation": {
+                "artifactLocation": {
+                  "uri": "usr/src/app/server/node_modules/.pnpm/tar@7.5.22/node_modules/tar/package.json"
+                },
+                "region": {
+                  "startLine": 1
+                }
+              }
+            }
+          ],
+          "properties": {
+            "image": "ghcr.io/immich-app/immich-server:v3.4.3"
+          }
+        },
+        {
+          "ruleId": "CVE-2026-140252/ghcr.io/immich-app/immich-server",
+          "level": "error",
+          "message": {
+            "text": "Package: tar\nInstalled Version: 7.5.22\nVulnerability CVE-2026-140252\nSeverity: HIGH\nFixed Version: 8.0.0\nLink: [CVE-2026-140252](https://avd.aquasec.com/nvd/cve-2026-140252)"
+          },
+          "locations": [
+            {
+              "physicalLocation": {
+                "artifactLocation": {
+                  "uri": "usr/local/lib/node_modules/npm/node_modules/tar/package.json"
+                },
+                "region": {
+                  "startLine": 1
+                }
+              }
+            }
+          ],
+          "properties": {
+            "image": "ghcr.io/immich-app/immich-server:v3.4.3"
+          }
+        },
+        {
+          "ruleId": "CVE-2026-140252/ghcr.io/immich-app/immich-server",
+          "level": "error",
+          "message": {
+            "text": "Package: tar\nInstalled Version: 7.5.22\nVulnerability CVE-2026-140252\nSeverity: HIGH\nFixed Version: 8.0.0\nLink: [CVE-2026-140252](https://avd.aquasec.com/nvd/cve-2026-140252)"
+          },
+          "locations": [
+            {
+              "physicalLocation": {
+                "artifactLocation": {
+                  "uri": "usr/src/app/server/node_modules/.pnpm/tar@7.5.22/node_modules/tar/package.json"
+                },
+                "region": {
+                  "startLine": 1
+                }
+              }
+            }
+          ],
+          "properties": {
+            "image": "ghcr.io/immich-app/immich-server:v3.4.3"
+          }
+        },
+        {
+          "ruleId": "CVE-2026-109829/ghcr.io/immich-app/immich-server",
+          "level": "error",
+          "message": {
+            "text": "Package: undici\nInstalled Version: 8.11.2\nVulnerability CVE-2026-109829\nSeverity: HIGH\nFixed Version: 7.30.1, 8.12.2\nLink: [CVE-2026-109829](https://avd.aquasec.com/nvd/cve-2026-109829)"
+          },
+          "locations": [
+            {
+              "physicalLocation": {
+                "artifactLocation": {
+                  "uri": "usr/src/app/server/node_modules/.pnpm/undici@8.11.2/node_modules/undici/package.json"
+                },
+                "region": {
+                  "startLine": 1
+                }
+              }
+            }
+          ],
+          "properties": {
+            "image": "ghcr.io/immich-app/immich-server:v3.4.3"
+          }
+        },
+        {
+          "ruleId": "CVE-2026-116591/ghcr.io/immich-app/immich-server",
+          "level": "error",
+          "message": {
+            "text": "Package: github.com/klauspost/compress\nInstalled Version: v1.18.6\nVulnerability CVE-2026-116591\nSeverity: HIGH\nFixed Version: 1.20.2\nLink: [CVE-2026-116591](https://avd.aquasec.com/nvd/cve-2026-116591)"
+          },
+          "locations": [
+            {
+              "physicalLocation": {
+                "artifactLocation": {
+                  "uri": "usr/local/bin/restic"
+                },
+                "region": {
+                  "startLine": 1
+                }
+              }
+            }
+          ],
+          "properties": {
+            "image": "ghcr.io/immich-app/immich-server:v3.4.3"
+          }
+        },
+        {
+          "ruleId": "CVE-2026-63209/ghcr.io/immich-app/immich-server",
+          "level": "error",
+          "message": {
+            "text": "Package: github.com/klauspost/compress\nInstalled Version: v1.18.6\nVulnerability CVE-2026-63209\nSeverity: HIGH\nFixed Version: 1.18.7\nLink: [CVE-2026-63209](https://avd.aquasec.com/nvd/cve-2026-63209)"
+          },
+          "locations": [
+            {
+              "physicalLocation": {
+                "artifactLocation": {
+                  "uri": "usr/local/bin/restic"
+                },
+                "region": {
+                  "startLine": 1
+                }
+              }
+            }
+          ],
+          "properties": {
+            "image": "ghcr.io/immich-app/immich-server:v3.4.3"
+          }
+        },
+        {
+          "ruleId": "CVE-2026-56854/ghcr.io/immich-app/immich-server",
+          "level": "error",
+          "message": {
+            "text": "Package: golang.org/x/crypto\nInstalled Version: v0.52.0\nVulnerability CVE-2026-56854\nSeverity: HIGH\nFixed Version: 0.55.0\nLink: [CVE-2026-56854](https://avd.aquasec.com/nvd/cve-2026-56854)"
+          },
+          "locations": [
+            {
+              "physicalLocation": {
+                "artifactLocation": {
+                  "uri": "usr/local/bin/restic"
+                },
+                "region": {
+                  "startLine": 1
+                }
+              }
+            }
+          ],
+          "properties": {
+            "image": "ghcr.io/immich-app/immich-server:v3.4.3"
+          }
+        },
+        {
+          "ruleId": "CVE-2026-39821/ghcr.io/immich-app/immich-server",
+          "level": "error",
+          "message": {
+            "text": "Package: golang.org/x/net\nInstalled Version: v0.55.0\nVulnerability CVE-2026-39821\nSeverity: HIGH\nFixed Version: 0.57.0\nLink: [CVE-2026-39821](https://avd.aquasec.com/nvd/cve-2026-39821)"
+          },
+          "locations": [
+            {
+              "physicalLocation": {
+                "artifactLocation": {
+                  "uri": "usr/local/bin/restic"
+                },
+                "region": {
+                  "startLine": 1
+                }
+              }
+            }
+          ],
+          "properties": {
+            "image": "ghcr.io/immich-app/immich-server:v3.4.3"
+          }
+        },
+        {
+          "ruleId": "CVE-2026-46600/ghcr.io/immich-app/immich-server",
+          "level": "error",
+          "message": {
+            "text": "Package: golang.org/x/net\nInstalled Version: v0.55.0\nVulnerability CVE-2026-46600\nSeverity: HIGH\nFixed Version: 0.56.0\nLink: [CVE-2026-46600](https://avd.aquasec.com/nvd/cve-2026-46600)"
+          },
+          "locations": [
+            {
+              "physicalLocation": {
+                "artifactLocation": {
+                  "uri": "usr/local/bin/restic"
+                },
+                "region": {
+                  "startLine": 1
+                }
+              }
+            }
+          ],
+          "properties": {
+            "image": "ghcr.io/immich-app/immich-server:v3.4.3"
+          }
+        },
+        {
+          "ruleId": "CVE-2026-78661/ghcr.io/immich-app/immich-server",
+          "level": "error",
+          "message": {
+            "text": "Package: golang.org/x/net\nInstalled Version: v0.55.0\nVulnerability CVE-2026-78661\nSeverity: HIGH\nFixed Version: 0.62.0\nLink: [CVE-2026-78661](https://avd.aquasec.com/nvd/cve-2026-78661)"
+          },
+          "locations": [
+            {
+              "physicalLocation": {
+                "artifactLocation": {
+                  "uri": "usr/local/bin/restic"
+                },
+                "region": {
+                  "startLine": 1
+                }
+              }
+            }
+          ],
+          "properties": {
+            "image": "ghcr.io/immich-app/immich-server:v3.4.3"
+          }
+        },
+        {
+          "ruleId": "CVE-2026-78669/ghcr.io/immich-app/immich-server",
+          "level": "error",
+          "message": {
+            "text": "Package: golang.org/x/net\nInstalled Version: v0.55.0\nVulnerability CVE-2026-78669\nSeverity: HIGH\nFixed Version: 0.60.0\nLink: [CVE-2026-78669](https://avd.aquasec.com/nvd/cve-2026-78669)"
+          },
+          "locations": [
+            {
+              "physicalLocation": {
+                "artifactLocation": {
+                  "uri": "usr/local/bin/restic"
+                },
+                "region": {
+                  "startLine": 1
+                }
+              }
+            }
+          ],
+          "properties": {
+            "image": "ghcr.io/immich-app/immich-server:v3.4.3"
+          }
+        },
+        {
+          "ruleId": "CVE-2026-97044/ghcr.io/immich-app/immich-server",
+          "level": "error",
+          "message": {
+            "text": "Package: golang.org/x/net\nInstalled Version: v0.55.0\nVulnerability CVE-2026-97044\nSeverity: HIGH\nFixed Version: 0.64.0\nLink: [CVE-2026-97044](https://avd.aquasec.com/nvd/cve-2026-97044)"
+          },
+          "locations": [
+            {
+              "physicalLocation": {
+                "artifactLocation": {
+                  "uri": "usr/local/bin/restic"
+                },
+                "region": {
+                  "startLine": 1
+                }
+              }
+            }
+          ],
+          "properties": {
+            "image": "ghcr.io/immich-app/immich-server:v3.4.3"
+          }
+        },
+        {
+          "ruleId": "CVE-2026-56851/ghcr.io/immich-app/immich-server",
+          "level": "error",
+          "message": {
+            "text": "Package: golang.org/x/text\nInstalled Version: v0.37.0\nVulnerability CVE-2026-56851\nSeverity: HIGH\nFixed Version: 0.41.0\nLink: [CVE-2026-56851](https://avd.aquasec.com/nvd/cve-2026-56851)"
+          },
+          "locations": [
+            {
+              "physicalLocation": {
+                "artifactLocation": {
+                  "uri": "usr/local/bin/restic"
+                },
+                "region": {
+                  "startLine": 1
+                }
+              }
+            }
+          ],
+          "properties": {
+            "image": "ghcr.io/immich-app/immich-server:v3.4.3"
+          }
+        },
+        {
+          "ruleId": "CVE-2026-56852/ghcr.io/immich-app/immich-server",
+          "level": "error",
+          "message": {
+            "text": "Package: golang.org/x/text\nInstalled Version: v0.37.0\nVulnerability CVE-2026-56852\nSeverity: HIGH\nFixed Version: 0.39.0\nLink: [CVE-2026-56852](https://avd.aquasec.com/nvd/cve-2026-56852)"
+          },
+          "locations": [
+            {
+              "physicalLocation": {
+                "artifactLocation": {
+                  "uri": "usr/local/bin/restic"
+                },
+                "region": {
+                  "startLine": 1
+                }
+              }
+            }
+          ],
+          "properties": {
+            "image": "ghcr.io/immich-app/immich-server:v3.4.3"
+          }
+        },
+        {
+          "ruleId": "CVE-2026-84304/ghcr.io/immich-app/immich-server",
+          "level": "error",
+          "message": {
+            "text": "Package: google.golang.org/grpc\nInstalled Version: v1.81.1\nVulnerability CVE-2026-84304\nSeverity: HIGH\nFixed Version: 1.83.1\nLink: [CVE-2026-84304](https://avd.aquasec.com/nvd/cve-2026-84304)"
+          },
+          "locations": [
+            {
+              "physicalLocation": {
+                "artifactLocation": {
+                  "uri": "usr/local/bin/restic"
+                },
+                "region": {
+                  "startLine": 1
+                }
+              }
+            }
+          ],
+          "properties": {
+            "image": "ghcr.io/immich-app/immich-server:v3.4.3"
+          }
+        },
+        {
+          "ruleId": "CVE-2026-84445/ghcr.io/immich-app/immich-server",
+          "level": "error",
+          "message": {
+            "text": "Package: google.golang.org/grpc\nInstalled Version: v1.81.1\nVulnerability CVE-2026-84445\nSeverity: HIGH\nFixed Version: 1.82.2, 1.83.2, 1.84.0-dev.0.20260825144003-d5a41119e0e3, 1.85.0-dev.0.20260825072537-93e31b48545e\nLink: [CVE-2026-84445](https://avd.aquasec.com/nvd/cve-2026-84445)"
+          },
+          "locations": [
+            {
+              "physicalLocation": {
+                "artifactLocation": {
+                  "uri": "usr/local/bin/restic"
+                },
+                "region": {
+                  "startLine": 1
+                }
+              }
+            }
+          ],
+          "properties": {
+            "image": "ghcr.io/immich-app/immich-server:v3.4.3"
+          }
+        },
+        {
+          "ruleId": "GHSA-hrxh-6v49-42gf/ghcr.io/immich-app/immich-server",
+          "level": "error",
+          "message": {
+            "text": "Package: google.golang.org/grpc\nInstalled Version: v1.81.1\nVulnerability GHSA-hrxh-6v49-42gf\nSeverity: HIGH\nFixed Version: 1.82.1\nLink: [GHSA-hrxh-6v49-42gf](https://github.com/advisories/GHSA-hrxh-6v49-42gf)"
+          },
+          "locations": [
+            {
+              "physicalLocation": {
+                "artifactLocation": {
+                  "uri": "usr/local/bin/restic"
+                },
+                "region": {
+                  "startLine": 1
+                }
+              }
+            }
+          ],
+          "properties": {
+            "image": "ghcr.io/immich-app/immich-server:v3.4.3"
+          }
+        },
+        {
+          "ruleId": "CVE-2026-97044/ghcr.io/immich-app/immich-server",
+          "level": "error",
+          "message": {
+            "text": "Package: stdlib\nInstalled Version: v1.27.3\nVulnerability CVE-2026-97044\nSeverity: HIGH\nFixed Version: 1.26.12, 1.27.5\nLink: [CVE-2026-97044](https://avd.aquasec.com/nvd/cve-2026-97044)"
+          },
+          "locations": [
+            {
+              "physicalLocation": {
+                "artifactLocation": {
+                  "uri": "usr/local/bin/restic"
+                },
+                "region": {
+                  "startLine": 1
+                }
+              }
+            }
+          ],
+          "properties": {
+            "image": "ghcr.io/immich-app/immich-server:v3.4.3"
+          }
+        },
+        {
+          "ruleId": "CVE-2026-97048/ghcr.io/immich-app/immich-server",
+          "level": "error",
+          "message": {
+            "text": "Package: stdlib\nInstalled Version: v1.27.3\nVulnerability CVE-2026-97048\nSeverity: HIGH\nFixed Version: 1.26.12, 1.27.5\nLink: [CVE-2026-97048](https://avd.aquasec.com/nvd/cve-2026-97048)"
+          },
+          "locations": [
+            {
+              "physicalLocation": {
+                "artifactLocation": {
+                  "uri": "usr/local/bin/restic"
+                },
+                "region": {
+                  "startLine": 1
+                }
+              }
+            }
+          ],
+          "properties": {
+            "image": "ghcr.io/immich-app/immich-server:v3.4.3"
+          }
+        },
+        {
+          "ruleId": "CVE-2026-97049/ghcr.io/immich-app/immich-server",
+          "level": "error",
+          "message": {
+            "text": "Package: stdlib\nInstalled Version: v1.27.3\nVulnerability CVE-2026-97049\nSeverity: HIGH\nFixed Version: 1.26.12, 1.27.5\nLink: [CVE-2026-97049](https://avd.aquasec.com/nvd/cve-2026-97049)"
+          },
+          "locations": [
+            {
+              "physicalLocation": {
+                "artifactLocation": {
+                  "uri": "usr/local/bin/restic"
+                },
+                "region": {
+                  "startLine": 1
+                }
+              }
+            }
+          ],
+          "properties": {
+            "image": "ghcr.io/immich-app/immich-server:v3.4.3"
+          }
+        },
+        {
+          "ruleId": "CVE-2026-97050/ghcr.io/immich-app/immich-server",
+          "level": "error",
+          "message": {
+            "text": "Package: stdlib\nInstalled Version: v1.27.3\nVulnerability CVE-2026-97050\nSeverity: HIGH\nFixed Version: 1.27.5\nLink: [CVE-2026-97050](https://avd.aquasec.com/nvd/cve-2026-97050)"
+          },
+          "locations": [
+            {
+              "physicalLocation": {
+                "artifactLocation": {
+                  "uri": "usr/local/bin/restic"
+                },
+                "region": {
+                  "startLine": 1
+                }
+              }
+            }
+          ],
+          "properties": {
+            "image": "ghcr.io/immich-app/immich-server:v3.4.3"
+          }
+        },
+        {
+          "ruleId": "CVE-2026-97053/ghcr.io/immich-app/immich-server",
+          "level": "error",
+          "message": {
+            "text": "Package: stdlib\nInstalled Version: v1.27.3\nVulnerability CVE-2026-97053\nSeverity: HIGH\nFixed Version: 1.26.12, 1.27.5\nLink: [CVE-2026-97053](https://avd.aquasec.com/nvd/cve-2026-97053)"
+          },
+          "locations": [
+            {
+              "physicalLocation": {
+                "artifactLocation": {
+                  "uri": "usr/local/bin/restic"
+                },
+                "region": {
+                  "startLine": 1
+                }
+              }
+            }
+          ],
+          "properties": {
+            "image": "ghcr.io/immich-app/immich-server:v3.4.3"
+          }
+        },
+        {
+          "ruleId": "CVE-2026-97044/ghcr.io/immich-app/immich-server",
+          "level": "error",
+          "message": {
+            "text": "Package: stdlib\nInstalled Version: v1.27.3\nVulnerability CVE-2026-97044\nSeverity: HIGH\nFixed Version: 1.26.12, 1.27.5\nLink: [CVE-2026-97044](https://avd.aquasec.com/nvd/cve-2026-97044)"
+          },
+          "locations": [
+            {
+              "physicalLocation": {
+                "artifactLocation": {
+                  "uri": "usr/local/bin/restic-proxy"
+                },
+                "region": {
+                  "startLine": 1
+                }
+              }
+            }
+          ],
+          "properties": {
+            "image": "ghcr.io/immich-app/immich-server:v3.4.3"
+          }
+        },
+        {
+          "ruleId": "CVE-2026-97048/ghcr.io/immich-app/immich-server",
+          "level": "error",
+          "message": {
+            "text": "Package: stdlib\nInstalled Version: v1.27.3\nVulnerability CVE-2026-97048\nSeverity: HIGH\nFixed Version: 1.26.12, 1.27.5\nLink: [CVE-2026-97048](https://avd.aquasec.com/nvd/cve-2026-97048)"
+          },
+          "locations": [
+            {
+              "physicalLocation": {
+                "artifactLocation": {
+                  "uri": "usr/local/bin/restic-proxy"
+                },
+                "region": {
+                  "startLine": 1
+                }
+              }
+            }
+          ],
+          "properties": {
+            "image": "ghcr.io/immich-app/immich-server:v3.4.3"
+          }
+        },
+        {
+          "ruleId": "CVE-2026-97049/ghcr.io/immich-app/immich-server",
+          "level": "error",
+          "message": {
+            "text": "Package: stdlib\nInstalled Version: v1.27.3\nVulnerability CVE-2026-97049\nSeverity: HIGH\nFixed Version: 1.26.12, 1.27.5\nLink: [CVE-2026-97049](https://avd.aquasec.com/nvd/cve-2026-97049)"
+          },
+          "locations": [
+            {
+              "physicalLocation": {
+                "artifactLocation": {
+                  "uri": "usr/local/bin/restic-proxy"
+                },
+                "region": {
+                  "startLine": 1
+                }
+              }
+            }
+          ],
+          "properties": {
+            "image": "ghcr.io/immich-app/immich-server:v3.4.3"
+          }
+        },
+        {
+          "ruleId": "CVE-2026-97050/ghcr.io/immich-app/immich-server",
+          "level": "error",
+          "message": {
+            "text": "Package: stdlib\nInstalled Version: v1.27.3\nVulnerability CVE-2026-97050\nSeverity: HIGH\nFixed Version: 1.27.5\nLink: [CVE-2026-97050](https://avd.aquasec.com/nvd/cve-2026-97050)"
+          },
+          "locations": [
+            {
+              "physicalLocation": {
+                "artifactLocation": {
+                  "uri": "usr/local/bin/restic-proxy"
+                },
+                "region": {
+                  "startLine": 1
+                }
+              }
+            }
+          ],
+          "properties": {
+            "image": "ghcr.io/immich-app/immich-server:v3.4.3"
+          }
+        },
+        {
+          "ruleId": "CVE-2026-97053/ghcr.io/immich-app/immich-server",
+          "level": "error",
+          "message": {
+            "text": "Package: stdlib\nInstalled Version: v1.27.3\nVulnerability CVE-2026-97053\nSeverity: HIGH\nFixed Version: 1.26.12, 1.27.5\nLink: [CVE-2026-97053](https://avd.aquasec.com/nvd/cve-2026-97053)"
+          },
+          "locations": [
+            {
+              "physicalLocation": {
+                "artifactLocation": {
+                  "uri": "usr/local/bin/restic-proxy"
+                },
+                "region": {
+                  "startLine": 1
+                }
+              }
+            }
+          ],
+          "properties": {
+            "image": "ghcr.io/immich-app/immich-server:v3.4.3"
+          }
         }
       ]
     }
