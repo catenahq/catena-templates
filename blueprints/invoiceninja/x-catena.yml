@@ -1,5 +1,5 @@
 schema: 2
-requires_catena: 0.15.1
+requires_catena: 0.16.2
 version_from: app
 env:
   DOMAIN_HOST:
@@ -27,6 +27,15 @@ lifecycle:
   migrate:
     - ["php", "/var/www/html/artisan", "migrate", "--force"]
   timeout_seconds: 900
+# The boot probe starts redis beside the database, then the application, which verify reaches
+# through nginx.
+probe:
+  service: app
+  env_file: true
+  memory: 1g
+  timeout_seconds: 600
+  services:
+    - service: redis
 # verify asks nginx for /health, which nginx hands to the PHP application: nginx alone
 # answers /nginx-health. 127.0.0.1: busybox wget tries ::1 first for localhost.
 # The application behind nginx starts after nginx does, so verify asks again every 4 seconds while the
