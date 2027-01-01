@@ -54,8 +54,8 @@ def test_the_lifecycle_waits_for_the_php_fpm_port_nginx_hands_requests_to():
     lifecycle = _entry().lifecycle
     services = _compose()["services"]
     nginx = "\n".join(services["nginx"]["command"])
-    assert lifecycle["service"] == "app" and "invoiceninja-fpm" in services["app"]["networks"]["default"]["aliases"]
-    assert "set $$fpm invoiceninja-fpm:9000;" in nginx
+    assert lifecycle["service"] == "app"
+    assert "set $$fpm catena-invoiceninja_app:9000;" in nginx
     assert lifecycle["ready"] == ["php", "-r", "exit(@fsockopen('127.0.0.1', 9000) ? 0 : 1);"]
     assert lifecycle["user"] == "www-data"
     assert lifecycle["migrate"] == [["php", "/var/www/html/artisan", "migrate", "--force"]]
@@ -66,8 +66,8 @@ def test_nginx_asks_docker_per_request_for_a_name_only_this_stack_holds():
     nginx = "\n".join(services["nginx"]["command"])
     # nginx is on catena-network, where `app` is another application's service.
     assert "catena-network" in services["nginx"]["networks"]
-    assert list(services["app"]["networks"]) == ["default"]
-    assert services["app"]["networks"]["default"]["aliases"] == ["invoiceninja-fpm"]
+    assert services["app"]["networks"] == ["default"]
+    assert _entry().raw["app_name"] == "catena-invoiceninja"
     assert "resolver 127.0.0.11 valid=10s;" in nginx and "fastcgi_pass $$fpm;" in nginx
     assert "fastcgi_pass app" not in nginx
 

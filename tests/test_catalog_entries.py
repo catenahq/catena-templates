@@ -63,7 +63,7 @@ def test_an_alias_named_after_its_app_is_that_apps_alone():
              for e in model.load_sources()}
     owned = {(slug, alias) for slug, (_, aliases) in names.items() for alias in aliases
              if alias.startswith(slug + "-")}
-    assert {("invoiceninja", "invoiceninja-fpm"), ("rocketchat-oidc", "rocketchat-oidc-jitsi")} <= owned
+    assert ("rocketchat-oidc", "rocketchat-oidc-jitsi") in owned
     for slug, alias in owned:
         holders = [other for other, (keys, aliases) in names.items()
                    if other != slug and alias in keys | aliases]
