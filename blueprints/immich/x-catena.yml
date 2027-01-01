@@ -1,5 +1,5 @@
 schema: 2
-requires_catena: 0.15.1
+requires_catena: 0.16.2
 env:
   DOMAIN_HOST:
     setting: {default: "photos.{{ cloudflare_zone }}"}
@@ -12,7 +12,26 @@ env:
   IMMICH_ADMIN_PASSWORD:
     generated: {length: 32, alphabet: alnum}
 host_paths: [/mnt, /media]
+# The server does not fit the probe's default 512m, and it needs its database address and password from the
+# environment, and Redis, to answer.
+probe:
+  service: immich-server
+  services:
+    - service: redis
+  env_file: true
+  memory: 1536m
+  timeout_seconds: 300
+  check:
+    - node
+    - -e
+    - "fetch('http://127.0.0.1:2283/api/server/ping').then((r) => process.exit(r.ok ? 0 : 1), () => process.exit(1))"
 images:
+  # The server and machine-learning release under one tag: one rule makes them a family, which lists both from
+  # the server's repository. Without repo, the listed path keeps the image's ghcr.io/ prefix.
+  immich-server:
+    rule: {kind: semver, registry: ghcr.io, repo: immich-app/immich-server}
+  immich-machine-learning:
+    rule: {kind: semver, registry: ghcr.io, repo: immich-app/immich-server}
   db:
     rule: {kind: pattern, tag_pattern: '(\d+)-vectorchord(\d+)\.(\d+)\.(\d+)-pgvectors(\d+)\.(\d+)\.(\d+)', registry: ghcr.io, repo: immich-app/postgres, feed: compose, leader: ghcr.io/immich-app/immich-server, compose_url: 'https://raw.githubusercontent.com/immich-app/immich/{version}/docker/docker-compose.yml', compose_service: database}
 # verify asks the running server for /api/server/ping and /api/server/version.
