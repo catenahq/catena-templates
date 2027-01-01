@@ -1,0 +1,53 @@
+name: hold
+
+# GitHub's auto-merge waits for the required checks alone, so on a pull request the label
+# hold-for-review switches it off. Taking the label off switches it back on for the branches
+# that open with it (README.md, "How the pins move"). The token is the CI GitHub App's: a
+# merge by the workflow's own token starts no workflow on main. The workflow runs from the
+# default branch with secrets, so it checks out and runs nothing of the pull request.
+
+on:
+  pull_request_target: # zizmor: ignore[dangerous-triggers] nothing of the pull request is checked out or run
+    types: [labeled, unlabeled, auto_merge_enabled, synchronize, reopened]
+
+permissions: {}
+
+jobs:
+  auto-merge:
+    name: hold auto-merge
+    if: >-
+      github.event.label.name == 'hold-for-review' ||
+      (github.event.action != 'labeled' && github.event.action != 'unlabeled' &&
+      contains(github.event.pull_request.labels.*.name, 'hold-for-review'))
+    runs-on: ubuntu-26.04
+    timeout-minutes: 5
+    steps:
+      - name: Mint the GitHub App token
+        id: app-token
+        uses: actions/create-github-app-token@acaece7d8da19e4b5d04e168913c70a76932682e # v3.5.0
+        with:
+          client-id: ${{ secrets.RENOVATE_APP_CLIENT_ID }}
+          private-key: ${{ secrets.RENOVATE_APP_PRIVATE_KEY }}
+          owner: ${{ github.repository_owner }}
+          repositories: ${{ github.event.repository.name }}
+          permission-contents: write
+          permission-pull-requests: write
+      # The pull request is read now, not from the event: the label may have moved since.
+      - name: Switch auto-merge off while held, on again once released
+        env:
+          GH_TOKEN: ${{ steps.app-token.outputs.token }}
+          GH_REPO: ${{ github.repository }}
+          NUMBER: ${{ github.event.pull_request.number }}
+        run: |
+          set -euo pipefail
+          pull="$(gh pr view "$NUMBER" \
+            --json state,labels,autoMergeRequest,isCrossRepository,headRefName \
+            --jq '[.state, any(.labels[]; .name == "hold-for-review"), .autoMergeRequest != null,
+                   (.isCrossRepository | not), .headRefName] | join(" ")')"
+          read -r state held auto own branch <<< "$pull"
+          [ "$state" = OPEN ] || exit 0
+          if [ "$held" = true ]; then
+            if [ "$auto" = true ]; then gh pr merge "$NUMBER" --disable-auto; fi
+          elif [ "$own" = true ] && [[ "$branch" =~ ^(image-fix|image-pin|engine-bump)/ ]]; then
+            gh pr merge "$NUMBER" --auto --squash
+          fi

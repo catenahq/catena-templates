@@ -93,9 +93,10 @@ sets the seven pins to the plan's tag. When that, or the new `apps.json`,
 differs from `main`, the workflow commits both files to the branch
 `image-pin/erpnext-helpdesk`, pushes it only when its content differs from
 the remote branch, opens a pull request and turns auto-merge on; the
-repository's required checks decide the merge. The GitHub App token that
-does this is minted in the last steps, after any build was tested and
-published.
+repository's required checks decide the merge, and the label
+`hold-for-review` keeps auto-merge off ([README.md](../../README.md), "How
+the pins move"). The GitHub App token that does this is minted in the last
+steps, after any build was tested and published.
 
 Tags are `v<erpnext version>-<n>`: `v1.2.3-1` is the first build of
 ERPNext 1.2.3, `v1.2.3-2` the next build of it with another input moved.
