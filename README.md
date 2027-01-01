@@ -693,6 +693,12 @@ dependency: Renovate merges a pull request itself, and only when every status on
 The scan and the tests of a held pull request still run, and a person can still merge it. A
 label put on or taken off counts from the next run, which `workflow_dispatch` starts at once.
 
+GitHub's auto-merge, which the pull requests of the `image-fix/`, `image-pin/` and
+`engine-bump/` branches open with, waits for the required checks alone.
+`.github/workflows/hold.yml` switches it off on a pull request with the label
+`hold-for-review`, and on again when the label is taken off one of those branches. The label
+must be on before the required checks pass: GitHub merges as soon as they do.
+
 `.github/workflows/app-followers.yml` completes each app branch (`build/app_followers.py`,
 `lib/app_followers.py`), with catena-admin's update engine taken from its public image.
 Another repository with the same layout (ops-templates) calls it from its own `pull_request`
@@ -737,7 +743,8 @@ Each app gets one pull request, on the branch `image-fix/<id>`, opened by the CI
 with auto-merge on. The wait is over before it opens, so its scan and tests run at once. A
 later run updates the open pull request when the versions or the app's files on `main`
 change, and closes it when nothing is left to fix. Closing it by hand refuses those versions;
-a newer one opens another. A person who switches its auto-merge off finds it left off.
+a newer one opens another. A person who switches its auto-merge off finds it left off by a
+later run; putting `hold-for-review` on and taking it off switches it back on.
 
 ## Import from a registry
 

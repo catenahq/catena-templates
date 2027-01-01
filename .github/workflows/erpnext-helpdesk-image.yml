@@ -154,4 +154,11 @@ jobs:
           else
             url="$(gh pr create --base "$BASE" --head "$branch" --title "$title" --body "$body")"
           fi
-          gh pr merge "$url" --auto --squash
+          # A pull request held by its label gets no auto-merge: with green checks it would
+          # merge at once (.github/workflows/hold.yml).
+          held="$(gh pr view "$url" --json labels --jq 'any(.labels[]; .name == "hold-for-review")')"
+          if [ "$held" = true ]; then
+            echo "$url: held by the label hold-for-review; auto-merge not turned on"
+          else
+            gh pr merge "$url" --auto --squash
+          fi
