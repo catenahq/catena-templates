@@ -14,13 +14,13 @@
     "hostname_baked": true
   },
   "sizing": {
-    "idle_ram_mb": 280,
-    "peak_ram_mb": 700,
+    "idle_ram_mb": 820,
+    "peak_ram_mb": 1300,
     "idle_cpu_pct": 2,
     "peak_cpu_pct": 80,
     "disk_baseline_mb": 150,
-    "notes": "Lightweight at rest; a workflow run spawns Node child processes\nper node and can spike RAM/CPU sharply. Heavy automation users\nshould size for the peak, not the idle.",
-    "notes_fr": "L\u00e9ger au repos ; un workflow lance des processus Node par n\u0153ud\net peut faire pointer RAM/CPU. Une automatisation intensive se\ndimensionne sur le pic, pas sur le repos."
+    "notes": "Idles at about 0.8 GB and peaks at about 1.2 GB, measured.\nA workflow run spawns Node child processes per node and can spike\nRAM/CPU sharply. Heavy automation users should size above the peak.",
+    "notes_fr": "Au repos environ 0,8 Go, pic \u00e0 environ 1,2 Go, mesur\u00e9s.\nUn workflow lance des processus Node par n\u0153ud et peut faire pointer\nRAM/CPU. Une automatisation intensive se dimensionne au-dessus du pic."
   },
   "en": {
     "display_name": "n8n",
