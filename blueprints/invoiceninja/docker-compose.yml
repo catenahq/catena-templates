@@ -70,7 +70,7 @@ x-catena:
 
 services:
   app:
-    image: invoiceninja/invoiceninja-debian:5.14.1
+    image: invoiceninja/invoiceninja-debian:5.14.3
     deploy:
       restart_policy:
         condition: any
