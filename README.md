@@ -697,7 +697,8 @@ GitHub's auto-merge, which the pull requests of the `image-fix/`, `image-pin/` a
 `engine-bump/` branches open with, waits for the required checks alone.
 `.github/workflows/hold.yml` switches it off on a pull request with the label
 `hold-for-review`, and on again when the label is taken off one of those branches. The label
-must be on before the required checks pass: GitHub merges as soon as they do.
+must be on before the required checks pass: GitHub merges as soon as they do. A fork's pull
+request gets no secret, so the workflow leaves its auto-merge as it is.
 
 `.github/workflows/app-followers.yml` completes each app branch (`build/app_followers.py`,
 `lib/app_followers.py`), with catena-admin's update engine taken from its public image.
