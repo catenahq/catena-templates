@@ -4,9 +4,9 @@
     sizing_proposal.py apply <app> <result.json>   rewrite `sizing`, print the figures
     sizing_proposal.py check <app> <result.json>   print the proposed figures, or nothing
 
-Only `memory.proposed_sizing.idle_ram_mb` and `peak_ram_mb` are read, each as a
-positive integer; nothing else of result.json reaches app.json. Exit 0 with no
-output when the run proposes nothing.
+Only `memory.proposed_sizing.idle_ram_mb` and `peak_ram_mb` of the app's entry in
+`apps` are read, each as a positive integer; nothing else of result.json reaches
+app.json. Exit 0 with no output when the run proposes nothing.
 """
 from __future__ import annotations
 
@@ -21,9 +21,10 @@ FIELDS = ("idle_ram_mb", "peak_ram_mb")
 APP = re.compile(r"^[a-z0-9][a-z0-9-]*$")
 
 
-def proposed(result: dict) -> dict[str, int]:
-    """The figures result.json proposes; raises ValueError on a figure that is below 1 or not an integer."""
-    memory = result.get("memory")
+def proposed(result: dict, app: str) -> dict[str, int]:
+    """The figures result.json proposes for `app`; raises ValueError on a figure that is below 1 or not an integer."""
+    entry = next((e for e in result.get("apps") or [] if e.get("app") == app), {})
+    memory = entry.get("memory")
     prop = memory.get("proposed_sizing") if isinstance(memory, dict) else None
     if not prop:
         return {}
@@ -44,7 +45,7 @@ def apply(app: str, result_path: Path, root: Path = ROOT) -> dict[str, int]:
     """Writes the proposed figures into the app's sizing; returns them ({} when none)."""
     if not APP.match(app):
         raise ValueError(f"{app!r} is not an app slug")
-    figures = proposed(json.loads(result_path.read_text()))
+    figures = proposed(json.loads(result_path.read_text()), app)
     if not figures:
         return {}
     path = root / "blueprints" / app / "app.json"
@@ -63,7 +64,7 @@ def main(argv: list[str]) -> int:
         if cmd == "apply":
             figures = apply(app, Path(result))
         else:
-            figures = proposed(json.loads(Path(result).read_text()))
+            figures = proposed(json.loads(Path(result).read_text()), app)
     except (ValueError, OSError, KeyError) as exc:
         print(f"error: {exc}", file=sys.stderr)
         return 1

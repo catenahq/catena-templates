@@ -14,14 +14,14 @@ import sizing_proposal  # noqa: E402
 
 SRC = (ROOT / "blueprints" / "postiz" / "app.json").read_text()
 
-RESULT = {
-    "app": "postiz",
-    "status": "passed",
-    "memory": {
-        "idle_ram_mb": 912, "peak_ram_mb": 1480, "idle_cpu_pct": 3, "peak_cpu_pct": 41,
-        "proposed_sizing": {"idle_ram_mb": 912, "peak_ram_mb": 1480},
-    },
-}
+def _result(proposal, **memory):
+    return {"apps": [{"app": "postiz", "memory": dict(memory, proposed_sizing=proposal)}]}
+
+
+RESULT = _result(
+    {"idle_ram_mb": 912, "peak_ram_mb": 1480},
+    idle_ram_mb=912, peak_ram_mb=1480, idle_cpu_pct=3, peak_cpu_pct=41,
+)
 
 
 def _tree(tmp_path, result):
@@ -42,7 +42,7 @@ def test_the_proposed_figures_replace_only_those_sizing_fields(tmp_path):
 
 
 def test_an_empty_proposal_leaves_the_file_alone(tmp_path):
-    res, path = _tree(tmp_path, {"memory": {"proposed_sizing": {}}})
+    res, path = _tree(tmp_path, _result({}))
     assert sizing_proposal.apply("postiz", res, tmp_path) == {}
     assert path.read_text() == SRC
 
@@ -50,17 +50,23 @@ def test_an_empty_proposal_leaves_the_file_alone(tmp_path):
 def test_the_rewrite_keeps_the_file_format(tmp_path):
     sizing = json.loads(SRC)["sizing"]
     figures = {"idle_ram_mb": sizing["idle_ram_mb"], "peak_ram_mb": sizing["peak_ram_mb"]}
-    res, path = _tree(tmp_path, {"memory": {"proposed_sizing": figures}})
+    res, path = _tree(tmp_path, _result(figures))
     sizing_proposal.apply("postiz", res, tmp_path)
     assert path.read_text() == SRC
 
 
 @pytest.mark.parametrize("bad", [0, -5, 1.5, "900", True, None])
 def test_a_figure_below_one_or_not_an_integer_is_refused(tmp_path, bad):
-    res, path = _tree(tmp_path, {"memory": {"proposed_sizing": {"peak_ram_mb": bad}}})
+    res, path = _tree(tmp_path, _result({"peak_ram_mb": bad}))
     with pytest.raises(ValueError):
         sizing_proposal.apply("postiz", res, tmp_path)
     assert path.read_text() == SRC
+
+
+def test_the_figures_of_another_app_are_not_read(tmp_path):
+    other = {"app": "n8n", "memory": {"proposed_sizing": {"peak_ram_mb": 99}}}
+    res, _ = _tree(tmp_path, {"apps": [other, *RESULT["apps"]]})
+    assert sizing_proposal.apply("postiz", res, tmp_path) == {"idle_ram_mb": 912, "peak_ram_mb": 1480}
 
 
 def test_an_app_name_outside_the_slug_form_is_refused(tmp_path):
