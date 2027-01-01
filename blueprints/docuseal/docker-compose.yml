@@ -45,7 +45,7 @@ x-catena:
 
 services:
   docuseal:
-    image: docuseal/docuseal:3.4.4
+    image: docuseal/docuseal:3.4.5
     deploy:
       restart_policy:
         condition: any
