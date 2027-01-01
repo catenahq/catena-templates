@@ -1,10 +1,11 @@
 #!/usr/bin/env -S uv run --quiet
-"""Hold each update pull request until its images outside Docker Hub are 3 days seen.
+"""Hold each update pull request while it is labelled hold-for-review, and until its images
+outside Docker Hub are 3 days seen.
 
 Usage: build/release_age.py OWNER/REPO
        build/release_age.py OWNER/REPO NUMBER BASE_REF HEAD_SHA
 
-The first form sets the status of every open update pull request and starts the checks of
+The first form sets the statuses of every open update pull request and starts the checks of
 each one whose wait is over. The second prints `ready=true` or `ready=false` for one pull
 request and writes nothing.
 

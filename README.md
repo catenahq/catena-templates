@@ -55,7 +55,7 @@ lib/                     # the build library
   renovate_rules.py      # the apps' composes and blocks -> renovate/rules.json
   app_followers.py       # a Renovate app branch -> its internal images' new pins
   image_fixes.py         # an internal image with a fix published -> its pull request
-  release_age.py         # the `release age` status of each `renovate/` pull request
+  release_age.py         # the `release age` and `hold-for-review` statuses of `renovate/` PRs
   pack.py                # an app's neat files -> its docker-compose.yml (and back: unpack)
   swarm_defaults.py      # the swarm settings pack fills in and unpack leaves out
   plain.py               # an app -> a folder bare Docker starts (unpack --plain)
@@ -684,6 +684,14 @@ ticks the rebase box of the pull request, which takes in a fix merged on `main` 
 checks again. On its branch Renovate runs `build/render.py` and
 `build/renovate_rules.py`, so the packed compose and this file move with the pin. Every
 other dependency keeps the org preset's automerge.
+
+The label `hold-for-review` keeps Renovate from merging a pull request. Before each Renovate
+run, `build/release_age.py` sets the status `hold-for-review` on the head commit of each open
+pull request of a `renovate/` branch: pending with the label, success without it. The status
+is not a required check, so `renovate.json` turns `platformAutomerge` off for every
+dependency: Renovate merges a pull request itself, and only when every status on it is green.
+The scan and the tests of a held pull request still run, and a person can still merge it. A
+label put on or taken off counts from the next run, which `workflow_dispatch` starts at once.
 
 `.github/workflows/app-followers.yml` completes each app branch (`build/app_followers.py`,
 `lib/app_followers.py`), with catena-admin's update engine taken from its public image.
