@@ -320,6 +320,7 @@
                 ]
               },
               "repo": { "type": "string" },
+              "tag_prefix": { "type": "string", "minLength": 1, "description": "With registry github only: what a release tag carries before the image tag. A release without it is left out." },
               "stops": { "type": "array", "items": { "type": "string", "minLength": 1 } },
               "migrate_from": { "type": "string" },
               "feed": { "enum": ["compose"] },

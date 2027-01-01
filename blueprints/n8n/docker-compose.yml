@@ -1,6 +1,6 @@
 x-catena:
   schema: 2
-  requires_catena: 0.15.1
+  requires_catena: 0.16.6
   env:
     DOMAIN_HOST:
       setting: {default: "automate.{{ cloudflare_zone }}"}
@@ -12,6 +12,11 @@ x-catena:
       generated: {length: 64, alphabet: alnum}
     DB_PASSWORD:
       generated: {length: 32, alphabet: alnum}
+  # n8n publishes its betas to Docker Hub as plain x.y.z tags; only its GitHub release says which
+  # is a prerelease, so the versions are read from the releases and the image is pulled from Docker Hub.
+  images:
+    n8n:
+      rule: {kind: semver, registry: github, repo: n8n-io/n8n, tag_prefix: "n8n@"}
   # verify asks the running server for /healthz/readiness, which answers 200 once the database is
   # connected and the migrations are done.
   hooks:

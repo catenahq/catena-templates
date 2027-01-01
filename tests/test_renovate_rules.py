@@ -278,7 +278,10 @@ def test_a_compose_feed_is_disabled_when_internal_and_fails_when_exposed():
     assert len(problems) == 1 and "release compose" in problems[0]
 
 
-def test_github_releases_fail():
+def test_github_releases_are_read_with_a_tag_prefix_and_fail_without_one():
+    rule = _watched("n8n", "n8nio/n8n")
+    assert rule["overrideDatasource"] == "github-releases" and rule["overridePackageName"] == "n8n-io/n8n"
+    assert rule["extractVersion"] == "^n8n@(?<version>.+)$"
     compose = _compose("windshift")
     compose["x-catena"]["images"]["windshift"]["rule"]["registry"] = "github"
     _, problems = _rules("windshift", compose)

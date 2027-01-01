@@ -640,7 +640,9 @@ image pins, compiled from each app's packed compose and its block. It reads no t
   watched image, in compose order, gets a rule that enables it with a `regex:` versioning
   reading its tags as catena-admin `payload/engines/tagrule` does, and `allowedVersions`
   where the engine filters the tags (a `tag_pattern`, the major of a `partial_line` pin);
-  `overridePackageName` when its rule names another registry or repository.
+  `overridePackageName` when its rule names another registry or repository. A rule of
+  `registry: github` reads the versions from the project's GitHub releases, its `tag_prefix`
+  stripped (`overrideDatasource`, `extractVersion`).
 - **Policy.** The strictest of each service's `vps.auto-update` label (a variable read as
   its default) and the block's `images.<service>.policy`, across the services running the
   image: `minor` disables major updates, `patch` major and minor ones, `off` the image.
@@ -649,8 +651,8 @@ image pins, compiled from each app's packed compose and its block. It reads no t
 - **What fails.** The generation fails, listing each app, image and reason, on a watched
   image it cannot map: no `vps.auto-update` label or one that reads as no policy, a rule
   catena-admin keeps only for Catena's own images (`tagrule/registry.go`), a pin on the
-  scheme `migrate_from` leaves, a `feed: compose`, GitHub releases as the registry, two tags
-  of the image in one app, a `flat` pattern that is not at most three fixed-width digit
+  scheme `migrate_from` leaves, a `feed: compose`, GitHub releases as the registry with no
+  `tag_prefix`, two tags of the image in one app, a `flat` pattern that is not at most three fixed-width digit
   groups, more than five version parts, and a stop above the pin where `allowedVersions`
   already filters the tags.
 
@@ -678,8 +680,8 @@ the tests run after the wait: the first job of `ci.yml` skips them while an imag
 not a required check, so a person can merge earlier, for a security fix. An hourly run
 merges an app pull request once every check and status on it passes, `app followers`
 included; a person merges a major version. An image whose registry tags do not tell its prereleases apart has
-its versions read from the project's GitHub releases by a rule of `renovate.json`, which
-leaves prereleases out. Renovate rebases the branch only on a conflict, or when a person
+its versions read from the project's GitHub releases by a `registry: github` rule in its
+block, which leaves prereleases out. Renovate rebases the branch only on a conflict, or when a person
 ticks the rebase box of the pull request, which takes in a fix merged on `main` and runs the
 checks again. On its branch Renovate runs `build/render.py` and
 `build/renovate_rules.py`, so the packed compose and this file move with the pin. Every

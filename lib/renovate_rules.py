@@ -212,8 +212,8 @@ def pattern_versioning(rule: dict[str, Any]) -> str:
 
 
 def translate(dep: str, tag: str, rule: dict[str, Any] | None) -> dict[str, str]:
-    """The versioning, allowedVersions and overridePackageName that make Renovate read the
-    image's tags as the engine does."""
+    """The versioning, allowedVersions, overridePackageName and, for GitHub releases, the
+    datasource and extractVersion that make Renovate read the image's tags as the engine does."""
     rule = rule or {"kind": "semver"}
     kind = rule["kind"]
     if rule.get("feed"):
@@ -222,10 +222,15 @@ def translate(dep: str, tag: str, rule: dict[str, Any] | None) -> dict[str, str]
         raise RulesError(f"the pin {tag} is on the tag scheme migrate_from leaves; a person moves it once")
     out: dict[str, str] = {}
     registry, repo = image_source(dep)
-    if rule.get("registry") == "github":
-        raise RulesError("its tags are read from GitHub releases, which the docker-compose manager cannot list")
     want = (rule.get("registry") or registry, rule.get("repo") or repo)
-    if want != (registry, repo):
+    if want[0] == "github":
+        prefix = rule.get("tag_prefix")
+        if not prefix:
+            raise RulesError("its tags are read from GitHub releases, which map only with a tag_prefix")
+        out["overrideDatasource"] = "github-releases"
+        out["overridePackageName"] = want[1]
+        out["extractVersion"] = f"^{quote_meta(prefix)}(?<version>.+)$"
+    elif want != (registry, repo):
         out["overridePackageName"] = want[1] if want[0] == "docker.io" else f"{want[0]}/{want[1]}"
     tag_pattern = rule.get("tag_pattern")
     if kind == "pattern":
