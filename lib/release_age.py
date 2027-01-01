@@ -1,7 +1,11 @@
-"""The wait of an image outside Docker Hub, counted from the first time the catalog sees it.
+"""The statuses that keep Renovate from merging: the hold label, and the wait of an image
+outside Docker Hub, counted from the first time the catalog sees it.
+
+On each open pull request of a `renovate/` branch, the commit status `hold-for-review` is
+pending while the pull request carries the label of that name, and success without it.
 
 Renovate reads release dates from Docker Hub alone, so its release age holds no other
-image. On each open pull request of a `renovate/` branch, the commit status `release age`
+image. On each of those pull requests, the commit status `release age`
 is pending until 3 days after each such image and tag the branch moves was first seen
 there, and success from then on; a pull request that moves none is success at once.
 Renovate merges a pull request only when every status on it is green.
@@ -29,6 +33,8 @@ from .renovate_rules import image_source, split_image
 
 PREFIX = "renovate/"
 CONTEXT = "release age"
+# The label that holds a pull request, and the context of the status that says so.
+HOLD_LABEL = "hold-for-review"
 WORKFLOW = "ci.yml"
 # The job of ci.yml that is skipped while the pull request waits.
 HELD_JOB = "ci"
@@ -196,30 +202,41 @@ def judge(pull: dict[str, Any], repo: str, api: GitHub, run: Git, now: datetime)
     return "success", f"each image outside Docker Hub was seen {WAIT.days} days ago or more"
 
 
-def set_status(repo: str, sha: str, state: str, description: str, api: GitHub) -> None:
+def set_status(repo: str, sha: str, state: str, description: str, api: GitHub,
+               context: str = CONTEXT) -> None:
     """Set the status unless the commit already reads so: GitHub caps the statuses of one
     commit and context, and the job runs every hour."""
     try:
         current = next((s for s in api.list(f"repos/{repo}/commits/{sha}/statuses?per_page=100")
-                        if s.get("context") == CONTEXT), None)
+                        if s.get("context") == context), None)
     except ReleaseAgeError:
         current = None
     if current and (current.get("state"), current.get("description")) == (state, description):
         return
     api.send("POST", f"repos/{repo}/statuses/{sha}",
-             {"context": CONTEXT, "state": state, "description": description})
+             {"context": context, "state": state, "description": description})
 
 
 def hold(repo: str, api: GitHub, run: Git, now: datetime) -> tuple[list[str], list[str]]:
-    """Set `release age` on each open pull request of a `renovate/` branch of the repository,
-    and start the checks its wait held back. Returns one line per pull request, and one per
-    pull request whose checks or status could not be set."""
+    """Set `hold-for-review` and `release age` on each open pull request of a `renovate/`
+    branch of the repository, and start the checks its wait held back; the label holds no
+    check back. Returns the lines to print, and one per pull request status or checks that
+    could not be set."""
     lines, failures = [], []
     for pull in api.list(f"repos/{repo}/pulls?state=open&per_page=100"):
         head = pull["head"]
         if not head["ref"].startswith(PREFIX) or (head.get("repo") or {}).get("full_name") != repo:
             continue
         label = f"#{pull['number']} {head['ref']}"
+        try:
+            if any(item["name"] == HOLD_LABEL for item in pull["labels"]):
+                lines.append(f"{label}: held by the label {HOLD_LABEL}")
+                held = "pending", f"the label {HOLD_LABEL} is on"
+            else:
+                held = "success", f"no label {HOLD_LABEL}"
+            set_status(repo, head["sha"], *held, api, context=HOLD_LABEL)
+        except ReleaseAgeError as exc:
+            failures.append(f"{label}: {exc}")
         try:
             state, description = judge(pull, repo, api, run, now)
         except ReleaseAgeError as exc:

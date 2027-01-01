@@ -1,5 +1,5 @@
 """Unit tests for lib/release_age.py: which images of a `renovate/` branch wait, from when,
-and the status the pull request reads.
+and the statuses the pull request reads.
 
 `git` and the GitHub API are stand-ins: a commit is a dict of its compose files."""
 from __future__ import annotations
@@ -35,6 +35,7 @@ class Repo:
         self.statuses: dict[str, list[dict]] = {}
         self.ci = {"status": "completed", "conclusion": "skipped"}
         self.reruns: list[str] = []
+        self.labels: list[dict] = []
 
     def push(self, sha: str, **head: str) -> None:
         self.commits[sha] = {FILE: _compose(**head)}
@@ -52,7 +53,7 @@ class Repo:
 
     def list(self, path: str) -> list[dict]:
         if "/pulls?" in path:
-            return [{"number": 7, "base": {"ref": "main"},
+            return [{"number": 7, "base": {"ref": "main"}, "labels": self.labels,
                      "head": {"ref": "renovate/demo", "sha": self.sha, "repo": {"full_name": REPO}}}]
         if "/comments" in path:
             return self.comments
@@ -181,8 +182,26 @@ def test_an_unreadable_image_list_is_pending() -> None:
     assert repo.run()["state"] == "pending"
 
 
+def _states(repo: Repo, context: str) -> list[str]:
+    """The states set on the head commit under a context, newest first."""
+    return [s["state"] for s in repo.statuses[repo.sha] if s["context"] == context]
+
+
+def test_the_label_holds_until_it_is_removed() -> None:
+    repo = Repo({"web": "nginx:1.0.0"}, {"web": "nginx:1.1.0"})
+    repo.labels = [{"name": "dependencies"}, {"name": ra.HOLD_LABEL}]
+    repo.run()
+    assert _states(repo, ra.HOLD_LABEL) == ["pending"]
+    assert _states(repo, ra.CONTEXT) == ["success"]
+    assert repo.reruns  # the checks of a held pull request still run
+    repo.labels = [{"name": "dependencies"}]
+    repo.run(timedelta(hours=1))
+    assert _states(repo, ra.HOLD_LABEL) == ["success", "pending"]
+
+
 def test_an_unchanged_status_is_not_set_again() -> None:
     repo = _repo()
     repo.run()
     repo.run(timedelta(hours=1))
-    assert len(repo.statuses["head1"]) == 1
+    assert _states(repo, ra.CONTEXT) == ["pending"]
+    assert _states(repo, ra.HOLD_LABEL) == ["success"]
