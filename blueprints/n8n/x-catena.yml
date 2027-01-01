@@ -1,5 +1,5 @@
 schema: 2
-requires_catena: 0.15.1
+requires_catena: 0.16.6
 env:
   DOMAIN_HOST:
     setting: {default: "automate.{{ cloudflare_zone }}"}
@@ -11,6 +11,23 @@ env:
     generated: {length: 64, alphabet: alnum}
   DB_PASSWORD:
     generated: {length: 32, alphabet: alnum}
+# The boot probe starts n8n with its environment and asks /healthz/readiness before verify runs
+# in that container. Node sizes its heap from the memory cap, and n8n runs out of heap under the
+# probe's default cap.
+probe:
+  service: n8n
+  env_file: true
+  memory: 1g
+  timeout_seconds: 300
+  check:
+    - node
+    - -e
+    - "fetch('http://127.0.0.1:5678/healthz/readiness').then((r) => process.exit(r.ok ? 0 : 1), () => process.exit(1))"
+# n8n publishes its betas to Docker Hub as plain x.y.z tags; only its GitHub release says which
+# is a prerelease, so the versions are read from the releases and the image is pulled from Docker Hub.
+images:
+  n8n:
+    rule: {kind: semver, registry: github, repo: n8n-io/n8n, tag_prefix: "n8n@"}
 # verify asks the running server for /healthz/readiness, which answers 200 once the database is
 # connected and the migrations are done.
 hooks:
