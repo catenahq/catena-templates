@@ -6,9 +6,11 @@
 # The setup does a person's first visit: Arcane 3 starts with the administrator arcane holding
 # the password Catena-1- followed by the app's ADMIN_PASSWORD (the step's env), and its default
 # password policy asks 12 characters with a symbol and a number, which the harness password
-# meets. Only while the test password does not sign in, the setup signs in with the generated
-# one and sets the password the harness gives as CATENA_TEST_PASSWORD (POST /api/auth/password).
-# Arcane allows five sign-ins a minute from one address, so a sign-in that answers 429 waits and asks again. The seed gets or creates the user
+# meets. Arcane 2, which an update may start from, starts that administrator with the password
+# arcane-admin instead. Only while the test password does not sign in, the setup signs in with
+# the generated one, or else with arcane-admin, and sets the password the harness gives as
+# CATENA_TEST_PASSWORD (POST /api/auth/password). Arcane allows five sign-ins a minute from one
+# address, so a sign-in that answers 429 waits and asks again. The seed gets or creates the user
 # catena-<run> with the display name fixture-<run> (POST /api/users); the assert signs in with
 # the test password and counts exactly one user of that name holding that display name.
 #
@@ -71,12 +73,15 @@ setup:
             time.sleep(5)
         password = os.environ["CATENA_TEST_PASSWORD"]
         if not sign_in(password):
-            generated = "Catena-1-" + os.environ["ADMIN_PASSWORD"]
-            token = sign_in(generated)
+            current = "Catena-1-" + os.environ["ADMIN_PASSWORD"]
+            token = sign_in(current)
             if not token:
-                fail("the administrator arcane signs in with neither the test password nor the generated one")
+                current = "arcane-admin"
+                token = sign_in(current)
+            if not token:
+                fail("the administrator arcane signs in with none of the test password, the generated one and arcane-admin")
             status, answer = call("POST", "/api/auth/password",
-                                  {"currentPassword": generated, "newPassword": password}, token)
+                                  {"currentPassword": current, "newPassword": password}, token)
             if status != 200:
                 fail("POST /api/auth/password answered %s: %.300s" % (status, answer))
         print("arcane administrator ready")
