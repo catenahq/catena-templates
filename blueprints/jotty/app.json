@@ -13,7 +13,7 @@
   },
   "sizing": {
     "idle_ram_mb": 150,
-    "peak_ram_mb": 400,
+    "peak_ram_mb": 300,
     "idle_cpu_pct": 1,
     "peak_cpu_pct": 20,
     "disk_baseline_mb": 400,
