@@ -15,8 +15,8 @@
     "hostname_baked": false
   },
   "sizing": {
-    "idle_ram_mb": 420,
-    "peak_ram_mb": 880,
+    "idle_ram_mb": 347,
+    "peak_ram_mb": 2084,
     "idle_cpu_pct": 2,
     "peak_cpu_pct": 65,
     "disk_baseline_mb": 320,
