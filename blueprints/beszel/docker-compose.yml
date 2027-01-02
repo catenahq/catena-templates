@@ -535,7 +535,7 @@ x-catena:
 
 services:
   app:
-    image: henrygd/beszel:0.21.2
+    image: henrygd/beszel:0.22.0
     deploy:
       restart_policy:
         condition: any
@@ -587,7 +587,7 @@ services:
   # removes the agent's own listener, which it would open as a fallback when the hub
   # is unreachable.
   agent:
-    image: henrygd/beszel-agent:0.21.2-alpine
+    image: henrygd/beszel-agent:0.22.0-alpine
     entrypoint:
       - /bin/sh
       - -c
