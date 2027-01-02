@@ -1,6 +1,6 @@
 services:
   arcane:
-    image: ghcr.io/getarcaneapp/manager:v3.5.1
+    image: ghcr.io/getarcaneapp/manager:v3.6.0
     deploy:
       restart_policy:
         condition: any
